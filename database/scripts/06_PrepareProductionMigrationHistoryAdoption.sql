@@ -1,53 +1,5 @@
-/*
-    Prepared production EF Core history-adoption procedure for SmartFarmMiniDb.
 
-    SAFETY:
-    - Connect directly to SmartFarmMiniDb on the verified host's LocalDB instance.
-    - @ApplyAdoption defaults to 0 (preflight only). Do not set it to 1 until a
-      separate deployment approval has been granted.
-    - Set @ApprovalReference only to the approval identifier recorded for that deployment.
-    - This script never changes business tables or rows. It creates/populates only
-      dbo.__EFMigrationsHistory after a complete normalized catalog/data preflight.
-    - This procedure only adopts an already matching, history-free SQL lineage; it does
-      not repair schema. Partial or unexpected history fails closed.
-    - Rerunning after successful adoption is a verified no-op.
-*/
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
 
-DECLARE @ApplyAdoption bit = 0;
-DECLARE @ExpectedDatabaseName sysname = N'SmartFarmMiniDb';
-DECLARE @ExpectedMachineName nvarchar(128) = N'LAPTOP-UKV16E8V';
-DECLARE @ExpectedDataFile nvarchar(260) = N'C:\Users\Lenovo\SmartFarmMiniDb.mdf';
-DECLARE @ExpectedLogFile nvarchar(260) = N'C:\Users\Lenovo\SmartFarmMiniDb_log.ldf';
-DECLARE @ApprovalReference nvarchar(200) = N'';
-DECLARE @ExpectedFingerprint varchar(64) = 'C29B18EA5DC8D5EFBE06E4E1008CB2CAE325D4FD78C984F9F4AC84E6C4248275';
-DECLARE @ProductVersion nvarchar(32) = N'10.0.13';
-
-DECLARE @ExpectedMigrations TABLE (MigrationId nvarchar(150) PRIMARY KEY);
-INSERT @ExpectedMigrations (MigrationId) VALUES
-    (N'20261105051702_InitialCreate_v2'),
-    (N'20261113150000_SensorReadingCompatibilityFix'),
-    (N'20261122120000_AddGoogleAuthColumns'),
-    (N'20261124120256_CanonicalSchemaAlignment'),
-    (N'20261124120435_IdentityKeyAndSoftDeleteIndex'),
-    (N'20261124121439_RefreshTokenExpiryInvariant');
-
-SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-BEGIN TRANSACTION;
-
-BEGIN TRY
-    IF DB_NAME() <> @ExpectedDatabaseName
-        THROW 51199, 'Connected database does not match the approved target name.', 1;
-    IF CONVERT(nvarchar(128), SERVERPROPERTY('MachineName')) <> @ExpectedMachineName
-        THROW 51198, 'Connected SQL Server machine does not match the reviewed target host.', 1;
-    IF CONVERT(int, SERVERPROPERTY('EngineEdition')) <> 4
-       OR COALESCE(CONVERT(nvarchar(128), SERVERPROPERTY('InstanceName')), N'') NOT LIKE N'LOCALDB#%'
-        THROW 51196, 'Connected SQL engine is not the expected SQL Server LocalDB instance.', 1;
-    IF NOT EXISTS (SELECT 1 FROM sys.database_files WHERE file_id = 1 AND type = 0 AND physical_name = @ExpectedDataFile)
-       OR NOT EXISTS (SELECT 1 FROM sys.database_files WHERE file_id = 2 AND type = 1 AND physical_name = @ExpectedLogFile)
-        THROW 51195, 'Database MDF/LDF paths do not match the reviewed SmartFarmMiniDb files.', 1;
-    IF @ApplyAdoption = 1 AND NULLIF(LTRIM(RTRIM(@ApprovalReference)), N'') IS NULL
         THROW 51197, 'A separate deployment approval reference is required before applying adoption.', 1;
 
     DECLARE @LockResult int;

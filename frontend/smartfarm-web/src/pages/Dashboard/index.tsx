@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useSensorHub } from '../../hooks/useSensorHub';
 import { apiClient } from '../../services/api-client';
 import type { DashboardSummaryDto } from '../../types/dashboard';
 import type { SensorTelemetryDto } from '../../types/sensor';
+import type { DeviceDto } from '../../types/device';
+import type { PageResult } from '../../types/common';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
 import {
@@ -34,22 +36,55 @@ interface SystemHealthData {
 
 export default function DashboardPage() {
   const { t, language } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isConnected, connectionStatus, transport, onTelemetry, onDeviceStatus } =
     useSensorHub();
 
+  const [devices, setDevices] = useState<DeviceDto[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealthData | null>(null);
   const [latestTelemetry, setLatestTelemetry] = useState<SensorTelemetryDto | null>(null);
   const [lastTelemetryTime, setLastTelemetryTime] = useState<Date | null>(null);
   const [isTelemetryFlashing, setIsTelemetryFlashing] = useState<boolean>(false);
 
-  // 1. Initial REST API loading
+  // 1. Tải danh sách thiết bị trước
   useEffect(() => {
+    let isMounted = true;
+    async function fetchDevices() {
+      try {
+        const { data } = await apiClient.get<PageResult<DeviceDto>>('/api/Devices', {
+          params: { pageNumber: 1, pageSize: 50 },
+        });
+        if (isMounted && data?.items && data.items.length > 0) {
+          setDevices(data.items);
+          // Ưu tiên param URL, nếu không có thì mặc định chọn thiết bị đầu tiên
+          const paramId = searchParams.get('deviceId');
+          const matched = data.items.find((d) => d.id === paramId);
+          const initialId = matched ? matched.id : data.items[0].id;
+          setSelectedDeviceId(initialId);
+        }
+      } catch (err) {
+        console.error('Error fetching devices:', err);
+      }
+    }
+    fetchDevices();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // 2. Tải số liệu Dashboard theo đúng thiết bị đang chọn
+  useEffect(() => {
+    if (!selectedDeviceId) return;
+
     let isMounted = true;
     async function loadData() {
       try {
         const [summaryRes, healthRes] = await Promise.all([
-          apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary'),
+          apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary', {
+            params: { deviceId: selectedDeviceId },
+          }),
           apiClient.get<SystemHealthData>('/api/Dashboard/system-health').catch(() => null),
         ]);
         if (isMounted) {
@@ -65,11 +100,13 @@ export default function DashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [selectedDeviceId]);
 
-  // 2. Real-time SignalR Event Listeners
+  // 3. Real-time SignalR Event Listeners lọc đúng thiết bị đang chọn
   useEffect(() => {
     const unsubTelemetry = onTelemetry((telemetry) => {
+      if (selectedDeviceId && telemetry.deviceId !== selectedDeviceId) return;
+
       setLatestTelemetry(telemetry);
       setLastTelemetryTime(new Date());
       setIsTelemetryFlashing(true);
@@ -92,17 +129,27 @@ export default function DashboardPage() {
       });
     });
 
-    const unsubDeviceStatus = onDeviceStatus(() => {
-      void apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary')
-        .then(({ data }) => setSummary(data))
-        .catch(() => undefined);
+    const unsubDeviceStatus = onDeviceStatus((status) => {
+      if (selectedDeviceId && status.deviceId === selectedDeviceId) {
+        void apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary', {
+          params: { deviceId: selectedDeviceId },
+        })
+          .then(({ data }) => setSummary(data))
+          .catch(() => undefined);
+      }
     });
 
     return () => {
       unsubTelemetry();
       unsubDeviceStatus();
     };
-  }, [onTelemetry, onDeviceStatus]);
+  }, [selectedDeviceId, onTelemetry, onDeviceStatus]);
+
+  const handleDeviceChange = (deviceId: string) => {
+    setSelectedDeviceId(deviceId);
+    setLatestTelemetry(null); // Reset telemetry khi đổi thiết bị
+    setSearchParams({ deviceId });
+  };
 
   const formatTelemetryValue = (value: number | null | undefined, unit: string) => {
     if (value === null || value === undefined) return '--';
@@ -143,11 +190,33 @@ export default function DashboardPage() {
             {t('dashboard_title', 'Tổng quan khu vườn')}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted">
-            {t('dashboard_subtitle', 'Một không gian để theo dõi cây trồng và chăm sóc khu vườn mỗi ngày.')}
+            {t('dashboard_subtitle', 'Theo dõi và giám sát số liệu chi tiết theo từng chậu cây trong vườn.')}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {/* Bộ chọn Chậu cây trên Dashboard */}
+          {devices.length > 0 && (
+            <div className="flex items-center gap-1.5 rounded-xl border border-primary/40 bg-surface px-3 py-1.5 shadow-2xs">
+              <Cpu className="size-4 text-primary shrink-0" />
+              <span className="text-xs font-semibold text-muted hidden sm:inline">
+                {language === 'vi' ? 'Chậu cây:' : 'Pot:'}
+              </span>
+              <select
+                value={selectedDeviceId}
+                onChange={(e) => handleDeviceChange(e.target.value)}
+                className="bg-transparent text-ink text-xs font-bold focus:outline-none cursor-pointer pr-1"
+                aria-label="Chọn chậu cây hiển thị số liệu"
+              >
+                {devices.map((dev) => (
+                  <option key={dev.id} value={dev.id}>
+                    {dev.name} ({dev.deviceCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {signalRStatusBadge()}
           {lastTelemetryTime && (
             <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-muted">

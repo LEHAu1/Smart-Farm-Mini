@@ -40,6 +40,7 @@ public partial class AddGoogleAuthColumns : Migration
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         // These nullable compatibility columns may have been created earlier
+
         // by database/scripts/03_AddGoogleAuth_v2_2.sql. A rollback cannot
         // reliably tell which installation path created them, so preserve the
         // schema and any stored auth profile data instead of dropping it.

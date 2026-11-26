@@ -4,7 +4,7 @@
 
 namespace config {
 // Copy to config.h. Replace all local placeholders before building.
-constexpr char WifiSsid[] = "REPLACE_WITH_WIFI_SSID";
+constexpr char WifiSsid[] = "REPLACE_W";
 constexpr char WifiPassword[] = "REPLACE_WITH_WIFI_PASSWORD";
 constexpr char DeviceCode[] = "REPLACE_WITH_REGISTERED_DEVICE_CODE";
 
