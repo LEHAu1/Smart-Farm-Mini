@@ -5,6 +5,7 @@ import type { IrrigationLogDto } from '../../types/irrigation';
 import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
 import { Badge } from '../../components/common/Badge';
+import { CalendarDatePicker } from '../../components/common/CalendarDatePicker';
 import {
   Filter,
   ChevronLeft,
@@ -190,33 +191,25 @@ export default function HistoryPage() {
 
           {/* From Date */}
           <div>
-            <label className="block text-[11px] font-semibold text-muted mb-1">
-              {language === 'vi' ? 'Từ ngày' : 'From Date'}
-            </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              label={language === 'vi' ? 'Từ ngày' : 'From Date'}
               value={fromUtc}
-              onChange={(e) => {
-                setFromUtc(e.target.value);
+              onChange={(d) => {
+                setFromUtc(d);
                 setPageIndex(1);
               }}
-              className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-xs font-medium text-ink focus:border-primary focus:outline-none"
             />
           </div>
 
           {/* To Date */}
           <div>
-            <label className="block text-[11px] font-semibold text-muted mb-1">
-              {language === 'vi' ? 'Đến ngày' : 'To Date'}
-            </label>
-            <input
-              type="date"
+            <CalendarDatePicker
+              label={language === 'vi' ? 'Đến ngày' : 'To Date'}
               value={toUtc}
-              onChange={(e) => {
-                setToUtc(e.target.value);
+              onChange={(d) => {
+                setToUtc(d);
                 setPageIndex(1);
               }}
-              className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-xs font-medium text-ink focus:border-primary focus:outline-none"
             />
           </div>
         </div>

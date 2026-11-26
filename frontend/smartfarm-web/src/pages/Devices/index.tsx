@@ -5,6 +5,7 @@ import { apiClient } from '../../services/api-client';
 import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
 import { StatusDot } from '../../components/common/StatusDot';
+import { AiLoader } from '../../components/common/AiLoader';
 import {
   Cpu,
   Plus,
@@ -80,7 +81,6 @@ export default function DevicesPage() {
 
   // ── Delete Confirmation ──
   const [deleteTarget, setDeleteTarget] = useState<DeviceDto | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   // ── Active/Deactivate in-flight ──
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -237,7 +237,6 @@ export default function DevicesPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setIsDeleting(true);
     try {
       await apiClient.delete(`/api/devices/${deleteTarget.id}`);
       setDevices((prev) => prev.filter((d) => d.id !== deleteTarget.id));
@@ -256,8 +255,6 @@ export default function DevicesPage() {
           : 'Failed to delete device.';
       showFeedback('error', msg);
       setDeleteTarget(null);
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -375,11 +372,8 @@ export default function DevicesPage() {
 
       {/* Device List */}
       {isLoading ? (
-        <div className="panel py-12 text-center text-muted">
-          <div className="flex items-center justify-center gap-2">
-            <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            <span>{language === 'vi' ? 'Đang tải danh sách thiết bị...' : 'Loading devices...'}</span>
-          </div>
+        <div className="panel py-16 flex flex-col items-center justify-center">
+          <AiLoader size={0.7} label={language === 'vi' ? 'Đang tải danh sách thiết bị...' : 'Loading devices...'} />
         </div>
       ) : hasLoadError ? (
         <div role="alert" className="panel py-12 text-center">
@@ -403,8 +397,8 @@ export default function DevicesPage() {
           </p>
           <p className="text-xs text-muted mt-1 max-w-sm mx-auto">
             {language === 'vi'
-              ? 'Bấm nút "Thêm thiết bị mới" và nhập Device Code để kết nối ESP32.'
-              : 'Click "Add New Device" and enter your Device Code to connect your ESP32.'}
+              ? 'Bấm nút "Thêm thiết bị mới" ở góc trên hoặc nút bên dưới và nhập Device Code để kết nối ESP32.'
+              : 'Click "Add New Device" above and enter your Device Code to connect your ESP32.'}
           </p>
         </div>
       ) : (
@@ -799,52 +793,49 @@ export default function DevicesPage() {
         </div>
       )}
 
-      {/* ══ DELETE CONFIRMATION DIALOG ═══════════════════════════ */}
+      {/* ══ DELETE CONFIRMATION MODAL ═══════════════════════════ */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onClick={() => !isDeleting && setDeleteTarget(null)}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+          onClick={() => setDeleteTarget(null)}
+        >
           <div
-            className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-2xl border border-rose-200 dark:border-rose-900 space-y-4"
+            className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-2xl border border-rose-200 dark:border-rose-900/60 space-y-4 animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
+            role="alertdialog"
+            aria-modal="true"
           >
             <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
                 <Trash2 className="size-5" />
               </span>
               <div>
                 <h3 className="text-base font-bold text-ink">
-                  {language === 'vi' ? 'Xóa thiết bị?' : 'Delete Device?'}
+                  {language === 'vi' ? 'Xóa thiết bị này?' : 'Delete this device?'}
                 </h3>
-                <p className="text-xs text-muted mt-1">
+                <p className="text-xs text-muted mt-1 leading-relaxed">
                   {language === 'vi'
-                    ? `Thiết bị "${deleteTarget.name}" (${deleteTarget.deviceCode}) sẽ bị xóa. Dữ liệu cảm biến, lịch sử tưới và cảnh báo vẫn được giữ lại.`
-                    : `Device "${deleteTarget.name}" (${deleteTarget.deviceCode}) will be deleted. All sensor history, irrigation logs, and alerts are preserved.`}
+                    ? `Thiết bị "${deleteTarget.name}" (${deleteTarget.deviceCode}) sẽ bị xóa khỏi hệ thống. Toàn bộ lịch sử cảm biến và nhật ký tưới vẫn được lưu trữ.`
+                    : `Device "${deleteTarget.name}" (${deleteTarget.deviceCode}) will be deleted. Sensor history and irrigation logs are preserved.`}
                 </p>
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-line px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-hover disabled:opacity-60"
+                className="rounded-xl border border-line px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-hover transition-colors"
               >
                 {language === 'vi' ? 'Hủy' : 'Cancel'}
               </button>
               <button
                 type="button"
-                disabled={isDeleting}
                 onClick={handleDelete}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-5 py-2.5 text-xs font-semibold shadow-xs disabled:opacity-60 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-5 py-2.5 text-xs font-semibold shadow-xs transition-colors"
               >
-                {isDeleting ? (
-                  <span className="size-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <Trash2 className="size-3.5" />
-                )}
-                {isDeleting
-                  ? (language === 'vi' ? 'Đang xóa...' : 'Deleting...')
-                  : (language === 'vi' ? 'Xóa thiết bị' : 'Delete Device')}
+                <Trash2 className="size-3.5" />
+                <span>{language === 'vi' ? 'Xóa thiết bị' : 'Delete Device'}</span>
               </button>
             </div>
           </div>

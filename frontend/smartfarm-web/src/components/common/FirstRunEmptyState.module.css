@@ -1,0 +1,312 @@
+/*
+Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440
+Adapted for SmartFarm Mini
+*/
+
+.u440 {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  min-height: 280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 16px;
+}
+
+.u440-ill {
+  position: relative;
+}
+
+.u440-il {
+  width: 176px;
+  height: 132px;
+  overflow: visible;
+  animation: u440-float 3.2s ease-in-out infinite;
+}
+
+@keyframes u440-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.u440-il .sh {
+  fill: currentColor;
+  opacity: 0.08;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: u440-sh 3.2s ease-in-out infinite;
+}
+
+@keyframes u440-sh {
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.05;
+  }
+}
+
+.u440-il .bk {
+  fill: #a7f3d0;
+}
+
+:global([data-theme='dark']) .u440-il .bk,
+:global(.dark) .u440-il .bk {
+  fill: #064e3b;
+}
+
+.u440-il .fr {
+  fill: #216348;
+}
+
+:global([data-theme='dark']) .u440-il .fr,
+:global(.dark) .u440-il .fr {
+  fill: #10b981;
+}
+
+.u440-il .fh {
+  fill: #ffffff;
+  opacity: 0.16;
+}
+
+.u440-il .doc rect.p {
+  fill: #ffffff;
+  stroke: #cbd5e1;
+  stroke-width: 1.2;
+}
+
+:global([data-theme='dark']) .u440-il .doc rect.p,
+:global(.dark) .u440-il .doc rect.p {
+  fill: #1e293b;
+  stroke: #334155;
+}
+
+.u440-il .doc .ln {
+  fill: #cbd5e1;
+}
+
+:global([data-theme='dark']) .u440-il .doc .ln,
+:global(.dark) .u440-il .doc .ln {
+  fill: #475569;
+}
+
+.u440-il .doc .hd {
+  fill: #10b981;
+}
+
+.u440-il .doc {
+  opacity: 0;
+  transform: translateY(-110px) rotate(-10deg);
+  transform-box: view-box;
+  transform-origin: 80px 50px;
+}
+
+.u440-il .fol {
+  transform-box: view-box;
+  transform-origin: 80px 112px;
+}
+
+.u440-il .sp {
+  fill: #f59e0b;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: u440-tw 2.4s ease-in-out infinite;
+}
+
+.u440-il .sp:nth-of-type(2) {
+  animation-delay: -0.8s;
+  fill: #10b981;
+}
+
+.u440-il .sp:nth-of-type(3) {
+  animation-delay: -1.6s;
+  fill: #3b82f6;
+}
+
+@keyframes u440-tw {
+  0%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.u440.is-done .u440-il .doc {
+  animation: u440-drop 0.8s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+@keyframes u440-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-110px) rotate(-10deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  62% {
+    transform: translateY(6px) rotate(2deg);
+  }
+  80% {
+    transform: translateY(-3px) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.u440.is-done .u440-il .fol {
+  animation: u440-bump 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) 0.38s;
+}
+
+@keyframes u440-bump {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: scale(1.06, 0.9);
+  }
+  55% {
+    transform: scale(0.97, 1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.u440-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+.u440-burst i {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+}
+
+.u440.is-done .u440-burst i {
+  animation: u440-pop 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.42s forwards;
+}
+
+@keyframes u440-pop {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-58px) scale(0.4);
+  }
+}
+
+.u440-h {
+  display: grid;
+  margin: 16px 0 16px;
+}
+
+.u440-h b {
+  grid-area: 1/1;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-ink, #1f2937);
+  transition: opacity 0.25s ease, transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), filter 0.25s;
+}
+
+.u440-h b + b {
+  opacity: 0;
+  transform: translateY(8px);
+  filter: blur(3px);
+}
+
+.u440.is-done .u440-h b:first-child {
+  opacity: 0;
+  transform: translateY(-8px);
+  filter: blur(3px);
+}
+
+.u440.is-done .u440-h b + b {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition-delay: 0.45s;
+}
+
+.u440-go {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #216348;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px -3px rgba(33, 99, 72, 0.4);
+  transform: scale(var(--k, 1));
+  transition: transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1), box-shadow 0.2s, background-color 0.2s;
+  cursor: pointer;
+}
+
+:global([data-theme='dark']) .u440-go,
+:global(.dark) .u440-go {
+  background: #10b981;
+  color: #064e3b;
+  box-shadow: 0 4px 14px -3px rgba(16, 185, 129, 0.4);
+}
+
+.u440-go:hover {
+  --k: 1.04;
+}
+
+.u440-go:active {
+  --k: 0.94;
+}
+
+.u440-go svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.u440-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u440-il,
+  .u440-il .sh,
+  .u440-il .sp,
+  .u440-go {
+    animation: none !important;
+    transition: none !important;
+  }
+}

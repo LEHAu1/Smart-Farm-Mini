@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useSensorHub } from '../../hooks/useSensorHub';
 import { apiClient } from '../../services/api-client';
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 
 export default function IrrigationPage() {
+  const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { onDeviceStatus } = useSensorHub();
 
@@ -247,6 +249,14 @@ export default function IrrigationPage() {
             ? 'Vui lòng thêm thiết bị phần cứng tại trang Thiết bị để bắt đầu thiết lập tưới tiêu.'
             : 'Please add a device in the Devices page to start configuring irrigation.'}
         </p>
+        <button
+          type="button"
+          onClick={() => navigate('/devices')}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-semibold px-4 py-2.5 transition-colors shadow-xs"
+        >
+          <Plus className="size-4" />
+          <span>{language === 'vi' ? 'Đi tới trang Thiết bị để thêm' : 'Go to Devices to Add Device'}</span>
+        </button>
       </div>
     );
   }

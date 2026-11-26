@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { AiLoader } from '../common/AiLoader';
 
 export default function PublicRoute({ children }: { children: React.ReactElement }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -8,7 +9,7 @@ export default function PublicRoute({ children }: { children: React.ReactElement
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas">
-        <div className="size-8 animate-spin rounded-full border-3 border-primary/20 border-t-primary" role="status" />
+        <AiLoader size={0.8} label="Đang khởi tạo hệ thống..." />
       </div>
     );
   }

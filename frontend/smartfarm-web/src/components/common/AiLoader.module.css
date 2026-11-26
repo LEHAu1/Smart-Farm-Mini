@@ -1,0 +1,133 @@
+/*
+From Uiverse.io by andrew-manzyk - https://uiverse.io/andrew-manzyk/young-walrus-64
+MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
+Adapted for SmartFarm Mini
+*/
+
+.aiLoaderWrapper {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.aiLoader {
+  --color-one: #10b981;
+  --color-two: #216348;
+  --color-three: rgba(16, 185, 129, 0.45);
+  --color-four: rgba(33, 99, 72, 0.45);
+  --color-five: rgba(16, 185, 129, 0.2);
+  --time-animation: 2.2s;
+  --size: 1;
+
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  transform: scale(var(--size));
+  box-shadow:
+    0 0 24px 0 var(--color-three),
+    0 16px 36px 0 var(--color-four);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aiLoader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border-top: solid 1.5px var(--color-one);
+  border-bottom: solid 1.5px var(--color-two);
+  background: radial-gradient(circle, var(--color-five) 20%, transparent 70%);
+  box-shadow:
+    inset 0 6px 12px 0 var(--color-three),
+    inset 0 -6px 12px 0 var(--color-four);
+  animation: rotateRing 3.5s linear infinite;
+}
+
+@keyframes rotateRing {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.svgLoader {
+  width: 100px;
+  height: 100px;
+  display: block;
+}
+
+.centerNode {
+  transform-origin: 50px 50px;
+  animation: pulseCenter var(--time-animation) ease-in-out infinite alternate;
+}
+
+@keyframes pulseCenter {
+  0% {
+    transform: scale(0.85);
+  }
+  100% {
+    transform: scale(1.15);
+  }
+}
+
+.poly1 {
+  transform-origin: 50px 50px;
+  animation: orbit1 var(--time-animation) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.poly2 {
+  transform-origin: 50px 50px;
+  animation: orbit2 var(--time-animation) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.poly3 {
+  transform-origin: 50px 50px;
+  animation: orbit3 var(--time-animation) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.poly4 {
+  transform-origin: 50px 50px;
+  animation: orbit4 var(--time-animation) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes orbit1 {
+  0% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(180deg) translateY(-6px); }
+  100% { transform: rotate(360deg) translateY(0); }
+}
+
+@keyframes orbit2 {
+  0% { transform: rotate(0deg) translateX(0); }
+  50% { transform: rotate(180deg) translateX(6px); }
+  100% { transform: rotate(360deg) translateX(0); }
+}
+
+@keyframes orbit3 {
+  0% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(180deg) translateY(6px); }
+  100% { transform: rotate(360deg) translateY(0); }
+}
+
+@keyframes orbit4 {
+  0% { transform: rotate(0deg) translateX(0); }
+  50% { transform: rotate(180deg) translateX(-6px); }
+  100% { transform: rotate(360deg) translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aiLoader::before,
+  .centerNode,
+  .poly1,
+  .poly2,
+  .poly3,
+  .poly4 {
+    animation: none !important;
+  }
+}

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { ThemeSwitch } from '../../components/common/ThemeSwitch';
+import { SmartFarmSchemaMap } from '../../components/common/SmartFarmSchemaMap';
 import {
   Languages,
-  Moon,
-  Sun,
   Bell,
   CheckCircle2,
   Sliders,
@@ -13,7 +13,7 @@ import {
 
 export default function SettingsPage() {
   const { t, language, setLanguage } = useLanguage();
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
 
   // Local preferences state
   const [timezone, setTimezone] = useState<string>('Asia/Ho_Chi_Minh');
@@ -99,31 +99,20 @@ export default function SettingsPage() {
               <label className="block font-semibold text-muted mb-1.5">
                 {language === 'vi' ? 'Giao diện' : 'Display Theme'}
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className={`rounded-xl border p-2.5 text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                    theme === 'light'
-                      ? 'border-primary bg-primary text-white shadow-xs'
-                      : 'border-line bg-canvas text-ink hover:bg-surface-hover'
-                  }`}
-                >
-                  <Sun className="size-4" />
-                  <span>{language === 'vi' ? 'Sáng (Light)' : 'Light'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className={`rounded-xl border p-2.5 text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                    theme === 'dark'
-                      ? 'border-primary bg-primary text-white shadow-xs'
-                      : 'border-line bg-canvas text-ink hover:bg-surface-hover'
-                  }`}
-                >
-                  <Moon className="size-4" />
-                  <span>{language === 'vi' ? 'Tối (Dark)' : 'Dark'}</span>
-                </button>
+              <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-line bg-canvas p-3">
+                <ThemeSwitch size="9px" />
+                <div className="text-xs">
+                  <p className="font-bold text-ink">
+                    {theme === 'dark'
+                      ? language === 'vi' ? 'Chế độ tối (Trời đêm & Trăng sao)' : 'Dark Night & Stars Mode'
+                      : language === 'vi' ? 'Chế độ sáng (Trời xanh & Mây trắng)' : 'Daylight & Clouds Mode'}
+                  </p>
+                  <p className="text-muted text-[11px] mt-0.5">
+                    {language === 'vi'
+                      ? 'Gạt công tắc Mặt trời / Mặt trăng để chuyển đổi giữa ban ngày và ban đêm.'
+                      : 'Toggle the Sun / Moon switch to alternate between daylight clouds and starry night.'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -223,6 +212,11 @@ export default function SettingsPage() {
               className="w-full accent-primary"
             />
           </div>
+        </section>
+
+        {/* System Data Schema Relation Map (#169) */}
+        <section>
+          <SmartFarmSchemaMap />
         </section>
 
         {/* System Version & Security Disclaimer */}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Sprout, Activity, Droplets, BellRing, Sparkles, Sun, Moon, Languages } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
+import { Sprout, Activity, Droplets, BellRing, Sparkles, Languages } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { ThemeSwitch } from '../components/common/ThemeSwitch';
 
 export interface AuthLayoutProps {
   children: ReactNode;
@@ -20,7 +20,6 @@ export default function AuthLayout({
   storyTitle = 'Chăm một mầm xanh.\nNuôi cả bình yên.',
   storySubtitle = 'Nền tảng hỗ trợ theo dõi độ ẩm đất, mực nước và điều khiển chu kỳ tưới cho nhiều chậu cây từ một tài khoản duy nhất.',
 }: AuthLayoutProps) {
-  const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
 
   return (
@@ -133,27 +132,17 @@ export default function AuthLayout({
         <div className="pointer-events-none absolute -bottom-40 -left-20 size-80 sm:size-96 2xl:size-[32rem] rounded-full bg-teal-500/8 dark:bg-teal-400/5 blur-3xl" />
 
         {/* Top-Right Theme & Language Toolbar (Touch friendly, >=44px touch target) */}
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-2 z-20">
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border border-line bg-surface/90 backdrop-blur-xs text-muted hover:text-ink hover:bg-surface-hover focus-ring transition-colors shadow-xs touch-manipulation active:scale-95"
-            title={theme === 'dark' ? t('theme_light', 'Chế độ sáng') : t('theme_dark', 'Chế độ tối')}
-            aria-label={t('theme_toggle', 'Chuyển đổi giao diện sáng/tối')}
-          >
-            {theme === 'dark' ? (
-              <Sun className="size-4 sm:size-5 text-amber-400" />
-            ) : (
-              <Moon className="size-4 sm:size-5 text-slate-600" />
-            )}
-          </button>
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-3 z-20">
+          {/* Day/Night Theme Switch (Sync with main app) */}
+          <div className="flex items-center justify-center p-1 rounded-xl border border-line bg-surface/90 backdrop-blur-xs shadow-xs">
+            <ThemeSwitch size="6.5px" />
+          </div>
 
           {/* Language Toggle */}
           <button
             type="button"
             onClick={toggleLanguage}
-            className="flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-line bg-surface/90 backdrop-blur-xs text-ink hover:bg-surface-hover focus-ring text-xs font-bold transition-colors shadow-xs touch-manipulation active:scale-95"
+            className="flex items-center justify-center gap-1.5 h-[38px] px-3.5 rounded-xl border border-line bg-surface/90 backdrop-blur-xs text-ink hover:bg-surface-hover focus-ring text-xs font-bold transition-colors shadow-xs touch-manipulation active:scale-95"
             title={t('language_select', 'Chọn ngôn ngữ')}
             aria-label={t('language_select', 'Chọn ngôn ngữ')}
           >

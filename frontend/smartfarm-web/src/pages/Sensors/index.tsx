@@ -9,6 +9,7 @@ import {
   type SensorTelemetryDto,
   type SensorHistoryDto,
 } from '../../types/sensor';
+import { useNavigate } from 'react-router-dom';
 import { Badge } from '../../components/common/Badge';
 import {
   Sprout,
@@ -18,11 +19,13 @@ import {
   Waves,
   Radio,
   AlertTriangle,
+  Plus,
 } from 'lucide-react';
 
 type TimeRangeFilter = '1h' | '6h' | '24h' | '7d' | '30d';
 
 export default function SensorsPage() {
+  const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { isConnected, onTelemetry } = useSensorHub();
 
@@ -201,6 +204,14 @@ export default function SensorsPage() {
             ? 'Vui lòng thêm thiết bị phần cứng tại trang Thiết bị để theo dõi các thông số cảm biến.'
             : 'Please add a device in the Devices page to start monitoring sensor readings.'}
         </p>
+        <button
+          type="button"
+          onClick={() => navigate('/devices')}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-semibold px-4 py-2.5 transition-colors shadow-xs"
+        >
+          <Plus className="size-4" />
+          <span>{language === 'vi' ? 'Đi tới trang Thiết bị để thêm' : 'Go to Devices to Add Device'}</span>
+        </button>
       </div>
     );
   }

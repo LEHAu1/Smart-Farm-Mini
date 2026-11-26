@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Navigation from '../components/layout/Navigation';
 import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSensorHub } from '../hooks/useSensorHub';
 import { apiClient } from '../services/api-client';
@@ -10,6 +9,8 @@ import type { DeviceDto } from '../types/device';
 import type { AlertDto } from '../types/alert';
 import type { PageResult } from '../types/common';
 import { StatusDot } from '../components/common/StatusDot';
+import { ThemeSwitch } from '../components/common/ThemeSwitch';
+import { AccountMenu } from '../components/common/AccountMenu';
 import {
   Sprout,
   Menu,
@@ -17,15 +18,10 @@ import {
   ChevronRight,
   ChevronDown,
   Bell,
-  User as UserIcon,
-  LogOut,
-  Settings,
   Cpu,
   AlertTriangle,
   PanelLeftClose,
   PanelLeftOpen,
-  Sun,
-  Moon,
   Languages,
   Check,
 } from 'lucide-react';
@@ -34,7 +30,6 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const { connectionStatus } = useSensorHub();
 
@@ -59,10 +54,8 @@ export default function AppLayout() {
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
 
   // Header Dropdowns state
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState<boolean>(false);
   const [isNotifOpen, setIsNotifOpen] = useState<boolean>(false);
   const [isLangOpen, setIsLangOpen] = useState<boolean>(false);
-  const userMenuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
@@ -74,9 +67,6 @@ export default function AppLayout() {
   // Close menus on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
-        setIsUserMenuOpen(false);
-      }
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setIsNotifOpen(false);
       }
@@ -133,7 +123,6 @@ export default function AppLayout() {
   };
 
   const handleLogout = async () => {
-    setIsUserMenuOpen(false);
     await logout();
     navigate('/login', { replace: true });
   };
@@ -365,20 +354,10 @@ export default function AppLayout() {
               </select>
             </div>
 
-            {/* Theme Toggle Button (Sáng / Tối) */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="p-2 rounded-lg text-muted hover:bg-canvas hover:text-ink focus-ring transition-colors"
-              title={theme === 'dark' ? t('theme_light', 'Chế độ sáng') : t('theme_dark', 'Chế độ tối')}
-              aria-label={t('theme_toggle', 'Chuyển đổi giao diện sáng/tối')}
-            >
-              {theme === 'dark' ? (
-                <Sun className="size-5 text-amber-400 transition-transform hover:rotate-45" />
-              ) : (
-                <Moon className="size-5 text-slate-600 transition-transform hover:-rotate-12" />
-              )}
-            </button>
+            {/* Theme Switch (Sun & Moon Day/Night Toggle) */}
+            <div className="flex items-center px-1">
+              <ThemeSwitch size="6px" />
+            </div>
 
             {/* Language Switcher Dropdown (Tiếng Việt & English) */}
             <div ref={langMenuRef} className="relative">
@@ -505,73 +484,18 @@ export default function AppLayout() {
               )}
             </div>
 
-            {/* User Profile Dropdown */}
-            <div ref={userMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsUserMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2 p-1.5 rounded-lg text-ink hover:bg-canvas focus-ring"
-                aria-label={t('user_menu', 'Menu tài khoản')}
-                aria-expanded={isUserMenuOpen}
-              >
-                <div className="flex size-8 items-center justify-center rounded-full bg-primary-subtle text-primary font-bold text-xs border border-primary-border/40">
-                  {user?.displayName?.[0]?.toUpperCase() || user?.userName?.[0]?.toUpperCase() || 'U'}
-                </div>
-                <div className="hidden sm:block text-left text-xs leading-tight">
-                  <span className="font-semibold text-ink block truncate max-w-28">
-                    {user?.displayName || user?.userName || t('account', 'Tài khoản')}
-                  </span>
-                  <span className="text-[10px] text-muted block capitalize">
-                    {user?.role === 'Admin' ? t('role_admin', 'Quản trị viên') : t('role_user', 'Người dùng')}
-                  </span>
-                </div>
-                <ChevronDown className="size-3.5 text-muted hidden sm:block" />
-              </button>
-
-              {isUserMenuOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-56 rounded-xl border border-line bg-surface p-2 shadow-xl z-50 animate-in fade-in-50 zoom-in-95"
-                  role="menu"
-                >
-                  <div className="px-3 py-2 border-b border-line mb-1">
-                    <p className="text-xs font-bold text-ink truncate">{user?.displayName || user?.userName}</p>
-                    <p className="text-[11px] text-muted truncate">{user?.email || 'user@smartfarm.local'}</p>
-                  </div>
-
-                  <Link
-                    to="/profile"
-                    onClick={() => setIsUserMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas"
-                    role="menuitem"
-                  >
-                    <UserIcon className="size-4 text-muted" />
-                    {t('profile', 'Hồ sơ cá nhân')}
-                  </Link>
-
-                  <Link
-                    to="/settings"
-                    onClick={() => setIsUserMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas"
-                    role="menuitem"
-                  >
-                    <Settings className="size-4 text-muted" />
-                    {t('system_settings', 'Cài đặt hệ thống')}
-                  </Link>
-
-                  <div className="border-t border-line my-1" />
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-danger hover:bg-danger-subtle/50 text-left"
-                    role="menuitem"
-                  >
-                    <LogOut className="size-4 text-danger" />
-                    {t('logout', 'Đăng xuất')}
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* User Profile Spring Account Menu (#408) */}
+            <AccountMenu
+              user={user}
+              onLogout={handleLogout}
+              labels={{
+                profile: t('profile', 'Hồ sơ cá nhân'),
+                settings: t('system_settings', 'Cài đặt hệ thống'),
+                logout: t('logout', 'Đăng xuất'),
+                adminRole: t('role_admin', 'Quản trị viên'),
+                userRole: t('role_user', 'Người dùng'),
+              }}
+            />
           </div>
         </header>
 
