@@ -5,9 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSensorHub } from '../hooks/useSensorHub';
 import { apiClient } from '../services/api-client';
-import type { DeviceDto } from '../types/device';
 import type { AlertDto } from '../types/alert';
-import type { PageResult } from '../types/common';
 import { StatusDot } from '../components/common/StatusDot';
 import { ThemeSwitch } from '../components/common/ThemeSwitch';
 import { AccountMenu } from '../components/common/AccountMenu';
@@ -18,7 +16,6 @@ import {
   ChevronRight,
   ChevronDown,
   Bell,
-  Cpu,
   AlertTriangle,
   PanelLeftClose,
   PanelLeftOpen,
@@ -59,9 +56,7 @@ export default function AppLayout() {
   const notifRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
-  // Device context & notifications
-  const [devices, setDevices] = useState<DeviceDto[]>([]);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('all');
+  // Notifications
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
 
   // Close menus on outside click
@@ -87,17 +82,6 @@ export default function AppLayout() {
   useEffect(() => {
     let isMounted = true;
     async function loadQuickData() {
-      try {
-        const { data } = await apiClient.get<PageResult<DeviceDto>>('/api/Devices', {
-          params: { pageNumber: 1, pageSize: 50 },
-        });
-        if (isMounted && data?.items) {
-          setDevices(data.items);
-        }
-      } catch {
-        // Fallback for offline/demo mode
-      }
-
       try {
         const { data: summary } = await apiClient.get('/api/Dashboard/summary');
         if (isMounted && summary?.recentAlerts) {
@@ -151,9 +135,8 @@ export default function AppLayout() {
 
     if (segments[0] === 'devices' && segments[1]) {
       crumbs.push({ label: t('nav_devices', 'Quản lý thiết bị'), path: '/devices' });
-      const device = devices.find((d) => d.id === segments[1]);
       crumbs.push({
-        label: device ? device.name : 'Chi tiết',
+        label: t('nav_device_detail', 'Chi tiết chậu cây'),
         path: `/devices/${segments[1]}`,
       });
       if (segments[2]) {
@@ -329,30 +312,8 @@ export default function AppLayout() {
             </nav>
           </div>
 
-          {/* Right: Quick Device Selector, Notification Popover, User Dropdown */}
+          {/* Right: Notification Popover, Theme, Language, User Dropdown */}
           <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
-            {/* Quick Device Selector */}
-            <div className="hidden md:flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1 text-xs">
-              <Cpu className="size-3.5 text-muted shrink-0" />
-              <select
-                value={selectedDeviceId}
-                onChange={(e) => {
-                  setSelectedDeviceId(e.target.value);
-                  if (e.target.value !== 'all') {
-                    navigate(`/devices/${e.target.value}`);
-                  }
-                }}
-                className="bg-transparent text-ink font-medium focus:outline-none cursor-pointer pr-1"
-                aria-label={t('quick_device_select', 'Chọn thiết bị nhanh')}
-              >
-                <option value="all">{t('all_plants', 'Toàn bộ chậu cây')}</option>
-                {devices.map((dev) => (
-                  <option key={dev.id} value={dev.id}>
-                    {dev.name} ({dev.deviceCode})
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {/* Theme Switch (Sun & Moon Day/Night Toggle) */}
             <div className="flex items-center px-1">
