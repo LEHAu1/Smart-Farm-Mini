@@ -5,6 +5,7 @@ import {
   type DeviceCommandResult,
   type PumpCommandAction,
 } from '../../services/device-command-service'
+import { areDeviceControlsDisabled } from '../../config/control-mode'
 
 interface PumpControlProps {
   deviceId: string
@@ -36,9 +37,10 @@ export default function PumpControl({ deviceId, deviceName, isOnline }: PumpCont
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [lastCommandId, setLastCommandId] = useState<string | null>(null)
+  const controlsDisabled = areDeviceControlsDisabled()
 
   const send = async (action: PumpCommandAction) => {
-    if (!isOnline || pending) return
+    if (controlsDisabled || !isOnline || pending) return
     setPending(true)
     setMessage('Đang gửi lệnh và chờ ESP32 xác nhận…')
     try {
@@ -57,9 +59,13 @@ export default function PumpControl({ deviceId, deviceName, isOnline }: PumpCont
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h4 className="text-sm font-semibold text-[#1f2937]">Điều khiển bơm</h4>
-          <p className="mt-1 text-xs text-muted">Lệnh được gửi đến {deviceName}; kết quả là phản hồi do ESP32 báo.</p>
+          <p className="mt-1 text-xs text-muted">
+            {controlsDisabled
+              ? 'Demo chỉ nhận và hiển thị telemetry.'
+              : `Lệnh được gửi đến ${deviceName}; kết quả là phản hồi do ESP32 báo.`}
+          </p>
         </div>
-        <div className="flex gap-2">
+        {!controlsDisabled && <div className="flex gap-2">
           <button
             type="button"
             disabled={!isOnline || pending}
@@ -76,9 +82,11 @@ export default function PumpControl({ deviceId, deviceName, isOnline }: PumpCont
           >
             Tắt bơm
           </button>
-        </div>
+        </div>}
       </div>
-      {!isOnline && <p className="mt-2 text-xs font-medium text-[#a65300]">Thiết bị ngoại tuyến; thao tác điều khiển bị khóa.</p>}
+      {controlsDisabled ? (
+        <p className="mt-2 text-xs font-medium text-[#a65300]" role="status">Chế độ demo chỉ xem telemetry; điều khiển bơm đã tắt.</p>
+      ) : !isOnline && <p className="mt-2 text-xs font-medium text-[#a65300]">Thiết bị ngoại tuyến; thao tác điều khiển bị khóa.</p>}
       {message && <p className="mt-3 text-xs leading-5 text-muted" role="status" aria-live="polite">{message}</p>}
       {lastCommandId && <p className="mt-1 break-all text-[11px] text-muted">Mã lệnh: {lastCommandId}</p>}
     </section>

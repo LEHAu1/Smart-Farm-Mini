@@ -2,16 +2,16 @@ import {
   HubConnection,
   HubConnectionBuilder,
   HubConnectionState,
-  HttpTransportType,
   LogLevel,
 } from '@microsoft/signalr';
 
-/** Human-readable transport name inferred from the active connection */
+/** Transport details are intentionally not inferred from SignalR internals. */
 export type SignalRTransport = 'WebSocket' | 'ServerSentEvents' | 'LongPolling' | 'Unknown';
 import { ACCESS_TOKEN_KEY } from './api-client';
 import type { SensorTelemetryDto } from '../types/sensor';
 import type { DeviceConnectionStatusDto } from '../types/device';
 import type { DeviceCommandDto } from '../types/command';
+import { API_BASE_URL } from '../config/api-base-url';
 
 export type SignalRConnectionStatus =
   | 'connected'
@@ -51,8 +51,7 @@ class SignalRService {
   private stateChangeHandlers = new Set<StateChangeHandler>();
 
   private getHubUrl(): string {
-    const rawBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5205';
-    return `${rawBase.replace(/\/+$/, '')}/hubs/sensors`;
+    return `${API_BASE_URL}/hubs/sensors`;
   }
 
   public getConnectionStatus(): SignalRConnectionStatus {
@@ -65,39 +64,11 @@ class SignalRService {
   }
 
   /**
-   * Returns the actual SignalR transport currently in use.
-   * @microsoft/signalr stores the active transport on the internal
-   * `_transport` field, which is typed as `any`. We read it defensively.
+   * The SignalR client does not expose the negotiated transport through a
+   * supported public API. Report Unknown instead of inspecting private fields.
    */
   public getTransport(): SignalRTransport {
-    if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
-      return 'Unknown';
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const internal = this.connection as any;
-    const transport: HttpTransportType | undefined =
-      internal._transport?.transferFormat !== undefined
-        ? internal._transport?.transport
-        : internal._connectionState?.selectedTransport;
-
-    switch (transport) {
-      case HttpTransportType.WebSockets:
-        return 'WebSocket';
-      case HttpTransportType.ServerSentEvents:
-        return 'ServerSentEvents';
-      case HttpTransportType.LongPolling:
-        return 'LongPolling';
-      default:
-        // Fallback: check constructor name of internal transport
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        {
-          const name: string = internal._transport?.constructor?.name || '';
-          if (name.includes('WebSocket')) return 'WebSocket';
-          if (name.includes('ServerSent')) return 'ServerSentEvents';
-          if (name.includes('LongPolling')) return 'LongPolling';
-        }
-        return 'Unknown';
-    }
+    return 'Unknown';
   }
 
   public async connect(): Promise<void> {
@@ -128,7 +99,8 @@ class SignalRService {
               accessTokenFactory: () => sessionStorage.getItem(ACCESS_TOKEN_KEY) || '',
             })
             .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
-            .configureLogging(import.meta.env.DEV ? LogLevel.Information : LogLevel.Warning)
+            // SignalR information logs include the WebSocket URL, which may carry the bearer token.
+            .configureLogging(LogLevel.Warning)
             .build();
 
           // Register Hub event handlers

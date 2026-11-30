@@ -26,7 +26,8 @@ DECLARE @ExpectedTargetEmail nvarchar(256) = NULL;
 IF DB_NAME() <> @ExpectedDatabase
     THROW 51000, 'Wrong database. No reassignment was performed.', 1;
 
-IF @TargetOwnerId IS NULL OR NULLIF(LTRIM(RTRIM(@ExpectedTargetEmail)), N'') IS NULL
+    IF @TargetOwnerId IS NULL OR NULLIF(LTRIM(RTRIM(@ExpectedTargetEmail)), N'') IS NULL
+       OR NULLIF(LTRIM(RTRIM(@ExpectedOldOwnerEmail)), N'') IS NULL
     THROW 51001, 'Target account identity is not filled in. No reassignment was performed.', 1;
 
 IF @TargetOwnerId = @ExpectedOldOwnerId
@@ -74,11 +75,15 @@ BEGIN TRY
     LEFT JOIN dbo.AspNetUsers AS u WITH (HOLDLOCK) ON u.Id = d.OwnerId
     WHERE d.DeviceCode = @ExpectedDeviceCode;
 
-    IF @DeviceId <> @ExpectedDeviceId
+    IF @DeviceId IS NULL
+       OR @DeviceId <> @ExpectedDeviceId
+       OR @CurrentOwnerId IS NULL
        OR @CurrentOwnerId <> @ExpectedOldOwnerId
        OR @CurrentOwnerEmail IS NULL
        OR LOWER(@CurrentOwnerEmail) <> LOWER(@ExpectedOldOwnerEmail)
+       OR @IsActive IS NULL
        OR @IsActive <> 1
+       OR @IsDeleted IS NULL
        OR @IsDeleted <> 0
         THROW 51004, 'Device identity, owner, or active state differs from preflight. No reassignment was performed.', 1;
 

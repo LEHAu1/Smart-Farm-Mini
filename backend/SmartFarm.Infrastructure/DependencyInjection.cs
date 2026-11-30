@@ -54,6 +54,8 @@ namespace SmartFarm.Infrastructure
             var commandQueueSection = configuration.GetSection(MqttBrokerSettings.SectionName);
             if (int.TryParse(commandQueueSection["PendingCommandExpiryMinutes"], out var commandExpiryMinutes))
                 commandQueueOptions.PendingCommandExpiryMinutes = commandExpiryMinutes;
+            if (bool.TryParse(commandQueueSection["CommandCreationEnabled"], out var commandCreationEnabled))
+                commandQueueOptions.CommandCreationEnabled = commandCreationEnabled;
             services.AddSingleton(commandQueueOptions);
             services.AddSingleton<MqttClientService>();
             services.AddSingleton<IMqttPublisher, MqttPublisher>();

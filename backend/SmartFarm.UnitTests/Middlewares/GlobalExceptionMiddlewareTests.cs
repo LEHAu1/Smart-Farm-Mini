@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Moq;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.WebAPI.Middlewares;
 
 namespace SmartFarm.UnitTests.Middlewares;
@@ -51,5 +52,25 @@ public class GlobalExceptionMiddlewareTests
         context.Response.Body.Position = 0;
         using var response = await JsonDocument.ParseAsync(context.Response.Body);
         Assert.Contains("DEVICE-01", response.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenDeviceCommandsAreDisabled_ReturnsStructuredConflict()
+    {
+        var logger = Mock.Of<ILogger<GlobalExceptionMiddleware>>();
+        var environment = new Mock<IWebHostEnvironment>();
+        environment.SetupGet(value => value.EnvironmentName).Returns(Environments.Production);
+        var middleware = new GlobalExceptionMiddleware(
+            _ => throw new DeviceCommandCreationDisabledException(), logger, environment.Object);
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        using var response = await JsonDocument.ParseAsync(context.Response.Body);
+        Assert.Equal("DEVICE_COMMANDS_DISABLED", response.RootElement.GetProperty("code").GetString());
+        Assert.Equal(StatusCodes.Status409Conflict, response.RootElement.GetProperty("status").GetInt32());
     }
 }

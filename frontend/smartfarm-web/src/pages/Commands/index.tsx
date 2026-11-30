@@ -6,6 +6,7 @@ import type { DeviceCommandDto } from '../../types/command';
 import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
 import { Badge } from '../../components/common/Badge';
+import { areDeviceControlsDisabled } from '../../config/control-mode';
 import {
   Terminal,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
 export default function CommandsPage() {
   const { t, language } = useLanguage();
   const { onCommandStatus } = useSensorHub();
+  const controlsDisabled = areDeviceControlsDisabled();
 
   const [commands, setCommands] = useState<DeviceCommandDto[]>([]);
   const [devices, setDevices] = useState<DeviceDto[]>([]);
@@ -79,7 +81,7 @@ export default function CommandsPage() {
   // Handle Dispatch Command
   const handleDispatchCommand = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetDeviceId) return;
+    if (controlsDisabled || !targetDeviceId) return;
 
     setIsSubmitting(true);
     setFeedback(null);
@@ -136,7 +138,7 @@ export default function CommandsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        {!controlsDisabled && <div className="flex items-center gap-3 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setIsDispatchModalOpen(true)}
@@ -145,8 +147,16 @@ export default function CommandsPage() {
             <Plus className="size-4" />
             <span>{language === 'vi' ? 'Gửi lệnh trực tiếp' : 'Dispatch Command'}</span>
           </button>
-        </div>
+        </div>}
       </div>
+
+      {controlsDisabled && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+          {language === 'vi'
+            ? 'Chế độ demo chỉ xem: chức năng tạo và gửi lệnh đã tắt. Nhật ký lệnh vẫn được xem.'
+            : 'Telemetry-only demo: command creation and dispatch are disabled. Command history remains available.'}
+        </div>
+      )}
 
       {/* Feedback Banner */}
       {feedback && (
@@ -321,7 +331,7 @@ export default function CommandsPage() {
       )}
 
       {/* Dispatch Command Modal */}
-      {isDispatchModalOpen && (
+      {!controlsDisabled && isDispatchModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl border border-line space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">

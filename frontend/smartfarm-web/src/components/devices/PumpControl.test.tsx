@@ -15,17 +15,20 @@ vi.mock('../../services/device-command-service', () => ({
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('PumpControl', () => {
-  it('blocks an offline device and does not submit a command', () => {
+  it('hides pump actions by default in telemetry-only demo mode', () => {
     render(<PumpControl deviceId="device-1" deviceName="ESP32-01" isOnline={false} />)
-    expect(screen.getByRole('button', { name: 'Bật bơm' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText(/Thiết bị ngoại tuyến/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Bật bơm' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tắt bơm' })).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain('Chế độ demo chỉ xem telemetry')
     expect(commandMock.send).not.toHaveBeenCalled()
   })
 
   it('submits only on explicit click and labels completion as ESP32-reported', async () => {
+    vi.stubEnv('VITE_CONTROL_DISABLED', 'false')
     commandMock.send.mockResolvedValueOnce({
       command: { id: 'command-1', deviceId: 'device-1', action: 'START_PUMP', status: 3, statusName: 'Completed' },
       timedOut: false,
