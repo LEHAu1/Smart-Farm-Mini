@@ -9,12 +9,14 @@
 
 - Đã fetch `origin`; refs sau fetch: `origin/develop` = `94d4b16`, feature = `7abed64`.
 - Tạo `integration/iot-develop-merge` từ feature và chạy `git merge --no-commit --no-ff origin/develop`.
-- Merge đang ở trạng thái chưa commit như yêu cầu. `MERGE_HEAD` tồn tại; `git ls-files -u` rỗng, tức không còn conflict chưa giải quyết.
-- `HEAD` vẫn là `7abed64`; candidate có thay đổi cấu hình, `.gitignore`, báo cáo này và 58 generated outputs được gỡ khỏi Git tracking.
-- Baseline trước cleanup so với cùng merge-base: 200 paths, 34,923 insertions và 467 deletions.
+- Merge đã hoàn tất bằng local merge commit `a4dabdc88487d85ba26c1a32c9cb261774027f5a` với message `Merge develop and finalize telemetry-only integration`.
+- Parents của merge commit là feature `7abed64135e6eb680dcacbf65e45d2bb1e549a24` và `origin/develop` `94d4b16353fd7eaaf3e05071207087f984072a62`.
+- `MERGE_HEAD` đã đóng, không còn conflict. Thay đổi gồm cấu hình, `.gitignore`, báo cáo này và 58 generated outputs được gỡ khỏi Git tracking.
+- Baseline trước cleanup so với merge-base khi bắt đầu sprint (`626ba15138e543913ce3a8c3d84ff4d09b470d5f`): 200 paths, 34,923 insertions và 467 deletions.
 - Candidate staged so với cùng merge-base: 144 paths, 14,997 insertions và 467 deletions (giảm 56 paths, giảm 19,926 insertions).
-- Diff trực tiếp từ `origin/develop` tới candidate: 142 paths, 14,984 insertions và 451 deletions.
-- Merge commit chưa được tạo tại thời điểm cập nhật phần này.
+- Diff cuối từ `origin/develop` tới nhánh integration: 142 paths, 14,986 insertions và 451 deletions.
+- Merge commit local đã tạo; chưa push và chưa tạo PR.
+- Working tree sạch sau các local commits; nhánh integration chưa có upstream push mới.
 - Không có thao tác nào thay đổi `develop` hoặc remote branch. Không truy cập database, MQTT broker hay phần cứng.
 
 ## 2. Giải quyết conflict
@@ -162,7 +164,7 @@ Kiểm tra candidate sau khi resolve:
 
 - Confirm rotation/revocation before PR publication.
 - Review the listed `.ai` reports, SQL scripts, and harnesses before PR inclusion. The 58 generated files were removed from Git tracking with local copies preserved.
-- Local merge commit được cho phép và sẽ tạo sau khi final staged checks đạt. Push, PR creation và mọi artifact removal bổ sung vẫn cần phê duyệt riêng.
+- Local merge commit đã tạo theo ủy quyền. Push, PR creation và mọi artifact removal bổ sung vẫn cần phê duyệt riêng.
 - SQL integration was not run because no disposable fixture was created/approved in this sprint. Browser MCP and physical soil calibration were not run.
 
 ## 9. Verdict
