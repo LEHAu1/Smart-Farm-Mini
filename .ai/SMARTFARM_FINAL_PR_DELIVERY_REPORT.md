@@ -63,8 +63,13 @@
 ## Trạng thái và hành động còn lại
 
 - `LOCAL_INTEGRATION_COMPLETE`: có, merge commit local đã tạo.
-- `READY_FOR_PR`: có; refs đã đồng bộ, target là ancestor, working tree sạch, review nhóm `REVIEW_REQUIRED` đã hoàn tất.
-- `PR_PUBLICATION_BLOCKED`: không còn; operator đã xác nhận rotation và đã cho phép push/tạo PR. Những thao tác đó đang chờ thực hiện.
+- Push `integration/iot-develop-merge`: PASS, fast-forward/non-force; head đã publish là `c4354440dc4af29052e151167ed30748f047f9cd`.
+- PR: [#59](https://github.com/LEHAu1/Smart-Farm-Mini/pull/59), trạng thái OPEN, target `develop`.
+- GitHub mergeability: `true`; PR chưa được merge.
+- CI run 48: PASS. Cả Backend và Frontend jobs thành công.
+- Pull request reviews: chưa có review submission.
+- `READY_FOR_PR`: có; branch đã push và PR đã mở.
+- `READY_FOR_MERGE`: **BLOCKED pending review**. Cần hoàn tất quy trình review của repository trước khi merge.
+- `PR_PUBLICATION_BLOCKED`: không; operator đã xác nhận rotation và đã cho phép push/tạo PR.
 - Rotation confirmation là thông tin từ operator, không phải kiểm tra độc lập trên broker. Không ghi password mới vào chat/source/report; giữ secret trong secret store và firmware config bị ignore. Không cấp quyền MQTT command/ACK. Flash firmware cần phê duyệt riêng.
 - Không merge trực tiếp vào `develop`; không tự động merge PR.
-- Không merge trực tiếp vào `develop`.
