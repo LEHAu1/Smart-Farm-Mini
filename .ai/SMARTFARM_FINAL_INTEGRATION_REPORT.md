@@ -143,9 +143,9 @@ Kiểm tra candidate sau khi resolve:
 
 - `origin/develop` contains a non-empty MQTT password in tracked Development configuration. The value is intentionally not reproduced here.
 - Candidate Development configuration has no `Mqtt.Password` property. A non-printing scan across 200 changed paths found zero JWT-like strings and zero Bearer tokens. One password-assignment heuristic match was test DTO fields (`CurrentPassword`, `NewPassword`, `ConfirmNewPassword`) in `BackendEndpointsTests.cs`, not MQTT credentials.
-- Operator has **not confirmed** rotation/revocation of the exposed MQTT principal. This is an unresolved security risk and blocks publication of the PR. A PR diff may surface the removed line from the target branch to reviewers; do not publish while rotation remains unconfirmed.
+- Operator confirmed on 2026-12-02 that the exposed MQTT principal was revoked/rotated. This is operator-reported and was not independently verified in EMQX. A PR diff may show the removed password line from the target branch; the operator reports that credential is no longer active.
 - Backend and firmware MQTT principals remain distinct in configuration. No MQTT connection/publish was attempted.
-- PR diff dự kiến sẽ hiển thị việc xóa dòng password đang nằm trong `origin/develop`. Vì chưa xác nhận principal cũ bị revoke, không publish diff này; cleanup source không thay thế rotation.
+- PR diff dự kiến sẽ hiển thị việc xóa dòng password đang nằm trong `origin/develop`. Operator đã xác nhận credential cũ được revoke/rotate; không có giá trị credential nào được đưa vào report.
 - Hướng dẫn operator rotation trong EMQX Cloud Console: mở deployment → Access Control → Authentication/Users; revoke/disable principal cũ hoặc rotate secret; tạo/cập nhật principal ESP32 riêng với Publish đúng telemetry topic và không cấp command/ACK quyền; giữ Backend principal riêng. Cập nhật mật khẩu mới chỉ trong local User Secrets/ignored firmware config, không dán vào chat, source hoặc report. Sau đó xác nhận revocation; việc flash firmware cần phiên phê duyệt riêng.
 
 ## 7. PR title and draft description
@@ -162,11 +162,11 @@ Kiểm tra candidate sau khi resolve:
 
 ## 8. Remaining blockers and approvals
 
-- Confirm rotation/revocation before PR publication.
+- Rotation/revocation was operator-confirmed; broker state was not independently queried.
 - Review the listed `.ai` reports, SQL scripts, and harnesses before PR inclusion. The 58 generated files were removed from Git tracking with local copies preserved.
 - Local merge commit đã tạo theo ủy quyền. Push, PR creation và mọi artifact removal bổ sung vẫn cần phê duyệt riêng.
 - SQL integration was not run because no disposable fixture was created/approved in this sprint. Browser MCP and physical soil calibration were not run.
 
 ## 9. Verdict
 
-**LOCAL_INTEGRATION_COMPLETE** sau khi merge commit được tạo. **READY_FOR_PR: NO, pending operator review. PR_PUBLICATION_BLOCKED** đến khi rotation/revocation được xác nhận và các file `REVIEW_REQUIRED` được quyết định. Không publish diff có thể hiển thị credential cũ chưa được xác nhận revoke.
+**LOCAL_INTEGRATION_COMPLETE. READY_FOR_PR: YES.** Operator đã xác nhận rotation/revocation và nhóm `REVIEW_REQUIRED` đã được review. Push/PR chưa được thực hiện tại thời điểm viết báo cáo; không tự động merge PR.

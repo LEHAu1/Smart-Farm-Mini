@@ -41,7 +41,7 @@
 - Development config không còn `Mqtt.Password`; TLS/8883 bật, ACK filter rỗng, `CommandCreationEnabled=false`, `CommandDispatchEnabled=false`.
 - Giữ MQTT backend principal và Fresh E2E launcher pin database `SmartFarmMini_E2E_Fresh_20261126`.
 - Scan không in secret: không phát hiện JWT-like hoặc Bearer token trong candidate. Một password heuristic trong test là các DTO fields, không phải MQTT credential.
-- Rotation/revocation của MQTT principal đã lộ vẫn **NOT CONFIRMED**. PR diff sẽ hiển thị dòng password bị xóa khỏi `develop`; không công bố PR trước khi xác nhận credential cũ đã revoke/rotate.
+- Operator xác nhận đã revoke/rotate MQTT principal cũ ngày 02/12/2026. Đây là xác nhận của operator; không tự truy cập EMQX để kiểm chứng. PR diff có thể hiển thị dòng password đã bị xóa khỏi `develop`, nhưng operator báo credential cũ đã không còn hiệu lực.
 
 ## Kích thước diff
 
@@ -58,13 +58,13 @@
 >
 > Tests: Backend 187 passed, 16 skipped; Frontend 44 passed; typecheck and production build passed. SQL integration tests were skipped. Physical soil-moisture calibration remains pending. The frontend build reports a 600.81 kB main chunk warning.
 >
-> Pump/relay controls remain disabled. Rotation/revocation of the previously exposed MQTT credential has not been confirmed. This PR does not authorize production database migrations or physical actuator operation.
+> Pump/relay controls remain disabled. The operator confirmed the previously exposed MQTT credential was revoked/rotated on 2026-12-02; this was not independently verified in EMQX. This PR does not authorize production database migrations or physical actuator operation.
 
 ## Trạng thái và hành động còn lại
 
 - `LOCAL_INTEGRATION_COMPLETE`: có, merge commit local đã tạo.
-- `READY_FOR_PR`: chưa; chờ operator xác nhận rotation/revocation và review nhóm file `REVIEW_REQUIRED`.
-- `PR_PUBLICATION_BLOCKED`: có. Chưa push và chưa tạo PR.
-- Operator cần xác nhận revoke/rotate principal cũ trong EMQX Console. Không gửi password mới qua chat/source/report; lưu trong secret store và firmware config bị ignore. Giữ ACL publish giới hạn đúng telemetry topic; không cấp quyền command/ACK. Flash firmware cần phê duyệt riêng.
-- Push nhánh `integration/iot-develop-merge` và tạo PR cần phê duyệt riêng.
+- `READY_FOR_PR`: có; refs đã đồng bộ, target là ancestor, working tree sạch, review nhóm `REVIEW_REQUIRED` đã hoàn tất.
+- `PR_PUBLICATION_BLOCKED`: không còn; operator đã xác nhận rotation và đã cho phép push/tạo PR. Những thao tác đó đang chờ thực hiện.
+- Rotation confirmation là thông tin từ operator, không phải kiểm tra độc lập trên broker. Không ghi password mới vào chat/source/report; giữ secret trong secret store và firmware config bị ignore. Không cấp quyền MQTT command/ACK. Flash firmware cần phê duyệt riêng.
+- Không merge trực tiếp vào `develop`; không tự động merge PR.
 - Không merge trực tiếp vào `develop`.
