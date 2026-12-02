@@ -66,12 +66,13 @@ Không chạy migration hoặc ghi `__EFMigrationsHistory`. Chi tiết preflight
 
 ## 5. Git và commits
 
-Nhánh mới tạo từ `develop` đúng HEAD `ff0aa959...`, thay đổi cũ được giữ nguyên. Hai commit local reviewable đã tạo:
+Nhánh mới tạo từ `develop` đúng HEAD `ff0aa959...`, thay đổi cũ được giữ nguyên. Ba commit logic chính đã tạo:
 
 1. `5219ba20a13e447f5fac786dc676b4c298a7c3d3` — `fix(frontend): prevent login scene runtime crashes`
 2. `16b19d25dbede4ffb92b6e16b08876ae9fc95443` — `fix(runtime): enable normal development telemetry integration`
+3. `6c4120ffef6bc5e35b717e1bc34c51949a30fcaa` — `docs: update project roadmap and database reconciliation plan`
 
-Roadmap/demo/database plan và báo cáo hiện tại được chuẩn bị thành nhóm tài liệu thứ ba: `docs: update project roadmap and database reconciliation plan`. Không push, merge hoặc tạo PR. Staged candidate được kiểm tra `git diff --check`; staged secret-pattern scan trả 0 finding, không in dữ liệu nhạy cảm.
+QA phát hiện tài liệu tiến độ còn ghi chưa commit; hiệu chỉnh đó và báo cáo cuối được ghi trong một docs-only follow-up commit local. Sau follow-up, working tree sạch. Không push, merge hoặc tạo PR. Các nhóm staged đều qua `git diff --check`; secret-pattern scans không tìm thấy giá trị bí mật và không in nội dung.
 
 ## 6. Roadmap đã cập nhật
 

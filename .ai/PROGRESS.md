@@ -1,7 +1,7 @@
 # Smart Farm Mini — Tiến độ dự án
 
 **Cập nhật:** 02/12/2026 (Asia/Saigon)
-**Nhánh:** `feature/development-runtime-integration` từ `develop` HEAD `ff0aa959c5f0a90f992141301a180cbddb6ced66`. Các thay đổi cũ trong working tree được giữ nguyên; chưa commit/push.
+**Nhánh:** `feature/development-runtime-integration` từ `develop` HEAD `ff0aa959c5f0a90f992141301a180cbddb6ced66`. Các thay đổi cũ được giữ nguyên và nội dung đã tách thành các commit local; chưa push.
 
 ## Runtime Development
 
