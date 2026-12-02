@@ -1,0 +1,1 @@
+SET NOCOUNT ON; SELECT @@SERVERNAME AS ServerName,DB_NAME() AS DatabaseName,d.state_desc AS State FROM sys.databases d WHERE d.name=N'SmartFarmMini_E2E_Rehearsal_20261126_dba34c7c'; SELECT name,type_desc,physical_name FROM [SmartFarmMini_E2E_Rehearsal_20261126_dba34c7c].sys.database_files ORDER BY file_id;

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security;
 using System.Text.Json;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Domain.Exceptions;
 
 namespace SmartFarm.WebAPI.Middlewares
@@ -55,6 +56,7 @@ namespace SmartFarm.WebAPI.Middlewares
 
             var statusCode = exception switch
             {
+                DeviceCommandCreationDisabledException => HttpStatusCode.Conflict,
                 DomainException => HttpStatusCode.BadRequest,
                 ArgumentException => HttpStatusCode.BadRequest,
                 // Existing application and infrastructure services use this type for business conflicts.
@@ -70,6 +72,7 @@ namespace SmartFarm.WebAPI.Middlewares
             var response = new
             {
                 status = (int)statusCode,
+                code = exception is DeviceCommandCreationDisabledException ? "DEVICE_COMMANDS_DISABLED" : null,
                 error = statusCode == HttpStatusCode.InternalServerError ? "Đã có lỗi hệ thống xảy ra." : exception.Message,
                 details = _environment.IsDevelopment() && statusCode == HttpStatusCode.InternalServerError ? exception.ToString() : null,
                 timestampUtc = DateTimeOffset.UtcNow

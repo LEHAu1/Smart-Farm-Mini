@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api-base-url';
 import type { AuthResponseDto } from '../types/auth';
 
 export const ACCESS_TOKEN_KEY = 'smartfarm_access_token';
@@ -13,7 +14,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5205',
+  baseURL: API_BASE_URL,
   timeout: 15_000,
   headers: {
     Accept: 'application/json',

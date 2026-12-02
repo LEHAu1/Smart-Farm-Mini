@@ -2,6 +2,9 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using SmartFarm.Application.Common.Configurations;
+using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.WebAPI.Controllers;
 
@@ -16,7 +19,7 @@ public class HealthControllerReadinessTests
             .UseSqlServer("Server=127.0.0.1,1;Database=private-db;User Id=private-user;Password=private-password;TrustServerCertificate=True;Connect Timeout=1;")
             .Options;
         await using var db = new SmartFarmDbContext(options);
-        var controller = new HealthController(db);
+        var controller = new HealthController(db, Options.Create(new MqttBrokerSettings()));
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
@@ -37,7 +40,7 @@ public class HealthControllerReadinessTests
             .UseSqlServer("Server=127.0.0.1,1;Database=private-db;User Id=private-user;Password=private-password;TrustServerCertificate=True;Connect Timeout=1;")
             .Options;
         await using var db = new SmartFarmDbContext(options);
-        var controller = new HealthController(db);
+        var controller = new HealthController(db, Options.Create(new MqttBrokerSettings()));
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         controller.ControllerContext = new ControllerContext
@@ -56,7 +59,7 @@ public class HealthControllerReadinessTests
             .UseSqlServer("Server=127.0.0.1,1;Database=private-db;User Id=private-user;Password=private-password;TrustServerCertificate=True;Connect Timeout=1;")
             .Options;
         await using var db = new SmartFarmDbContext(options);
-        var controller = new HealthController(db);
+        var controller = new HealthController(db, Options.Create(new MqttBrokerSettings()));
 
         var result = await controller.Ready(CancellationToken.None);
 
@@ -67,5 +70,27 @@ public class HealthControllerReadinessTests
         Assert.DoesNotContain("private-user", body);
         Assert.DoesNotContain("private-password", body);
         Assert.DoesNotContain("Error:", body);
+    }
+
+    [Fact]
+    public async Task Ready_ExposesCommandCreationDisabledForTelemetryOnlyPreflight()
+    {
+        var options = new DbContextOptionsBuilder<SmartFarmDbContext>()
+            .UseSqlServer("Server=127.0.0.1,1;Database=private-db;User Id=private-user;Password=private-password;TrustServerCertificate=True;Connect Timeout=1;")
+            .Options;
+        await using var db = new SmartFarmDbContext(options);
+        var controller = new HealthController(
+            db,
+            Options.Create(new MqttBrokerSettings { CommandDispatchEnabled = false }),
+            commandQueueOptions: new DeviceCommandQueueOptions { CommandCreationEnabled = false });
+
+        var result = await controller.Ready(CancellationToken.None);
+
+        var unavailable = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, unavailable.StatusCode);
+        using var body = JsonDocument.Parse(JsonSerializer.Serialize(unavailable.Value));
+        Assert.False(body.RootElement.GetProperty("commandDispatchEnabled").GetBoolean());
+        Assert.False(body.RootElement.GetProperty("commandCreationEnabled").GetBoolean());
+        Assert.DoesNotContain("private-password", body.RootElement.GetRawText());
     }
 }
