@@ -15,6 +15,7 @@ export const AppBackgroundFallback = React.memo(function AppBackgroundFallback({
     <div
       className={`fixed inset-0 z-0 pointer-events-none overflow-hidden select-none ${className}`}
       aria-hidden="true"
+      data-testid="app-background-fallback"
     >
       {/* ── Base Atmospheric Gradient ── */}
       <div
