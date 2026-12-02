@@ -73,7 +73,6 @@ export default function AppLayout() {
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setIsUserMenuOpen(false);
         setIsNotifOpen(false);
         setIsLangOpen(false);
         setIsMobileOpen(false);
