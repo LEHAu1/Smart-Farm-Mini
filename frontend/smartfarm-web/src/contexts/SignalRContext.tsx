@@ -49,15 +49,12 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isCancelled = false;
 
-    // Track connection state changes — also read the transport when connected
+    // Track connection state. The SignalR SDK exposes no public negotiated-transport getter.
     const unsubState = signalRService.onStateChange((status) => {
       if (!isCancelled) {
         setConnectionStatus(status);
-        // Defer slightly so the internal _transport field is populated
         if (status === 'connected') {
-          setTimeout(() => {
-            if (!isCancelled) setTransport(signalRService.getTransport());
-          }, 100);
+          setTransport(signalRService.getTransport());
         } else {
           setTransport('Unknown');
         }

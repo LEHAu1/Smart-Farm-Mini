@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SmartFarm.Application.Common.Configurations;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.DeviceCommand;
@@ -60,6 +61,27 @@ public sealed class DeviceCommandDispatchTests
         }));
 
         commands.Verify(repository => repository.AddAsync(It.IsAny<DeviceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateCommandAsync_WhenCreationDisabled_RejectsBeforeDeviceLookupOrPersistence()
+    {
+        var commands = new Mock<IDeviceCommandRepository>(MockBehavior.Strict);
+        var devices = new Mock<IDeviceRepository>(MockBehavior.Strict);
+        var service = new DeviceCommandService(commands.Object, devices.Object,
+            new DeviceCommandQueueOptions { CommandCreationEnabled = false },
+            NullLogger<DeviceCommandService>.Instance);
+
+        var error = await Assert.ThrowsAsync<DeviceCommandCreationDisabledException>(() =>
+            service.CreateCommandAsync(new CreateDeviceCommandRequest
+            {
+                DeviceId = Guid.NewGuid(),
+                Action = "START_PUMP"
+            }));
+
+        Assert.Contains("telemetry-only", error.Message);
+        devices.VerifyNoOtherCalls();
+        commands.VerifyNoOtherCalls();
     }
 
     private static Device CreateOnlineDevice()

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.Common.Configurations;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Application.DTOs.DeviceCommand;
 using SmartFarm.Application.DTOs.Common;
 using SmartFarm.Domain.Enums;
@@ -43,6 +44,9 @@ namespace SmartFarm.Application.Services
         {
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
+
+            if (!_queueOptions.CommandCreationEnabled)
+                throw new DeviceCommandCreationDisabledException();
 
             if (string.IsNullOrWhiteSpace(request.Action) || !SupportedActions.Contains(request.Action.Trim()))
                 throw new ArgumentException("Unsupported device command action.", nameof(request.Action));

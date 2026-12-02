@@ -3,7 +3,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using SmartFarm.Application.Common.Configurations;
+using SmartFarm.Application.Common.Exceptions;
+using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.Alert;
 using SmartFarm.Application.DTOs.Auth;
@@ -14,6 +18,7 @@ using SmartFarm.Application.DTOs.Irrigation;
 using SmartFarm.Domain.Enums;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.Infrastructure.Mqtt;
+using SmartFarm.Application.Services;
 using SmartFarm.WebAPI.Controllers;
 
 namespace SmartFarm.UnitTests.Controllers;
@@ -109,6 +114,28 @@ public class BackendEndpointsTests
         var response = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status201Created, response.StatusCode);
         Assert.Same(command, response.Value);
+    }
+
+    [Fact]
+    public async Task CreateCommand_WhenTelemetryOnly_IsRejectedBeforePersistence()
+    {
+        SetDeviceOwner(_userId);
+        var commandRepository = new Mock<IDeviceCommandRepository>(MockBehavior.Strict);
+        var deviceRepository = new Mock<IDeviceRepository>(MockBehavior.Strict);
+        var commandService = new DeviceCommandService(
+            commandRepository.Object,
+            deviceRepository.Object,
+            new DeviceCommandQueueOptions { CommandCreationEnabled = false },
+            NullLogger<DeviceCommandService>.Instance);
+        var controller = WithUser(new DeviceCommandsController(commandService, _devices.Object));
+
+        await Assert.ThrowsAsync<DeviceCommandCreationDisabledException>(() => controller.Create(
+            _deviceId,
+            new ManualDeviceCommandRequest { Action = "START_PUMP" },
+            CancellationToken.None));
+
+        commandRepository.VerifyNoOtherCalls();
+        deviceRepository.VerifyNoOtherCalls();
     }
 
     [Fact]

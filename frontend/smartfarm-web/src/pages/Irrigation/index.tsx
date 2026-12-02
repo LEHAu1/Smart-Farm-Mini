@@ -12,6 +12,7 @@ import type {
 import type { PageResult } from '../../types/common';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
+import { areDeviceControlsDisabled } from '../../config/control-mode';
 import {
   Droplets,
   AlertTriangle,
@@ -30,6 +31,7 @@ export default function IrrigationPage() {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { onDeviceStatus } = useSensorHub();
+  const controlsDisabled = areDeviceControlsDisabled();
 
   const [devices, setDevices] = useState<DeviceDto[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
@@ -120,7 +122,7 @@ export default function IrrigationPage() {
 
   // Handle Manual Pump Action
   const handlePumpControl = async (turnOn: boolean) => {
-    if (!selectedDeviceId || !isDeviceOnline) return;
+    if (controlsDisabled || !selectedDeviceId || !isDeviceOnline) return;
     setIsActionLoading(true);
     setFeedbackMessage(null);
 
@@ -154,7 +156,7 @@ export default function IrrigationPage() {
 
   // Handle Emergency Stop Action
   const handleEmergencyStop = async () => {
-    if (!selectedDeviceId) return;
+    if (controlsDisabled || !selectedDeviceId) return;
     setIsActionLoading(true);
     setIsEmergencyModalOpen(false);
     setFeedbackMessage(null);
@@ -180,6 +182,7 @@ export default function IrrigationPage() {
 
   // Toggle Rule Enable/Disable
   const handleToggleRule = async (ruleId: string, currentEnabled: boolean) => {
+    if (controlsDisabled) return;
     try {
       await apiClient.patch(`/api/irrigation-rules/${ruleId}/toggle`, {
         isEnabled: !currentEnabled,
@@ -196,7 +199,7 @@ export default function IrrigationPage() {
   // Create New Rule
   const handleCreateRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDeviceId) return;
+    if (controlsDisabled || !selectedDeviceId) return;
     setIsActionLoading(true);
 
     try {
@@ -297,6 +300,14 @@ export default function IrrigationPage() {
         </div>
       </div>
 
+      {controlsDisabled && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+          {language === 'vi'
+            ? 'Chế độ demo chỉ xem telemetry. Điều khiển bơm và thay đổi quy tắc tưới đã tắt.'
+            : 'Telemetry-only demo: pump controls and irrigation rule changes are disabled.'}
+        </div>
+      )}
+
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
@@ -332,7 +343,11 @@ export default function IrrigationPage() {
               {language === 'vi' ? 'Thiết bị đang Ngoại tuyến (Offline)' : 'Device is Currently Offline'}
             </p>
             <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-300/80">
-              {language === 'vi'
+              {controlsDisabled
+                ? language === 'vi'
+                  ? 'Chế độ demo chỉ xem; chức năng điều khiển đang tắt kể cả khi thiết bị kết nối lại.'
+                  : 'Telemetry-only demo; controls remain disabled even when the device reconnects.'
+                : language === 'vi'
                 ? 'Các thao tác kích hoạt máy bơm đã bị khóa an toàn. Bạn chỉ có thể kích hoạt bơm khi thiết bị kết nối lại thành công.'
                 : 'Pump activation controls are safely locked. You can only dispatch watering commands once the node reconnects.'}
             </p>
@@ -367,7 +382,7 @@ export default function IrrigationPage() {
           </div>
 
           {/* Runtime Duration Slider */}
-          <div className="space-y-2">
+          {!controlsDisabled && <div className="space-y-2">
             <div className="flex justify-between text-xs font-semibold">
               <span className="text-muted">{language === 'vi' ? 'Thời gian bơm tối đa:' : 'Max Runtime Duration:'}</span>
               <span className="text-primary font-mono text-sm">{manualDuration} {language === 'vi' ? 'giây' : 'seconds'}</span>
@@ -388,10 +403,10 @@ export default function IrrigationPage() {
               <span>60s</span>
               <span>120s</span>
             </div>
-          </div>
+          </div>}
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3 pt-2">
+          {!controlsDisabled && <div className="flex items-center gap-3 pt-2">
             {status?.isPumpRunning ? (
               <button
                 type="button"
@@ -425,7 +440,7 @@ export default function IrrigationPage() {
               <ShieldAlert className="size-4 text-rose-600 dark:text-rose-400" />
               <span>{language === 'vi' ? 'DỪNG KHẨN CẤP' : 'EMERGENCY STOP'}</span>
             </button>
-          </div>
+          </div>}
 
           {/* Last Watering Summary */}
           {status?.lastIrrigationStartedAtUtc && (
@@ -458,14 +473,14 @@ export default function IrrigationPage() {
               </div>
             </div>
 
-            <button
+            {!controlsDisabled && <button
               type="button"
               onClick={() => setIsAddRuleOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold px-3 py-2 transition-colors"
             >
               <Plus className="size-3.5" />
               <span>{language === 'vi' ? 'Thêm quy tắc' : 'Add Rule'}</span>
-            </button>
+            </button>}
           </div>
 
           {rules.length === 0 ? (
@@ -496,7 +511,7 @@ export default function IrrigationPage() {
                   </div>
 
                   {/* Toggle Button */}
-                  <button
+                  {!controlsDisabled && <button
                     type="button"
                     onClick={() => handleToggleRule(rule.id, rule.isEnabled)}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
@@ -508,7 +523,7 @@ export default function IrrigationPage() {
                         rule.isEnabled ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
@@ -517,7 +532,7 @@ export default function IrrigationPage() {
       </div>
 
       {/* Emergency Stop Modal */}
-      {isEmergencyModalOpen && (
+      {!controlsDisabled && isEmergencyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl border border-line">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 mb-4">
@@ -552,7 +567,7 @@ export default function IrrigationPage() {
       )}
 
       {/* Add Rule Modal */}
-      {isAddRuleOpen && (
+      {!controlsDisabled && isAddRuleOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-2xl border border-line">
             <div className="flex items-center justify-between border-b border-line pb-4">

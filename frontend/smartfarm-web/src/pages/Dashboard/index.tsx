@@ -7,6 +7,8 @@ import type { DashboardSummaryDto } from '../../types/dashboard';
 import type { SensorTelemetryDto } from '../../types/sensor';
 import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
+import { formatSensorReading, formatSoilMoistureReading, formatWaterLevel } from './display-format';
+import { areDeviceControlsDisabled } from '../../config/control-mode';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
 import {
@@ -24,7 +26,6 @@ import {
   AlertTriangle,
   History,
   CheckCircle2,
-  Play,
 } from 'lucide-react';
 
 interface SystemHealthData {
@@ -34,11 +35,19 @@ interface SystemHealthData {
   isMqttEnabled: boolean;
 }
 
+interface OfflineDeviceFreshness {
+  name: string;
+  deviceCode: string;
+  lastSeenAtUtc: string | null;
+}
+
 export default function DashboardPage() {
   const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isConnected, connectionStatus, transport, onTelemetry, onDeviceStatus } =
     useSensorHub();
+  const controlsDisabled = areDeviceControlsDisabled();
+  const soilCalibrationConfigured = import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED === 'true';
 
   const [devices, setDevices] = useState<DeviceDto[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
@@ -46,6 +55,7 @@ export default function DashboardPage() {
   const [systemHealth, setSystemHealth] = useState<SystemHealthData | null>(null);
   const [latestTelemetry, setLatestTelemetry] = useState<SensorTelemetryDto | null>(null);
   const [lastTelemetryTime, setLastTelemetryTime] = useState<Date | null>(null);
+  const [offlineDeviceFreshness, setOfflineDeviceFreshness] = useState<OfflineDeviceFreshness[]>([]);
   const [isTelemetryFlashing, setIsTelemetryFlashing] = useState<boolean>(false);
 
   // 1. Tải danh sách thiết bị trước
@@ -91,6 +101,43 @@ export default function DashboardPage() {
           if (summaryRes?.data) setSummary(summaryRes.data);
           if (healthRes?.data) setSystemHealth(healthRes.data);
         }
+
+        // Load persisted latest-reading timestamps so freshness remains visible after refresh.
+        const devicesRes = await apiClient.get<PageResult<DeviceDto>>('/api/devices?pageSize=50');
+        if (isMounted) {
+          setOfflineDeviceFreshness((devicesRes.data?.items ?? [])
+            .filter((device) => !device.isOnline)
+            .map((device) => ({
+              name: device.name,
+              deviceCode: device.deviceCode,
+              lastSeenAtUtc: device.lastSeenAtUtc ?? null,
+            })));
+        }
+        const readings = await Promise.all(
+          (devicesRes.data?.items ?? []).map(async (device) => {
+            try {
+              const response = await apiClient.get<SensorTelemetryDto>(
+                `/api/devices/${device.id}/sensors/latest`,
+              );
+              return response.data;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        const newestReading = readings
+          .filter((reading): reading is SensorTelemetryDto => {
+            if (!reading?.lastUpdatedAtUtc) return false;
+            return Number.isFinite(new Date(reading.lastUpdatedAtUtc).getTime());
+          })
+          .sort(
+            (a, b) =>
+              new Date(b.lastUpdatedAtUtc!).getTime() - new Date(a.lastUpdatedAtUtc!).getTime(),
+          )[0];
+        if (isMounted && newestReading?.lastUpdatedAtUtc) {
+          setLatestTelemetry(newestReading);
+          setLastTelemetryTime(new Date(newestReading.lastUpdatedAtUtc));
+        }
       } catch {
         // Fallback or empty state if API offline
       }
@@ -108,7 +155,15 @@ export default function DashboardPage() {
       if (selectedDeviceId && telemetry.deviceId !== selectedDeviceId) return;
 
       setLatestTelemetry(telemetry);
-      setLastTelemetryTime(new Date());
+      const parsedTimestamp = telemetry.lastUpdatedAtUtc
+        ? new Date(telemetry.lastUpdatedAtUtc)
+        : null;
+      const receivedAt = parsedTimestamp && Number.isFinite(parsedTimestamp.getTime())
+        ? parsedTimestamp
+        : new Date();
+      setLastTelemetryTime((previous) =>
+        previous && previous.getTime() > receivedAt.getTime() ? previous : receivedAt,
+      );
       setIsTelemetryFlashing(true);
       setTimeout(() => setIsTelemetryFlashing(false), 1200);
 
@@ -131,10 +186,22 @@ export default function DashboardPage() {
 
     const unsubDeviceStatus = onDeviceStatus((status) => {
       if (selectedDeviceId && status.deviceId === selectedDeviceId) {
-        void apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary', {
-          params: { deviceId: selectedDeviceId },
-        })
-          .then(({ data }) => setSummary(data))
+        void Promise.all([
+          apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary', {
+            params: { deviceId: selectedDeviceId },
+          }),
+          apiClient.get<PageResult<DeviceDto>>('/api/devices?pageSize=50'),
+        ])
+          .then(([summaryResponse, devicesResponse]) => {
+            setSummary(summaryResponse.data);
+            setOfflineDeviceFreshness((devicesResponse.data?.items ?? [])
+              .filter((device) => !device.isOnline)
+              .map((device) => ({
+                name: device.name,
+                deviceCode: device.deviceCode,
+                lastSeenAtUtc: device.lastSeenAtUtc ?? null,
+              })));
+          })
           .catch(() => undefined);
       }
     });
@@ -151,10 +218,8 @@ export default function DashboardPage() {
     setSearchParams({ deviceId });
   };
 
-  const formatTelemetryValue = (value: number | null | undefined, unit: string) => {
-    if (value === null || value === undefined) return '--';
-    return `${Number(value).toFixed(1)} ${unit}`;
-  };
+  const formatTimestamp = (date: Date) =>
+    date.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US');
 
   const signalRStatusBadge = () => {
     switch (connectionStatus) {
@@ -219,14 +284,37 @@ export default function DashboardPage() {
 
           {signalRStatusBadge()}
           {lastTelemetryTime && (
-            <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-muted">
+            <time
+              dateTime={lastTelemetryTime.toISOString()}
+              className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] text-muted"
+              aria-label={language === 'vi' ? 'Dữ liệu cảm biến cập nhật lần cuối' : 'Latest sensor update'}
+            >
               <Clock className="size-3" />
-              {t('live_updated_at', 'Cập nhật lúc')}{' '}
-              {lastTelemetryTime.toLocaleTimeString(language === 'vi' ? 'vi-VN' : 'en-US')}
-            </span>
+              {t('live_updated_at', 'Cập nhật lần cuối')}{' '}
+              {formatTimestamp(lastTelemetryTime)}
+            </time>
           )}
         </div>
       </div>
+
+      {(summary?.devices?.offlineDevices ?? 0) > 0 && (
+        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          {language === 'vi'
+            ? 'Có thiết bị ngoại tuyến. Chỉ số tổng quan có thể vẫn hiển thị số đo gần nhất đã lưu; bên dưới là lần cuối từng thiết bị được ghi nhận.'
+            : 'Some devices are offline. Overview values may still show their latest stored readings; each device’s last-seen time is listed below.'}
+          {offlineDeviceFreshness.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {offlineDeviceFreshness.map((device) => (
+                <li key={device.deviceCode}>
+                  {device.name ? `${device.name} (${device.deviceCode})` : device.deviceCode}: {device.lastSeenAtUtc
+                    ? `${language === 'vi' ? 'Lần cuối' : 'Last seen'} ${formatTimestamp(new Date(device.lastSeenAtUtc))}`
+                    : language === 'vi' ? 'Chưa có thời điểm ghi nhận' : 'No last-seen time recorded'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* System Health Status Panel */}
       <section className="panel p-4 bg-canvas/60">
@@ -309,13 +397,14 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-col gap-2 shrink-0">
-            <Link
-              to="/irrigation"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900 hover:bg-emerald-50 transition-colors shadow-xs"
-            >
-              <Play className="size-4 fill-emerald-900" />
-              <span>{language === 'vi' ? 'Bật tưới nhanh' : 'Quick Irrigate'}</span>
-            </Link>
+            {!controlsDisabled && (
+              <Link
+                to="/irrigation"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900 hover:bg-emerald-50 transition-colors shadow-xs"
+              >
+                <span>{language === 'vi' ? 'Bật tưới nhanh' : 'Quick Irrigate'}</span>
+              </Link>
+            )}
             <Link
               to="/sensors"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors"
@@ -361,11 +450,13 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-                {formatTelemetryValue(latestTelemetry?.soilMoisture ?? summary?.sensors?.averageSoilMoisture, '%')}
+                {formatSoilMoistureReading(latestTelemetry?.soilMoisture, soilCalibrationConfigured)}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-muted">
-              {language === 'vi' ? 'Mức tối ưu: 60 - 80%' : 'Optimal: 60 - 80%'}
+              {soilCalibrationConfigured
+                ? (language === 'vi' ? 'Độ ẩm tương đối đã hiệu chuẩn' : 'Calibrated relative moisture')
+                : (language === 'vi' ? 'Cần hiệu chuẩn trong đất' : 'In-soil calibration required')}
             </p>
           </div>
 
@@ -387,7 +478,7 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-                {formatTelemetryValue(latestTelemetry?.airTemperature ?? summary?.sensors?.averageAirTemperature, '°C')}
+                {formatSensorReading(latestTelemetry?.airTemperature ?? summary?.sensors?.averageAirTemperature, '°C')}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-muted">DHT11 Sensor</p>
@@ -411,7 +502,7 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-                {formatTelemetryValue(latestTelemetry?.airHumidity ?? summary?.sensors?.averageAirHumidity, '%')}
+                {formatSensorReading(latestTelemetry?.airHumidity ?? summary?.sensors?.averageAirHumidity, '%')}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-muted">Ambient humidity</p>
@@ -435,10 +526,12 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-                {formatTelemetryValue(latestTelemetry?.waterTemperature ?? summary?.sensors?.averageWaterTemperature, '°C')}
+                {formatSensorReading(latestTelemetry?.waterTemperature ?? summary?.sensors?.averageWaterTemperature, '°C', false)}
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-muted">DS18B20 Probe</p>
+            <p className="mt-1 text-[11px] text-muted">
+              {language === 'vi' ? 'Chưa tích hợp đầu dò nhiệt độ nước' : 'Water temperature probe not integrated'}
+            </p>
           </div>
 
           {/* Water Level */}
@@ -459,11 +552,11 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-                {formatTelemetryValue(latestTelemetry?.waterLevel ?? summary?.sensors?.averageWaterLevel, '%')}
+                {formatWaterLevel(latestTelemetry?.waterLevel ?? summary?.sensors?.averageWaterLevel)}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-muted">
-              {language === 'vi' ? 'Bình chứa tưới' : 'Reservoir status'}
+              {language === 'vi' ? 'Công tắc phao: có / thiếu nước' : 'Float switch: water available / low'}
             </p>
           </div>
         </div>
@@ -514,7 +607,9 @@ export default function DashboardPage() {
               <span>{t('nav_irrigation', 'Tưới nước')}</span>
             </h3>
             <Link to="/irrigation" className="text-xs text-primary font-semibold hover:underline">
-              {language === 'vi' ? 'Điều khiển' : 'Controls'} →
+              {controlsDisabled
+                ? language === 'vi' ? 'Chi tiết tưới' : 'Irrigation details'
+                : language === 'vi' ? 'Điều khiển' : 'Controls'} →
             </Link>
           </div>
 
@@ -572,7 +667,7 @@ export default function DashboardPage() {
                 {connectionStatus === 'connected' && transport !== 'Unknown'
                   ? transport
                   : connectionStatus === 'connected'
-                  ? 'Negotiating…'
+                  ? (language === 'vi' ? 'Không công khai' : 'Not exposed')
                   : '--'}
               </span>
             </div>

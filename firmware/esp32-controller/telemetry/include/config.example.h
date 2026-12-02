@@ -52,3 +52,9 @@ constexpr uint32_t WifiRetryIntervalMs = 10000;
 constexpr uint32_t MqttRetryIntervalMs = 5000;
 constexpr uint8_t PendingQueueCapacity = 4;
 }  // namespace config
+
+// Replace both values only with stable measurements from this actual probe:
+// one in dry soil and one in a controlled moist-soil reference. They are equal
+// sentinels by default, so SoilMoisture telemetry remains disabled.
+#define SMARTFARM_SOIL_MOISTURE_DRY_ADC 0xFFFF
+#define SMARTFARM_SOIL_MOISTURE_WET_ADC 0xFFFF

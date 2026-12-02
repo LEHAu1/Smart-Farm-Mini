@@ -17,6 +17,16 @@
 #include <cstring>
 #include <type_traits>
 #include "command_protocol.h"
+#include "soil_moisture_calibration.h"
+
+// Deliberately invalid until the operator measures dry and moist soil ADC
+// endpoints. Do not use example or immersion readings as calibration values.
+#ifndef SMARTFARM_SOIL_MOISTURE_DRY_ADC
+#define SMARTFARM_SOIL_MOISTURE_DRY_ADC 0xFFFF
+#endif
+#ifndef SMARTFARM_SOIL_MOISTURE_WET_ADC
+#define SMARTFARM_SOIL_MOISTURE_WET_ADC 0xFFFF
+#endif
 
 // This build has no relay/pump actuation. It accepts command envelopes only so
 // it can reject them safely, enforce expiry/deduplication, and report Failed.
@@ -159,13 +169,29 @@ void sampleSensors() {
   else Serial.println("DHT11 humidity unavailable; sample skipped.");
   Serial.printf("DHT raw: T=%.1f C, RH=%.1f%%\n", temperatureC, humidityPercent);
 
-  uint32_t soilAdcTotal = 0;
+  uint16_t soilSamples[8] = {};
   constexpr uint8_t soilSampleCount = 8;
   for (uint8_t sample = 0; sample < soilSampleCount; ++sample) {
-    soilAdcTotal += static_cast<uint16_t>(analogRead(SoilMoisturePin));
+    soilSamples[sample] = static_cast<uint16_t>(analogRead(SoilMoisturePin));
   }
-  const uint16_t soilAdcRaw = static_cast<uint16_t>((soilAdcTotal + soilSampleCount / 2) / soilSampleCount);
-  Serial.printf("YL-69 raw ADC diagnostic: %u (not calibrated; no soil percentage published).\n", soilAdcRaw);
+  uint16_t soilAdcRaw = 0;
+  if (!smartfarm::sensors::averageAdcSamples(soilSamples, soilSampleCount, soilAdcRaw)) {
+    Serial.println("YL-69 ADC sample invalid; soil reading skipped.");
+  } else {
+    constexpr smartfarm::sensors::SoilCalibration soilCalibration{
+        static_cast<uint16_t>(SMARTFARM_SOIL_MOISTURE_DRY_ADC),
+        static_cast<uint16_t>(SMARTFARM_SOIL_MOISTURE_WET_ADC)};
+    float soilMoisturePercent = 0.0F;
+    if (smartfarm::sensors::adcToRelativeMoisturePercent(
+            soilAdcRaw, soilCalibration, soilMoisturePercent)) {
+      enqueue("SoilMoisture", soilMoisturePercent, "%");
+      Serial.printf("YL-69 calibrated relative moisture: ADC=%u, soil=%.1f%%.\n",
+                    soilAdcRaw, soilMoisturePercent);
+    } else {
+      Serial.printf("YL-69 raw ADC diagnostic: %u (not calibrated; no soil percentage published).\n",
+                    soilAdcRaw);
+    }
+  }
 
   // INPUT_PULLUP plus the float wired to GND makes LOW mean closed. This
   // configured mapping is explicitly binary (0/100), not measured tank level.

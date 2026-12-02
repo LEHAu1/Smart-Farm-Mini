@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Persistence.Data;
 
@@ -17,15 +18,18 @@ namespace SmartFarm.WebAPI.Controllers
         private readonly SmartFarmDbContext _dbContext;
         private readonly MqttClientService? _mqttClient;
         private readonly MqttBrokerSettings _mqttSettings;
+        private readonly DeviceCommandQueueOptions _commandQueueOptions;
 
         public HealthController(
             SmartFarmDbContext dbContext,
             IOptions<MqttBrokerSettings> mqttSettings,
-            MqttClientService? mqttClient = null)
+            MqttClientService? mqttClient = null,
+            DeviceCommandQueueOptions? commandQueueOptions = null)
         {
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
             _mqttSettings = mqttSettings?.Value ?? throw new ArgumentNullException(nameof(mqttSettings));
             _mqttClient = mqttClient;
+            _commandQueueOptions = commandQueueOptions ?? new DeviceCommandQueueOptions();
         }
 
         /// <summary>
@@ -133,6 +137,7 @@ namespace SmartFarm.WebAPI.Controllers
                 mqttUseTls = _mqttSettings.UseTls,
                 mqttUsernameIsBackend = string.Equals(_mqttSettings.Username, "smartfarm_backend", StringComparison.Ordinal),
                 commandDispatchEnabled = _mqttSettings.CommandDispatchEnabled,
+                commandCreationEnabled = _commandQueueOptions.CommandCreationEnabled,
                 telemetryTopicFilter = _mqttSettings.TelemetryTopicFilter,
                 telemetrySubscription = checks["telemetrySubscription"],
                 acknowledgementSubscriptionEnabled = !string.IsNullOrWhiteSpace(_mqttSettings.AcknowledgementTopicFilter),

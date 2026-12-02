@@ -1,0 +1,10 @@
+SET NOCOUNT ON;
+IF DB_NAME() <> N'master' THROW 52000, 'Must connect through master for guarded backup.', 1;
+IF DB_ID(N'SmartFarmMini_E2E_20261125_9C4A') IS NULL THROW 52001, 'Expected source database is missing.', 1;
+IF (SELECT state_desc FROM sys.databases WHERE name=N'SmartFarmMini_E2E_20261125_9C4A') <> N'ONLINE' THROW 52002, 'Source database is not ONLINE.', 1;
+IF DB_ID(N'SmartFarmMini_E2E_Rehearsal_20261126_dba34c7c') IS NOT NULL THROW 52003, 'Clone database already exists.', 1;
+IF (SELECT COUNT(*) FROM [SmartFarmMini_E2E_20261125_9C4A].dbo.Devices WHERE DeviceCode=N'FARM-ESP32-001' AND Id='6816241C-4666-4B2B-B2DE-DA23796B4CC1' AND OwnerId='05A9A1F0-0133-43B7-837E-FB8CA0F6B82D' AND IsActive=1 AND IsDeleted=0) <> 1 THROW 52004, 'Source device ownership precondition failed.', 1;
+IF NOT EXISTS (SELECT 1 FROM [SmartFarmMini_E2E_20261125_9C4A].dbo.AspNetUsers WHERE Id='c9d5a119-4313-4664-84f6-d768e37885c4' AND LOWER(Email)=N'farm-e2e-target-b67cf1dc9637@example.test' AND EmailConfirmed=1 AND (LockoutEnd IS NULL OR LockoutEnd<=TODATETIMEOFFSET(SYSUTCDATETIME(),'+00:00'))) THROW 52005, 'Target account eligibility failed.', 1;
+SELECT COUNT_BIG(*) AS TotalReadings, MAX(ReceivedAtUtc) AS LastReceivedAtUtc FROM [SmartFarmMini_E2E_20261125_9C4A].dbo.SensorReadings WHERE DeviceId='6816241C-4666-4B2B-B2DE-DA23796B4CC1';
+SELECT SensorType, COUNT_BIG(*) AS ReadingCount FROM [SmartFarmMini_E2E_20261125_9C4A].dbo.SensorReadings WHERE DeviceId='6816241C-4666-4B2B-B2DE-DA23796B4CC1' GROUP BY SensorType ORDER BY SensorType;
+BACKUP DATABASE [SmartFarmMini_E2E_20261125_9C4A] TO DISK=N'C:\Users\Lenovo\AppData\Local\SmartFarmMini\Backups\SmartFarmMini_E2E_Rehearsal_20261126_dba34c7c.bak' WITH COPY_ONLY, CHECKSUM, INIT, STATS=5;
