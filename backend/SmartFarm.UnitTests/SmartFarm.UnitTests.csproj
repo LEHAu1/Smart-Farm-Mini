@@ -27,4 +27,10 @@
     <ProjectReference Include="..\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\SmartFarm.WebAPI\appsettings.Development.json"
+          Link="TestData\appsettings.Development.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

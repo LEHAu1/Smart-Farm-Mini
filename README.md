@@ -187,6 +187,19 @@ git checkout develop
 > [!WARNING]
 > **Tuyệt đối không đưa chuỗi kết nối chứa mật khẩu thật hoặc khóa bí mật (Secret Key) vào các file được commit lên Git.**
 
+### Cấu hình MQTT cho Development telemetry-only
+
+`appsettings.Development.json` chứa các giá trị không bí mật cho EMQX Cloud và topic telemetry của `FARM-ESP32-001`. Backend MQTT password phải nằm riêng trong .NET User Secrets, không thêm vào `appsettings*.json`:
+
+```powershell
+dotnet user-secrets set "Mqtt:Password" "<EMQX backend password>" --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj
+```
+
+Trong Development, giữ `Mqtt:CommandCreationEnabled=false`, `Mqtt:CommandDispatchEnabled=false` và `Mqtt:AcknowledgementTopicFilter` rỗng. `Mqtt:TelemetryTopicFilter` phải khớp topic telemetry thiết bị; `Mqtt:TelemetryDeviceCode` phải khớp `DeviceCode` đã đăng ký. Không dùng tài khoản Backend trên firmware.
+
+> [!IMPORTANT]
+> Backend Development dùng database trong `ConnectionStrings:DefaultConnection` và sẽ lưu telemetry mới vào database đó. Xác minh database đích trước khi bật MQTT. Backend không tự chạy migration khi khởi động; không dùng lệnh database update như một bước chạy ứng dụng thông thường.
+
 ---
 
 ## 10. Hướng dẫn chạy Backend (Web API)
@@ -200,11 +213,8 @@ dotnet build Smart_Farm_Mini.slnx
 
 ### 10.2 Khởi chạy Web API
 ```bash
-# Di chuyển vào thư mục Web API
-cd backend/SmartFarm.WebAPI
-
-# Chạy ứng dụng
-dotnet run
+# Từ thư mục gốc repository; profile http đặt môi trường Development và cổng 5205
+dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-profile http
 ```
 
 Sau khi khởi chạy thành công, ứng dụng sẽ lắng nghe tại các cổng mặc định:
@@ -212,6 +222,8 @@ Sau khi khởi chạy thành công, ứng dụng sẽ lắng nghe tại các c�
 - **HTTPS:** `https://localhost:7272`
 - **Tài liệu Swagger UI:** `http://localhost:5205/swagger`
 - **Kiểm tra trạng thái hệ thống (Health Check):** `http://localhost:5205/health`
+
+Trước khi mở Dashboard, kiểm tra `http://127.0.0.1:5205/health/ready`. Xác nhận đúng `databaseName`, MQTT broker `Connected`, telemetry topic chính xác, subscription được cấp QoS 0/1, `commandCreationEnabled=false`, `commandDispatchEnabled=false` và ACK subscription đang tắt. Không chia sẻ hoặc ghi toàn bộ cấu hình runtime vào log.
 
 ---
 
@@ -297,20 +309,22 @@ Hệ thống giao diện người dùng được nâng cấp lên chuẩn thiế
 
 ### 15.1 Cách cài đặt và khởi chạy Frontend
 ```bash
-# Di chuyển vào thư mục frontend
+# Từ thư mục gốc repository
 cd frontend/smartfarm-web
 
 # Cài đặt thư viện phụ thuộc
-npm install
+npm ci
 
 # Khởi chạy máy chủ phát triển (Vite)
-npm run dev
+npm run dev -- --strictPort
 
 # Kiểm tra chất lượng và build production
 npm run typecheck
 npm test
 npm run build
 ```
+
+Frontend Development đọc `VITE_API_BASE_URL` từ `.env.local`; đặt giá trị thành `http://localhost:5205` và không commit file này. Không bật `VITE_E2E_MODE` hoặc `VITE_CONTROL_DISABLED` cho luồng Development thông thường. Các Fresh E2E launcher dùng Backend/database/cổng riêng (5206) và chỉ dành cho E2E.
 
 ### 15.2 Cấu hình Cảnh nền 3D (`design-tokens-3d.css`)
 Hệ thống token 3D được khai báo tập trung duy nhất tại `frontend/smartfarm-web/src/styles/design-tokens-3d.css`:
