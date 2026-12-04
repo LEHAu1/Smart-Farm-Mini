@@ -70,7 +70,7 @@ public sealed class MqttCommandLeaseSqlServerIntegrationTests : IClassFixture<Sq
         var service = new DeviceCommandService(
             commandRepository,
             deviceRepository,
-            new DeviceCommandQueueOptions { PendingCommandExpiryMinutes = 10 },
+            new DeviceCommandQueueOptions { CommandCreationEnabled = true, PendingCommandExpiryMinutes = 10 },
             NullLogger<DeviceCommandService>.Instance);
 
         var result = await service.CreateCommandAsync(new CreateDeviceCommandRequest

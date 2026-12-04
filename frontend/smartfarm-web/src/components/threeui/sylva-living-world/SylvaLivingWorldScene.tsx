@@ -427,7 +427,12 @@ function replaceRequired(source: string, needle: string, replacement: string, la
   return source.replace(needle, replacement);
 }
 
+export function normalizeSceneLineEndings(source: string) {
+  return source.replace(/\r\n?/g, "\n");
+}
+
 export function applySakuraSunsetVariant(source: string) {
+  source = normalizeSceneLineEndings(source);
   const replacements: Array<[string, string, string]> = [
     [
       "  function build() {",
@@ -781,6 +786,7 @@ export function applySakuraSunsetVariant(source: string) {
 }
 
 export function applySequoiaMistVariant(source: string) {
+  source = normalizeSceneLineEndings(source);
   const replacements: Array<[string, string, string]> = [
     [
       "  function build() {",
@@ -1160,6 +1166,7 @@ export function applySequoiaMistVariant(source: string) {
 }
 
 export function applyMapleAutumnVariant(source: string) {
+  source = normalizeSceneLineEndings(source);
   const replacements: Array<[string, string, string]> = [
     [
       "  function build() {",
@@ -1494,15 +1501,20 @@ export function applyMapleAutumnVariant(source: string) {
   );
 }
 
-function buildSceneDocument(reducedMotion: boolean, variant: SylvaLivingWorldVariant) {
-  const presentationStart = innerGreenSource.indexOf('<main class="hero" id="hero">');
-  const runtimeStart = innerGreenSource.indexOf('<script src="inner-green-assets/three.min.js"></script>');
+export function buildSceneDocument(
+  reducedMotion: boolean,
+  variant: SylvaLivingWorldVariant,
+  source: string = innerGreenSource,
+) {
+  const sceneSource = normalizeSceneLineEndings(source);
+  const presentationStart = sceneSource.indexOf('<main class="hero" id="hero">');
+  const runtimeStart = sceneSource.indexOf('<script src="inner-green-assets/three.min.js"></script>');
 
   if (presentationStart < 0 || runtimeStart < 0 || runtimeStart <= presentationStart) {
     throw new Error("Sylva scene adapter could not isolate the authored Three.js scene.");
   }
 
-  let documentSource = `${innerGreenSource.slice(0, presentationStart)}${SCENE_ONLY_MARKUP(VARIANT_LABELS[variant])}\n\n${innerGreenSource.slice(runtimeStart)}`
+  let documentSource = `${sceneSource.slice(0, presentationStart)}${SCENE_ONLY_MARKUP(VARIANT_LABELS[variant])}\n\n${sceneSource.slice(runtimeStart)}`
     .replace("<title>Sylva — Into the living world</title>", `<title>${VARIANT_LABELS[variant]}</title>`)
     .replace("</head>", `${SCENE_ONLY_STYLE}${VARIANT_STYLES[variant] ?? ""}</head>`)
     .replace(
@@ -1539,6 +1551,7 @@ export function SylvaLivingWorldScene({
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   ));
   const [ready, setReady] = useState(false);
+  const [frameFailed, setFrameFailed] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -1570,7 +1583,13 @@ export function SylvaLivingWorldScene({
 
   useEffect(() => {
     setReady(false);
+    setFrameFailed(false);
   }, [mounted, reducedMotion, safeVariant]);
+
+  // An iframe navigation/load failure is asynchronous and cannot be caught by
+  // React Error Boundaries. Drop the failed decorative frame so its parent
+  // background fallback remains visible.
+  if (frameFailed) return null;
 
   return (
     <div
@@ -1590,6 +1609,7 @@ export function SylvaLivingWorldScene({
           sandbox="allow-scripts"
           loading="eager"
           onLoad={() => setReady(true)}
+          onError={() => setFrameFailed(true)}
           style={{
             position: "absolute",
             inset: 0,
