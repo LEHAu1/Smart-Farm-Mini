@@ -3,6 +3,16 @@
 **Cập nhật:** 04/12/2026 (Asia/Saigon)
 **Nhánh:** `feature/complete-sensor-integration`, baseline `develop` HEAD `3792fe72cf33435346dcb88b5249922576d1012a`.
 
+## Sprint 3A runtime recovery — 04/12/2026
+
+- **Windows/LocalDB:** PASS. Windows host access hoạt động; LocalDB `MSSQLLocalDB`, database `SmartFarmMiniDb`; bảy migration IDs hiện diện. Chỉ đọc, không chạy migration.
+- **Backend regression:** PASS: 192 passed, 16 opt-in SQL fixture tests skipped, 0 failed qua `dotnet test --no-build --no-restore`. Lần build/test có build bị file lock do WebAPI đang dùng output assemblies; service không bị dừng.
+- **Device Detail và commands:** runtime PASS. FARM-ESP32-001 reconnect; SQL/API/UI cho thấy dữ liệu mới và online, Dashboard/Device Detail cập nhật không refresh rồi giữ dữ liệu khi reload. Năm command cũ vẫn Pending nhưng hết hạn, attempts=0, lease trống; không sửa hay dispatch.
+- **Health:** PASS khi đọc lại: DB Ready, MQTT Connected, telemetry `GrantedQoS1`, telemetryReady=true; command creation/dispatch và ACK subscription đều false. Backend 5205, Frontend 5173 đang chạy.
+- **Browser/auth:** Device Detail, command history, SignalR và refresh được xác minh bằng Browser MCP trong phiên. Fresh login do operator xác nhận; logout/protected-route được bảo đảm bởi acceptance 14/14 đã ghi trước đó. Chrome trust bridge không khả dụng khi thử lặp logout cuối phiên.
+- **Sprint verdict:** `SPRINT_3A_SOFTWARE_COMPLETE: YES`; `SPRINT_3A_READY_FOR_PR: YES` cho phạm vi software-only. `SPRINT_3B_PHYSICAL_CALIBRATION: DEFERRED`; không có ADC soil endpoints thực nghiệm. `MONITORING_MVP_COMPLETE: NO`; `ACTUATOR_CONTROL: NO-GO`.
+- **QA/incident:** independent QA PASS cho source/test review; không tuyên bố subagent tái chạy runtime/SQL. MQTT credential exposure cũ vẫn là rủi ro; operator đã báo revoke/rotate nhưng chưa xác minh độc lập với broker/IdP.
+
 ## Runtime Development
 
 | Hạng mục | Trạng thái | Bằng chứng |

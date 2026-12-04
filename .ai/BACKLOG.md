@@ -4,6 +4,16 @@
 **Nhánh làm việc:** `feature/complete-sensor-integration`
 **Baseline:** `develop` tại `3792fe72cf33435346dcb88b5249922576d1012a` (PR #61 đã merge).
 
+## Sprint 3A runtime recovery — cập nhật 04/12/2026
+
+- Windows/LocalDB read-only verification: **PASS**; target là `SmartFarmMiniDb`, bảy migration IDs hiện diện. Không migration hoặc ghi dữ liệu.
+- Backend tests: **192 passed, 16 opt-in SQL tests skipped, 0 failed** (`--no-build --no-restore`). Build attempt riêng bị file lock do WebAPI đang chạy; không dừng service.
+- Backend/frontend runtime health: **PASS**; DB Ready, MQTT Connected, telemetry SUBACK `GrantedQoS1`, telemetryReady=true, creation/dispatch/ACK subscription disabled. Cổng 5205 và 5173 đã được kiểm tra.
+- Device Detail, command history, live telemetry, SignalR và refresh: **PASS** theo Browser MCP/runtime evidence trong phiên; ESP32 reconnect do operator xác nhận, dữ liệu mới được đối chiếu với SQL/API. Năm command hết hạn vẫn nguyên trạng, không có publish.
+- Fresh login: operator-confirmed trong tab mới. Logout/protected-route acceptance 14/14 trước đó vẫn là bằng chứng gần nhất; lần thử lặp trong phiên bị Chrome trust bridge chặn.
+- **Sprint 3A software-only: READY_FOR_PR.** Soil calibration vật lý vẫn **DEFERRED** do chưa thể lấy mẫu; Monitoring MVP tổng thể chưa hoàn tất. Pump/relay/automatic irrigation vẫn **NO-GO**.
+- Rủi ro credential MQTT từng lộ vẫn được ghi nhận; operator báo đã rotate/revoke, chưa xác minh độc lập với broker/IdP.
+
 ## Trạng thái đã xác minh
 
 - **Development telemetry:** PASS. Backend chạy cổng 5205 trên `SmartFarmMiniDb`; sau migration, health Ready, EMQX TLS/8883 Connected, đúng telemetry topic/GrantedQoS1, telemetryReady=true. SQL nhận readings mới và thiết bị online.

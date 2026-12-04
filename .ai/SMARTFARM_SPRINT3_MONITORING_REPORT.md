@@ -4,6 +4,23 @@
 **Nhánh:** `feature/complete-sensor-integration`
 **Baseline:** `develop` / PR #61 merge `3792fe72cf33435346dcb88b5249922576d1012a`
 
+## Sprint 3A runtime recovery — cập nhật cuối ngày 04/12/2026
+
+Phần trạng thái này thay thế các ghi chú BLOCKED cũ bên dưới về runtime, LocalDB và Browser MCP; các ghi chú cũ được giữ lại làm lịch sử của lần kiểm tra trước.
+
+| Hạng mục | Kết quả mới nhất | Bằng chứng |
+|---|---|---|
+| Windows/LocalDB | **PASS** | Đã truy cập Windows host; LocalDB `MSSQLLocalDB` chạy dưới identity người dùng hiện tại. SQL identity là `LAPTOP-UKV16E8V\\LOCALDB#29367C74`, database `SmartFarmMiniDb`. Chỉ chạy SELECT; không migration hay ghi nghiệp vụ. |
+| Migration/schema | **PASS — read-only** | Có đúng bảy migration IDs đã áp dụng, gồm lease migration. Không thay đổi schema trong Sprint 3A. |
+| Backend regression | **PASS — 192 passed, 16 skipped, 0 failed** | Chạy `dotnet test --no-build --no-restore`; 16 opt-in SQL fixture tests được skip. Lần build/test có build trước đó vấp file lock trên assemblies đang được WebAPI đang chạy sử dụng; không dừng service. |
+| Device Detail/runtime data | **PASS** | SELECT cuối lúc 14:33:35 UTC: FARM-ESP32-001 `IsOnline=1`, LastSeenAtUtc 14:33:35.453; AirTemperature 28.70°C, AirHumidity 71.70%, WaterLevel 100.00. Browser trước đó cho thấy Dashboard/Device Detail nhận dữ liệu mới không refresh và reload giữ timestamp. SoilMoisture chỉ còn reading cũ ngày 22/11, không có mẫu calibrated mới; UI báo “Chưa hiệu chuẩn”. WaterTemperature “Chưa tích hợp”. |
+| Command history/runtime | **PASS — read-only** | UI hiển thị năm lệnh lịch sử là hết hạn; SELECT cuối xác nhận 5 lệnh Status=Pending, 5/5 hết hạn, max attempts=0. Trước đó cả năm lease trống. Không tạo, sửa, claim hay publish lệnh. UI không khẳng định ACK/hoàn tất là bằng chứng bơm chạy. |
+| Runtime health/safety | **PASS** | Đọc lại `/health/live` và `/health/ready`: `SmartFarmMiniDb` Ready, MQTT Connected, telemetry subscription `GrantedQoS1`, `telemetryReady=true`; command creation=false, dispatch=false, ACK subscription=false. Backend 5205 (PID 10456), frontend 5173 (PID 3624) đang chạy; không restart. |
+| Browser/auth acceptance | **PASS, có phân biệt nguồn bằng chứng** | Browser MCP trong phiên đã xác minh Device Detail, Commands, SignalR realtime và refresh persistence. Fresh login ở tab riêng được operator xác nhận sau khi tự nhập thông tin; không thu thập credential. Logout/protected-route trước đó có acceptance 14/14 ngày 04/12 trong `.ai/SMARTFARM_DEVELOPMENT_ACCEPTANCE_TEST_REPORT.md`. Chrome trust bridge hiện không khả dụng nên không lặp lại logout ở lượt cuối. |
+| Independent QA | **PASS — source/test review** | QA độc lập review identity filtering, expiry semantics, không coi attempts/lease là publish proof, không có thay đổi backend/schema/actuator. QA rerun source/frontend suite; runtime/SQL được xác minh riêng trong phiên này, không ghi nhận QA subagent đã tái chạy chúng độc lập. |
+
+**Kết luận:** `SPRINT_3A_SOFTWARE_COMPLETE: YES`; `SPRINT_3A_READY_FOR_PR: YES` (software-only). `SPRINT_3B_PHYSICAL_CALIBRATION: DEFERRED`; `MONITORING_MVP_COMPLETE: NO`; `ACTUATOR_CONTROL: NO-GO`. Credential exposure lịch sử vẫn là rủi ro được operator báo đã rotate, chưa independently verified với IdP.
+
 ## Tóm tắt kết quả
 
 | Hạng mục | Kết quả | Bằng chứng / giới hạn |
