@@ -62,10 +62,12 @@ Khi ESP32 Offline, Dashboard có thể giữ reading cuối; đọc trạng thá
 ## Walkthrough
 
 1. Mở Dashboard, kiểm tra Backend/MQTT/SignalR Connected và timestamp.
-2. Chọn `FARM-ESP32-001`; xem nhiệt độ, độ ẩm và trạng thái phao.
+2. Mở chi tiết `FARM-ESP32-001`; trang tải latest readings theo đúng device ID, hiển thị nhiệt độ/độ ẩm, trạng thái phao, timestamp và trạng thái online/offline. Nếu thiết bị offline, giá trị còn lại là dữ liệu đã lưu gần nhất và có thể đã cũ.
 3. Chờ mẫu mới để minh họa realtime, rồi F5 để minh họa persistence.
 4. Chỉ trình bày SoilMoisture là chưa hiệu chuẩn; không suy luận bơm đã hoạt động từ Backend.
 5. Nêu giới hạn: không có water temperature, chưa hiệu chuẩn soil sensor, không điều khiển pump/relay và không có automatic irrigation.
+
+Trang lịch sử lệnh phân biệt lệnh `Pending` còn hạn là “Chờ xử lý” với lệnh quá `ExpiresAtUtc` là “Đã hết hạn”. ACK chỉ xác nhận thiết bị đã nhận lệnh; nó không chứng minh relay hoặc bơm đã chạy. Demo telemetry-only không tạo/dispatch lệnh.
 
 ## Bằng chứng / giới hạn hiện tại
 

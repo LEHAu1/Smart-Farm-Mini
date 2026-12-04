@@ -1,7 +1,7 @@
 # Smart Farm Mini — Tiến độ dự án
 
 **Cập nhật:** 04/12/2026 (Asia/Saigon)
-**Nhánh:** `feature/development-runtime-integration` từ `develop` HEAD `ff0aa959c5f0a90f992141301a180cbddb6ced66`. Các thay đổi cũ được giữ nguyên và nội dung đã tách thành các commit local; chưa push.
+**Nhánh:** `feature/complete-sensor-integration`, baseline `develop` HEAD `3792fe72cf33435346dcb88b5249922576d1012a`.
 
 ## Runtime Development
 
@@ -43,9 +43,17 @@ Chi tiết backup, schema differences, QA và live deployment blockers nằm tro
 
 ## Tiếp theo
 
-1. Thu ADC khô/ẩm trong đất và xác minh calibrated SoilMoisture.
-2. Sửa lỗi P2 ở Device Detail đang hiển thị “Chưa có dữ liệu” dù telemetry tồn tại.
-3. Sửa nhãn P2 của lệnh lịch sử Pending/hết hạn đang hiển thị “Đang gửi...”.
-4. Chỉ sau edge-safety bench review mới xem xét manual irrigation; automatic irrigation là hạng mục sau đó.
+1. Thu tối thiểu 30 mẫu ADC trong đất khô và 30 mẫu trong đất ẩm có kiểm soát; người vận hành hiện chưa thể lấy mẫu.
+2. Thực hiện Browser MCP acceptance khi bridge trình duyệt khả dụng.
+3. Chỉ sau edge-safety bench review mới xem xét manual irrigation; automatic irrigation là hạng mục sau đó.
 
 Pump/relay control vẫn disabled; automatic irrigation chưa hoạt động. Không có hardware action hay MQTT command nào được thực hiện.
+
+## Sprint 3 — Monitoring MVP (04/12/2026)
+
+- Device Detail đã gọi latest readings cho đúng device ID thuộc tài khoản, chặn response/API và SignalR có device ID khác, hiển thị temperature/humidity/water level, calibration-aware soil, unsupported water temperature, timestamp, online/offline, stale, empty và error state. Unit tests: 10/10 PASS; live SQL/API comparison và Browser runtime chưa được xác minh trong lượt này.
+- Trang Commands phân biệt Pending còn hạn (`Chờ xử lý`) và Pending hết hạn (`Đã hết hạn`) bằng `ExpiresAtUtc`; ranh giới là `now >= expiry` theo UTC. Attempt count/lease không được coi là bằng chứng publish; ACK giữ nhãn riêng, không đồng nghĩa đã chạy bơm. Frontend command tests: 11/11 PASS.
+- Backend đã có SoilMoisture 0–100 validation, persistence, deduplication, latest/history và SignalR; không cần code/schema change. EF sentinel warning là DB default Pending=1 so với CLR enum sentinel 0; constructor đặt Pending rõ ràng.
+- Firmware build-only: PASS với ESP32 DevKit; RAM 47,088 bytes (14.4%), Flash 913,885 bytes (69.7%). Firmware helper dùng ADC 12-bit GPIO34, trung bình 8 mẫu, hỗ trợ cả polarity và không publish SoilMoisture khi calibration thiếu/sai. Không flash.
+- Soil calibration vật lý: BLOCKED vì operator chưa thể lấy mẫu; chưa có endpoint thực nghiệm và không có SoilMoisture calibrated telemetry.
+- QA độc lập: Frontend 99/99, typecheck và production build PASS; Vite còn cảnh báo chunk >500 kB. Browser MCP BLOCKED do in-app bridge không được trust. Backend code không thay đổi; test rerun bị môi trường/testhost chặn; evidence suite trước đó 208/208 vẫn là baseline.

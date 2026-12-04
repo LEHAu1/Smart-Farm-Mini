@@ -1,8 +1,8 @@
 # Smart Farm Mini — Backlog hiện tại
 
 **Cập nhật:** 04/12/2026
-**Nhánh làm việc:** `feature/development-runtime-integration`
-**Baseline:** `develop` tại `ff0aa959c5f0a90f992141301a180cbddb6ced66` (PR #59 đã merge trước đó; HEAD hiện tại cũng chứa UI/UX merge #60).
+**Nhánh làm việc:** `feature/complete-sensor-integration`
+**Baseline:** `develop` tại `3792fe72cf33435346dcb88b5249922576d1012a` (PR #61 đã merge).
 
 ## Trạng thái đã xác minh
 
@@ -32,7 +32,7 @@
 - Lần opt-in gần nhất trên revision hiện tại: Backend 208/208 PASS gồm SQL 16/16 trên disposable fixtures; Frontend baseline 80/80/typecheck/build PASS.
 - Re-run sau acceptance: Backend thường 192 passed / 16 SQL fixture tests skipped / 0 failed; Frontend 80/80, typecheck/build PASS. SQL fixtures không chạy lại do ràng buộc chỉ dùng SmartFarmMiniDb; lịch sử 16/16 PASS giữ nguyên.
 - SQL test snapshot: 9,558 readings; 5 command lịch sử, Pending, attempts=0, lease trống. Không có command nào được tạo trong acceptance.
-- Còn các follow-up P2: Device Detail empty state chưa lấy telemetry; `/commands` hiển thị Pending cũ là “Đang gửi...”; OAuth origin 403, scene font CORS, THREE.Clock deprecated. Actuator control vẫn NO-GO.
+- Follow-up mới nhất: Device Detail và nhãn Pending/expired đã được sửa trong Sprint 3; xem phần cập nhật cuối tài liệu. OAuth origin 403, scene font CORS và THREE.Clock deprecation vẫn là technical debt. Actuator control vẫn NO-GO.
 
 ## Phạm vi an toàn hiện hành
 
@@ -46,3 +46,15 @@ Các trạng thái trong snapshot này là lịch sử trước khi hoàn thành
 - **Authentication tại checkpoint:** logout/protected routes chưa xác minh; đã hoàn tất PASS ở acceptance mới hơn.
 - **Credential tại checkpoint:** khi đó chưa xác nhận; sau đó operator xác nhận credential autofill đã được đổi (chưa independently verified với IdP).
 - **Git tại checkpoint:** hotfix commit có mặt và branch sáu commit ahead; phần publish đang được thực hiện theo nhiệm vụ publication mới.
+
+## Sprint 3 — Monitoring MVP (04/12/2026)
+
+- **Device Detail:** code/tests PASS (10 tests). Fetch latest theo device thuộc owner, lọc event realtime theo device ID, hiển thị các cảm biến được hỗ trợ cùng online/offline, timestamp và stale/empty/error state. Browser/API/SQL runtime đối chiếu: BLOCKED — Browser MCP bridge không được trust và LocalDB không truy cập được từ môi trường này.
+- **Command history:** code/tests PASS; Pending còn hạn là `Chờ xử lý`, Pending có expiry với `now >= ExpiresAtUtc` là `Đã hết hạn`. Không tạo trạng thái `Đang gửi` từ attempt count/lease; ACK và Completed giữ ý nghĩa riêng. Không sửa dữ liệu command đã lưu.
+- **Backend sensor contract:** SoilMoisture đã được hỗ trợ end-to-end trong source; không thêm migration hay thay đổi backend.
+- **Firmware software:** build-only PASS; RAM 47,088 bytes (14.4%), Flash 913,885 bytes (69.7%). Khi calibration không hợp lệ chỉ log raw ADC, không gửi phần trăm giả. Không flash thiết bị.
+- **Physical soil calibration:** BLOCKED — operator chưa thể lấy mẫu; cần ít nhất 30 mẫu ADC ổn định trong đất khô và 30 mẫu trong đất ẩm có kiểm soát, cùng đầu dò/độ sâu/loại đất gần tương đương. Không nhúng nước.
+- **Regression:** frontend 99/99, typecheck/build PASS; backend source không đổi, prior suite 208/208 giữ nguyên baseline. Re-run backend trong môi trường hiện tại bị VSTest/build process dừng không có kết quả test; không được tính là PASS mới.
+- **Browser acceptance:** BLOCKED; kết nối Browser MCP trả “browser-client is not trusted”. Không bypass trust boundary.
+
+ACTUATOR_CONTROL remains **NO-GO**. Soil calibration endpoints and telemetry E2E remain unverified until real samples are collected and approved.
