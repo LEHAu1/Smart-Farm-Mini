@@ -62,16 +62,24 @@ Khi ESP32 Offline, Dashboard có thể giữ reading cuối; đọc trạng thá
 ## Walkthrough
 
 1. Mở Dashboard, kiểm tra Backend/MQTT/SignalR Connected và timestamp.
-2. Chọn `FARM-ESP32-001`; xem nhiệt độ, độ ẩm và trạng thái phao.
+2. Mở chi tiết `FARM-ESP32-001`; trang tải latest readings theo đúng device ID, hiển thị nhiệt độ/độ ẩm, trạng thái phao, timestamp và trạng thái online/offline. Nếu thiết bị offline, giá trị còn lại là dữ liệu đã lưu gần nhất và có thể đã cũ.
 3. Chờ mẫu mới để minh họa realtime, rồi F5 để minh họa persistence.
 4. Chỉ trình bày SoilMoisture là chưa hiệu chuẩn; không suy luận bơm đã hoạt động từ Backend.
 5. Nêu giới hạn: không có water temperature, chưa hiệu chuẩn soil sensor, không điều khiển pump/relay và không có automatic irrigation.
 
-## Bằng chứng / giới hạn hiện tại
+Trang lịch sử lệnh phân biệt lệnh `Pending` còn hạn là “Chờ xử lý” với lệnh quá `ExpiresAtUtc` là “Đã hết hạn”. ACK chỉ xác nhận thiết bị đã nhận lệnh; nó không chứng minh relay hoặc bơm đã chạy. Demo telemetry-only không tạo/dispatch lệnh.
 
-Development runtime ngày 02/12/2026 đã được restart và xác minh lại: health Ready, MQTT reconnect + GrantedQoS1, telemetry mới ghi vào SmartFarmMiniDb, Dashboard/SignalR Connected và F5 giữ readings. Browser xác nhận trang đăng nhập render; fresh login chưa xác minh thành công do lần submit trả 401 bằng thông tin autofill hiện có. Backend 188 passed/16 skipped; Frontend 80 passed; typecheck/build PASS. 16 SQL lease tests là opt-in và không chạy trong suite đó.
+## Bằng chứng / giới hạn hiện tại — cập nhật 04/12/2026
 
-ESP32 credential cũ từng được operator báo đã rotate/revoke; chưa kiểm tra ACL độc lập trong phiên này. Một credential autofill test đã xuất hiện trong tool output khi chẩn đoán login; không ghi lại giá trị, hãy rotate nếu còn sử dụng. Không chia sẻ credentials trong ảnh/log.
+Development Backend 5205 và Frontend 5173 đang chạy; `/health/live` và `/health/ready` đạt. Health xác nhận `SmartFarmMiniDb` Ready, MQTT Connected, telemetry `GrantedQoS1`, `telemetryReady=true`; command creation/dispatch và ACK subscription đều tắt. SELECT mới nhất cho `FARM-ESP32-001`: online, LastSeen 14:33:35 UTC, AirTemperature 28.70°C, AirHumidity 71.70%, WaterLevel 100.00. Dashboard/Device Detail đã nhận telemetry realtime và giữ timestamp sau refresh. Năm command cũ vẫn Pending nhưng hết hạn, attempts=0; không tạo, sửa hay publish command.
+
+Regression Sprint 3A: Backend 192 passed, 16 opt-in SQL fixture tests skipped, 0 failed qua `dotnet test --no-build --no-restore`; lần build riêng bị file lock do backend đang chạy. Frontend 100/100 PASS, typecheck/build PASS. Fresh login được operator xác nhận; logout/protected routes dựa trên Browser acceptance 14/14 đã ghi trước đó. Soil calibration vật lý vẫn deferred vì chưa có mẫu ADC; không hiển thị phần trăm đất chưa hiệu chuẩn. Pump/relay control và automatic irrigation chưa hoạt động.
+
+Credential autofill từng xuất hiện trong tool output; không lặp lại giá trị. Operator báo credential đã đổi, nhưng chưa xác minh độc lập với identity provider. ESP32 credential rotation cũng chưa được xác minh độc lập với broker/ACL.
+
+### Snapshot lịch sử ngày 02/12/2026
+
+Runtime/health tại snapshot cũ đã được thay bằng bằng chứng ngày 04/12 ở trên. Khi đó fresh login chưa xác minh; kết quả 188 Backend tests và 80 Frontend tests là baseline cũ, không phải số liệu mới nhất.
 
 ## Giới hạn an toàn
 
