@@ -86,3 +86,13 @@ Independent QA rerun xác nhận frontend 100/100, typecheck và build PASS; xem
 - **MONITORING_MVP_COMPLETE: NO**.
 - **READY_FOR_PR: NO** — cần hoàn tất browser/runtime acceptance và physical calibration; không push hoặc mở PR.
 - **ACTUATOR_CONTROL: NO-GO**.
+
+## Git delivery
+
+- Các commit local trên `feature/complete-sensor-integration`:
+  - `aa5272e` — `fix(frontend): integrate device detail telemetry`
+  - `4a0b2a5` — `fix(commands): present expired pending commands accurately`
+  - `0444260` — `docs: record sprint 3 monitoring acceptance`
+- Không push, không tạo PR và không merge.
+- `git diff HEAD --check`: PASS.
+- Khi chốt báo cáo, working tree chỉ còn một untracked diagnostic tạm `.ai/sprint3-dotnet-test-diag.tmp` tạo bởi lần chạy `dotnet test -v:diag` bị chặn. File đang bị process khác giữ mở; thao tác xóa bị hệ điều hành từ chối nên không được force-delete. File này không được stage/commit và cần được dọn sau khi tiến trình giữ handle đóng.
