@@ -4,7 +4,15 @@
 **Nhánh:** `feature/development-runtime-integration`
 **HEAD trước khi cập nhật tài liệu:** `489113e22cea4ff80760ee72e855825661578535`
 
-## Kết luận
+## Trạng thái nghiệm thu hiện hành — cập nhật sau migration (04/12/2026)
+
+Sau khi migration/runtime recovery hoàn tất, Browser MCP đã kiểm tra Development: fresh login, Dashboard, thiết bị/cảm biến, SignalR, realtime, refresh persistence, logout, protected routes và re-login đều PASS (14/14 acceptance cases). SQL/health tiếp tục xác nhận `SmartFarmMiniDb`, telemetry mới, đủ 7 migration records và cờ command creation/dispatch/ACK đều tắt. Xem `.ai/SMARTFARM_DEVELOPMENT_ACCEPTANCE_TEST_REPORT.md`.
+
+**Verdict hiện hành:** `LIVE_DATABASE_MIGRATION_PASS`; `DEVELOPMENT_RUNTIME_READY`; `AUTH_VERIFIED`; `READY_FOR_PR` (chưa push/PR trong thời điểm ghi nhận); `ACTUATOR_CONTROL: NO-GO`.
+
+## Kết luận tại thời điểm hoàn tất migration — historical snapshot
+
+Các trạng thái dưới đây ghi lại điều kiện ngay sau migration, trước khi Browser acceptance hoàn tất. Không xóa snapshot cũ; trạng thái mới nhất nằm ở trên.
 
 - **LIVE_DATABASE_MIGRATION_PASS** — sáu migration đã được guarded adoption; migration lease thứ bảy chạy qua EF Core trên đúng database đã duyệt.
 - **DEVELOPMENT_RUNTIME_READY** — health Ready, MQTT TLS/8883 Connected, telemetry GrantedQoS1 và dữ liệu mới được lưu sau restart; command creation/dispatch false, ACK subscription tắt.
@@ -68,7 +76,7 @@ Hậu kiểm:
 - Trước khi Backend restart, counts và fingerprints khớp baseline cho Users (3), Devices (3), SensorReadings (8.460), DeviceCommands (5), RefreshTokens (34). Checksum fingerprints không phải bằng chứng mật mã, nhưng counts và đối chiếu schema khớp.
 - `dotnet ef migrations list` trả đủ bảy IDs đã áp dụng; `has-pending-model-changes` báo không có model drift.
 
-## 5. Development runtime recovery
+## 5. Development runtime recovery — migration-time snapshot (historical)
 
 Backend được chạy bằng launch profile `http` trên cổng 5205, pin connection tới SmartFarmMiniDb. User Secret có key `Mqtt:Password`; giá trị không được đọc ra output hoặc report. Effective runtime: EMQX TLS port 8883, principal `smartfarm_backend`, telemetry filter `smartfarm/device/FARM-ESP32-001/telemetry`, ACK filter rỗng, command dispatch false và command creation false.
 
@@ -90,7 +98,7 @@ Frontend Vite vẫn chạy cổng 5173; HTTP GET `/` và `/dashboard` đều tr�
 - Finding cấu hình: `appsettings.Development.json` đặt `CommandCreationEnabled=false` bên dưới `Mqtt`, trong khi DI đọc `CommandQueue:CommandCreationEnabled`. Runtime lần này được khởi chạy với explicit environment override `CommandQueue__CommandCreationEnabled=false`; health xác nhận false. Một lần khởi động Development khác không có override có thể không giữ được giá trị này. Cần sửa cấu hình trong thay đổi code riêng trước khi coi startup mặc định an toàn.
 - 16 SQL integration tests không chạy trong lượt post-migration; không có source changes. Không truy cập database khác, không publish MQTT command, không flash firmware, không tác động actuator.
 
-## 7. Git và việc còn lại
+## 7. Git và việc còn lại — migration-time snapshot (historical)
 
 Không có source/migration changes phát sinh. Tài liệu được cập nhật: báo cáo này, `.ai/PROGRESS.md`, `.ai/BACKLOG.md` và `.ai/SMARTFARM_DATABASE_RECONCILIATION_PLAN.md`. Tài liệu được commit local sau final diff/secret checks. Không push/merge.
 
