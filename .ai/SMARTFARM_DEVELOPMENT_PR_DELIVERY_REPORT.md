@@ -14,8 +14,11 @@
 
 ## 2. Git và source revision
 
-- Application HEAD trước commit tài liệu: `a7a1cc97f3534e75510246d7e054ad8fa9c80ace`.
-- Sau `git fetch origin develop`, `origin/develop` là `ff0aa959c5f0a90f992141301a180cbddb6ced66`; branch feature ahead 6, behind 0.
+- Application HEAD có kiểm thử: `a7a1cc97f3534e75510246d7e054ad8fa9c80ace`.
+- Commit acceptance/docs: `71758c949c50e459d200bb58ded59dccdf1fd6db` (`docs: finalize development acceptance and release readiness`).
+- Sau `git fetch origin develop`, `origin/develop` là `ff0aa959c5f0a90f992141301a180cbddb6ced66`; branch feature ahead 7, behind 0.
+- Sau push, remote feature HEAD trùng `71758c949c50e459d200bb58ded59dccdf1fd6db`; push thường thành công, không force.
+- PR diff: 32 files, +1,479/−194. Không có application source thay đổi sau acceptance; thay đổi mới nhất chỉ là tài liệu.
 - Không có application source diff ngoài HEAD sau acceptance. Working tree có các tài liệu nghiệm thu/release gate; không có source, migration, DB, User Secrets, TRX hay generated application artifacts mới.
 - `git diff --check` và whitespace scan trên báo cáo cập nhật: PASS.
 - Secret-pattern scan trên branch diff lúc pre-publication: 0 finding; scanner kiểm tra assignment-like secret, JWT, private-key, credential URL, AWS/GitHub token patterns. Đây là scan pattern, không thay thế secret-management verification.
@@ -23,11 +26,14 @@
 
 ## 3. PR publication
 
-**Trạng thái:** đang chờ hoàn tất commit/push và kiểm tra PR. Không merge tự động.
+**Trạng thái:** PR đã publish, đang mở; không merge tự động.
 
 - Base: `develop`
 - Head: `feature/development-runtime-integration`
 - Title: **Stabilize Development runtime and enforce telemetry-only safety**
+- PR: [#61](https://github.com/LEHAu1/Smart-Farm-Mini/pull/61)
+- PR head/base: `71758c949c50e459d200bb58ded59dccdf1fd6db` → `develop` (`ff0aa959c5f0a90f992141301a180cbddb6ced66`).
+- PR đang `open`, `mergeable=true`, chưa merged.
 
 PR description dự kiến:
 
@@ -41,7 +47,13 @@ PR description dự kiến:
 > - Remaining technical debt: Device Detail reading state, stale command labels, Google OAuth origin, scene font CORS, `THREE.Clock` deprecation, bundle size and physical soil calibration.
 > - Pump/relay and automatic irrigation remain disabled; physical control is NO-GO.
 
-PR number/URL, final remote commit, CI, mergeability and required reviews will be added after publication; no remote PR status is claimed yet.
+### CI và review status
+
+- GitHub Actions CI run **#53** (`47302127042`) trên PR head `71758c949c50e459d200bb58ded59dccdf1fd6db`: **success**. Frontend job và Backend job đều completed/success; build, tests và upload evidence steps successful.
+- GitHub combined status endpoint trả không có legacy status contexts; workflow-jobs endpoint xác nhận hai jobs success.
+- PR hiện chưa có reviewer được request hoặc review submission.
+- Đọc branch-protection endpoint bị GitHub integration từ chối HTTP 403; do đó required review/check policy của `develop` **NOT VERIFIED**. Không suy diễn rằng không có yêu cầu bảo vệ.
+- CI run #53 xác minh code/application commit đang được PR mang. Một publication metadata commit chỉ cập nhật tài liệu sẽ làm PR head mới và có thể kích hoạt CI mới; final check status của head mới sẽ được kiểm tra lại trước khi báo sẵn sàng merge.
 
 ## 4. Remaining technical debt and next sprint
 
@@ -60,6 +72,6 @@ Next sprint should start with the two UI state defects, then soil calibration; k
 | Verdict | Status |
 |---|---|
 | DEVELOPMENT_FINALIZED | **PASS** — telemetry-only scope |
-| PR_PUBLICATION | **PENDING** — documentation commit, push, PR and CI checks not yet complete |
-| READY_FOR_MERGE | **PENDING** — requires PR CI and review evidence |
+| PR_PUBLICATION | **PASS** — PR #61 đã mở, push không force, CI run #53 success |
+| READY_FOR_MERGE | **PENDING** — cần review; branch protection/required review policy không truy cập được qua integration |
 | ACTUATOR_CONTROL | **NO-GO** |
