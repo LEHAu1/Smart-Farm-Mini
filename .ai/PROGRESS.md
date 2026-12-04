@@ -1,7 +1,20 @@
 # Smart Farm Mini — Tiến độ dự án
 
-**Cập nhật:** 04/12/2026 (Asia/Saigon)
-**Nhánh:** `feature/complete-sensor-integration`, baseline `develop` HEAD `3792fe72cf33435346dcb88b5249922576d1012a`.
+**Cập nhật:** 05/12/2026 (Asia/Saigon)
+**Nhánh:** `feature/sensor-analytics-alerts`, baseline `4e6dc7c756c0a7387a5304eb41c8870b47bee5be`.
+
+## Sprint 4 — Sensor Analytics & Alerts (đang triển khai)
+
+- **Backend build:** PASS trên output riêng; chỉ có NU1900 vì NuGet vulnerability feed không truy cập được.
+- **Backend current-source:** clean WebAPI/test build PASS; full suite với SQL opt-in **250/250 passed, 0 skipped/failed**, gồm 20 SQL integration tests trên disposable LocalDB fixtures. VSTest sandbox fail ban đầu do loopback TCP error 10013; chạy qua Windows host được cấp quyền PASS. Không dùng `SmartFarmMiniDb` làm fixture.
+- **Frontend:** 115/115 tests PASS; `npm run build` (gồm typecheck) PASS. Independent QA rerun Alerts focused suite 9/9 PASS và typecheck PASS. Cảnh báo bundle chunk lớn thuộc scene 3D hiện có.
+- **Implemented:** raw history tối đa 7 ngày; hourly aggregate API tối đa 90 ngày, chỉ bucket UTC hoàn chỉnh; worker bounded/idempotent và late-arrival window 48 giờ. WaterLevel biểu diễn nhị phân, không lấy trung bình làm phần trăm.
+- **Alerts:** offline, stale AirTemperature/AirHumidity/WaterLevel, low-water debounce; phân biệt manual acknowledgement/recovery; summary/list dùng chung filter; pagination lùi trang sau khi xác nhận cảnh báo unresolved duy nhất. Active alert uniqueness có migration guard. Tests cover recovery và concurrent inserts.
+- **An toàn runtime:** hai worker mặc định false; Development chỉ bật khi global `RuntimeWorkers:EnableInDevelopment=true` và cờ riêng worker true. Schema guard kiểm tra migration history, required columns/tables và exact unique-index predicate trước khi resolve repository; health báo runtime state đã lọc. Không apply migration hoặc bật writer lên `SmartFarmMiniDb`; command creation/dispatch false, ACK subscription off.
+- **Browser MCP:** BLOCKED; Chrome bridge trả `browser-client is not trusted`. Không bypass. QA source review không thấy P0/P1; backend regression agent chạy lại full suite, nhưng QA agent không tự rerun suite. Browser UI runtime chưa xác minh.
+- **Sprint 4B DB rehearsal:** read-only preflight xác nhận live DB có 7 migrations và chỉ migration 8 pending, không duplicate unresolved alerts. Backup COPY_ONLY/CHECKSUM và clone rehearsal PASS; clone có 8 history entries, duplicate guard fail-fast PASS trên fixture thứ hai. Live DB không đổi. Chi tiết ở `.ai/SMARTFARM_SPRINT4_RUNTIME_READINESS_REPORT.md`.
+- **Worker clone runtime:** API isolated trên clone có health Ready, schema gate PASS, 90/90 batch backfill, 63/63 aggregate bucket khớp raw SQL; restart giữ nguyên aggregates/alerts/commands. Bốn alert rows trên clone phát sinh từ snapshot lịch sử, không mô tả sự cố vật lý.
+- **Trạng thái Sprint 4:** implementation, full Backend/SQL regression và clone worker runtime PASS; Browser acceptance còn BLOCKED. QA source review không có P0/P1, nhưng không tự rerun full suite. Live aggregation/alert chưa bật; soil calibration DEFERRED; ACTUATOR_CONTROL NO-GO.
 
 ## Sprint 3A runtime recovery — 04/12/2026
 

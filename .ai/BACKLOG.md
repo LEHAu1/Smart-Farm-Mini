@@ -1,8 +1,18 @@
 # Smart Farm Mini — Backlog hiện tại
 
-**Cập nhật:** 04/12/2026
-**Nhánh làm việc:** `feature/complete-sensor-integration`
-**Baseline:** `develop` tại `3792fe72cf33435346dcb88b5249922576d1012a` (PR #61 đã merge).
+**Cập nhật:** 05/12/2026
+**Nhánh làm việc:** `feature/sensor-analytics-alerts`
+**Baseline:** `develop` tại `4e6dc7c756c0a7387a5304eb41c8870b47bee5be` (PR #62 đã merge).
+
+## Sprint 4 — backlog cập nhật
+
+| Ưu tiên | Hạng mục | Trạng thái | Điều kiện tiếp theo |
+|---|---|---|---|
+| P1 | Sensor analytics + hourly aggregation | IMPLEMENTED; live worker OFF | Backend + 20 SQL integration tests 250/250 PASS; clone runtime ran 90/90 bounded batches, 63 aggregate buckets matched raw SQL, restart idempotent. Browser acceptance BLOCKED; live backfill requires explicit approval. |
+| P1 | Telemetry-driven alerts | IMPLEMENTED; live worker OFF | Migration 8 rehearsal PASS on clone; live preflight duplicate unresolved groups=0. Clone worker emitted four fixture-derived historical alerts, not physical incidents. Live migration/activation requires explicit approval. Summary/list filters synced; Alerts QA 9/9, Frontend 115/115 PASS. |
+| P2 | Browser acceptance cho Sensors/Alerts | BLOCKED | Chrome bridge báo `browser-client is not trusted`; dùng quy trình trust được hỗ trợ, không bypass. |
+| P2 | SoilMoisture physical calibration | DEFERRED | Thu thập ADC khô/ẩm thật và phê duyệt điểm hiệu chuẩn; chưa hiển thị % khi chưa hiệu chuẩn. |
+| P3 | Manual/automatic irrigation | NO-GO | Giữ command creation/dispatch, ACK và actuator disabled đến khi edge safety được kiểm chứng riêng. |
 
 ## Sprint 3A runtime recovery — cập nhật 04/12/2026
 

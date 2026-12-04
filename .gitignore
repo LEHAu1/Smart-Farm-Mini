@@ -106,6 +106,7 @@ Thumbs.db
 # CI reports and isolated dependency validation
 test-results/
 .ci-validation/
+.tmp-sprint4b-*/
 
 # Local Smart Farm QA output (keep source, scripts, and Markdown reports tracked)
 .ai/**/*.trx
