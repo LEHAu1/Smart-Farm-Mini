@@ -1,7 +1,9 @@
 # Smart Farm Mini — Kế hoạch đối soát EF Core migration
 
-**Cập nhật:** 02/12/2026 (Asia/Saigon)
-**Trạng thái:** `DATABASE_REHEARSAL_READY` cho việc xin phê duyệt tạo bản clone; chưa thực hiện backup/restore/rehearsal và chưa được phép ghi database.
+> **Cập nhật 04/12/2026:** live migration trên `SmartFarmMiniDb` đã hoàn tất: sáu history records được adopted bằng guarded script sau preflight/backup; migration `20261125012849_AddDeviceCommandDispatchLeases` được áp dụng bằng EF. Có đúng bảy history records, lease schema/index đã xác minh, dữ liệu nghiệp vụ khớp baseline và runtime telemetry đã phục hồi. Xem [.ai/SMARTFARM_LIVE_DATABASE_MIGRATION_REPORT.md](SMARTFARM_LIVE_DATABASE_MIGRATION_REPORT.md). Các phần dưới đây là snapshot/pre-deployment plan lịch sử; không dùng các trạng thái “chưa migrate” cũ làm trạng thái hiện tại.
+
+**Cập nhật:** 04/12/2026 (Asia/Saigon)
+**Trạng thái tại thời điểm lập kế hoạch 02/12:** `DATABASE_REHEARSAL_READY`; khi đó chưa thực hiện backup/restore/rehearsal. Trạng thái hiện tại được cập nhật trong báo cáo diễn tập ngày 03/12 ở banner phía trên.
 
 ## 1. Phạm vi và preflight chỉ đọc
 
@@ -42,7 +44,9 @@ Migration lease sẽ:
 
 Năm command hiện hữu ở `Status=1` được backfill hết hạn theo tuổi command; migration không đổi status hoặc payload. Expiry theo `CreatedAtUtc` có thể khiến command cũ không còn eligible. Dispatcher hiện return trước cả truy vấn command khi `CommandDispatchEnabled=false`, và kiểm tra expiry trước publish khi được bật. Tuy vậy không bật dispatch cho đến khi rehearsal chứng minh migration, repository claim, expiry và concurrency behavior cùng nhau; firmware thực tế chưa được xác minh hỗ trợ command-ID deduplication.
 
-## 4. Kế hoạch rehearsal cần phê duyệt riêng
+## 4. Kế hoạch rehearsal trước đây — đã được thay thế
+
+Các bước dưới đây mô tả trạng thái trước rehearsal ngày 03/12 và chỉ giữ làm lịch sử. Rehearsal đã hoàn tất; xem kết quả hiện tại tại [.ai/SMARTFARM_DATABASE_REHEARSAL_REPORT.md](SMARTFARM_DATABASE_REHEARSAL_REPORT.md).
 
 **Chưa tạo backup, clone hoặc database mới.** Trước khi bắt đầu rehearsal, cần xác nhận phạm vi backup/restore và có operator approval riêng cho các thao tác ghi trên disposable clone.
 
@@ -76,7 +80,9 @@ Năm command hiện hữu ở `Status=1` được backfill hết hạn theo tu�
 - **Nếu rehearsal thành công:** lưu backup identity/hash, restore logs, before/after counts, schema fingerprints, command-expiry results, test/TRX và QA evidence.
 - **Database thật:** chưa có quyền triển khai. Không áp script, không `dotnet ef database update`, không chèn history. Một kế hoạch live cần maintenance window riêng, dừng writer có chủ đích, backup mới, exact DB/MDF/LDF guards, dry-run, phê duyệt cuối và hậu kiểm. Rollback ưu tiên restore backup ra database riêng/cutover đã phê duyệt; không chạy migration `Down` mù quáng.
 
-## 6. Blockers / approvals
+## 6. Blockers / approvals tại thời điểm 02/12 — đã lỗi thời
+
+Danh sách dưới đây là snapshot trước rehearsal, không phải blocker hiện tại cho clone rehearsal. Các blocker live và auth hiện tại được ghi ở báo cáo rehearsal mới.
 
 - Fresh backup/restore/clone rehearsal cần phê duyệt riêng trước khi tạo hoặc ghi database clone.
 - Migration #7 còn chưa được rehearsal trên bản sao mới; prior six-migration rehearsal không bao phủ nó.
