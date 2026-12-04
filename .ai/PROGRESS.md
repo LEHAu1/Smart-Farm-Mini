@@ -7,6 +7,7 @@
 
 - **Windows/LocalDB:** PASS. Windows host access hoạt động; LocalDB `MSSQLLocalDB`, database `SmartFarmMiniDb`; bảy migration IDs hiện diện. Chỉ đọc, không chạy migration.
 - **Backend regression:** PASS: 192 passed, 16 opt-in SQL fixture tests skipped, 0 failed qua `dotnet test --no-build --no-restore`. Lần build/test có build bị file lock do WebAPI đang dùng output assemblies; service không bị dừng.
+- **Frontend regression:** latest Sprint 3A **100/100 PASS**, focused Device Detail **11/11 PASS**, typecheck/build PASS. Backend historical full run **208/208 PASS**; lần mới nhất là no-build 192 passed / 16 skipped.
 - **Device Detail và commands:** runtime PASS. FARM-ESP32-001 reconnect; SQL/API/UI cho thấy dữ liệu mới và online, Dashboard/Device Detail cập nhật không refresh rồi giữ dữ liệu khi reload. Năm command cũ vẫn Pending nhưng hết hạn, attempts=0, lease trống; không sửa hay dispatch.
 - **Health:** PASS khi đọc lại: DB Ready, MQTT Connected, telemetry `GrantedQoS1`, telemetryReady=true; command creation/dispatch và ACK subscription đều false. Backend 5205, Frontend 5173 đang chạy.
 - **Browser/auth:** Device Detail, command history, SignalR và refresh được xác minh bằng Browser MCP trong phiên. Fresh login do operator xác nhận; logout/protected-route được bảo đảm bởi acceptance 14/14 đã ghi trước đó. Chrome trust bridge không khả dụng khi thử lặp logout cuối phiên.
@@ -27,12 +28,14 @@
 ## Regression
 
 - Backend full suite: **208/208 PASS**, gồm SQL integration **16/16 PASS** trên disposable fixtures theo kết quả gần nhất của revision hiện tại.
-- Re-run ngày 04/12: Backend tiêu chuẩn **192 passed, 16 SQL fixture tests skipped, 0 failed**; Frontend **80/80 passed**, typecheck/build PASS. SQL fixtures không chạy lại để tuân thủ phạm vi chỉ dùng SmartFarmMiniDb; lần opt-in trước trên fixtures có TRX 16/16 PASS.
-- Frontend: **80 passed**; typecheck và production build PASS.
+- Re-run ngày 04/12 trước Sprint 3A: Backend tiêu chuẩn **192 passed, 16 SQL fixture tests skipped, 0 failed**; Frontend lúc đó **80/80 passed**, typecheck/build PASS. Đây là snapshot cũ; latest Sprint 3A Frontend là **100/100**.
+- Frontend latest Sprint 3A: **100/100 passed**; Device Detail focused tests **11/11 PASS**; typecheck và production build PASS.
 - `git diff --check` và JSON cấu hình PASS.
 - Browser console: OAuth origin 403/FedCM AbortError, CORS font trong iframe 3D và THREE.Clock deprecation vẫn còn; không chặn email/password login hoặc trang dashboard. Không có uncaught React rendering exception trong acceptance.
 
-## Final PR release gate — 04/12/2026
+## Historical Development PR release gate — 04/12/2026 (superseded)
+
+Đây là checkpoint trước khi hoàn tất Sprint 3A; trạng thái test/runtime/PR ở đây không còn là trạng thái hiện hành.
 
 - SQL fixture regression mới chạy với `SMARTFARM_SQL_LEASE_TESTS=1`: **208/208 PASS, 0 skipped**; trong đó 16 SQL integration tests chạy trên hai LocalDB fixture tên duy nhất `SmartFarmLeaseIT_*`, không dùng `SmartFarmMiniDb` và không kết nối broker MQTT. TRX: `backend/SmartFarm.UnitTests/TestResults/final-sql-integration.trx`.
 - Automated Development Acceptance 04/12/2026: **14/14 PASS**, gồm fresh login, dashboard/device/sensor, SignalR/realtime, refresh persistence, logout, 9 protected routes, re-login và command preservation. Xem `.ai/SMARTFARM_DEVELOPMENT_ACCEPTANCE_TEST_REPORT.md`.
@@ -59,7 +62,7 @@ Chi tiết backup, schema differences, QA và live deployment blockers nằm tro
 
 Pump/relay control vẫn disabled; automatic irrigation chưa hoạt động. Không có hardware action hay MQTT command nào được thực hiện.
 
-## Sprint 3 — Monitoring MVP (04/12/2026)
+## Historical Sprint 3 checkpoint before runtime recovery — 04/12/2026 (superseded)
 
 - Device Detail đã gọi latest readings cho đúng device ID thuộc tài khoản, chặn response/API và SignalR có device ID khác, hiển thị temperature/humidity/water level, calibration-aware soil, unsupported water temperature, timestamp, online/offline, stale, empty và error state. Unit tests: 10/10 PASS; live SQL/API comparison và Browser runtime chưa được xác minh trong lượt này.
 - Trang Commands phân biệt Pending còn hạn (`Chờ xử lý`) và Pending hết hạn (`Đã hết hạn`) bằng `ExpiresAtUtc`; ranh giới là `now >= expiry` theo UTC. Attempt count/lease không được coi là bằng chứng publish; ACK giữ nhãn riêng, không đồng nghĩa đã chạy bơm. Frontend command tests: 11/11 PASS.
