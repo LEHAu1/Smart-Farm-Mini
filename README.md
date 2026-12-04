@@ -195,7 +195,7 @@ git checkout develop
 dotnet user-secrets set "Mqtt:Password" "<EMQX backend password>" --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj
 ```
 
-Trong Development, giữ `Mqtt:CommandCreationEnabled=false`, `Mqtt:CommandDispatchEnabled=false` và `Mqtt:AcknowledgementTopicFilter` rỗng. `Mqtt:TelemetryTopicFilter` phải khớp topic telemetry thiết bị; `Mqtt:TelemetryDeviceCode` phải khớp `DeviceCode` đã đăng ký. Không dùng tài khoản Backend trên firmware.
+Trong Development, giữ `CommandQueue:CommandCreationEnabled=false`, `Mqtt:CommandDispatchEnabled=false` và `Mqtt:AcknowledgementTopicFilter` rỗng. `Mqtt:TelemetryTopicFilter` phải khớp topic telemetry thiết bị; `Mqtt:TelemetryDeviceCode` phải khớp `DeviceCode` đã đăng ký. Không dùng tài khoản Backend trên firmware.
 
 > [!IMPORTANT]
 > Backend Development dùng database trong `ConnectionStrings:DefaultConnection` và sẽ lưu telemetry mới vào database đó. Xác minh database đích trước khi bật MQTT. Backend không tự chạy migration khi khởi động; không dùng lệnh database update như một bước chạy ứng dụng thông thường.

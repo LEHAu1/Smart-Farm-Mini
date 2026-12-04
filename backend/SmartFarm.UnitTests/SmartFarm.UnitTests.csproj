@@ -31,6 +31,9 @@
     <None Include="..\SmartFarm.WebAPI\appsettings.Development.json"
           Link="TestData\appsettings.Development.json"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\SmartFarm.WebAPI\Properties\launchSettings.json"
+          Link="TestData\launchSettings.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -95,3 +95,7 @@ Frontend Vite vẫn chạy cổng 5173; HTTP GET `/` và `/dashboard` đều tr�
 Không có source/migration changes phát sinh. Tài liệu được cập nhật: báo cáo này, `.ai/PROGRESS.md`, `.ai/BACKLOG.md` và `.ai/SMARTFARM_DATABASE_RECONCILIATION_PLAN.md`. Tài liệu được commit local sau final diff/secret checks. Không push/merge.
 
 Việc còn lại: xác minh fresh login/Dashboard khi Browser MCP hoạt động; sửa binding `CommandQueue__CommandCreationEnabled` cho Development mặc định; giữ pump/relay disabled; chưa hiệu chuẩn soil moisture vật lý. ACTUATOR_CONTROL vẫn NO-GO.
+
+### Ghi chú hiệu chỉnh sau configuration hotfix (04/12/2026)
+
+Phần finding cấu hình ở trên là snapshot trước hotfix. Source sau hotfix bind `CommandQueue:CommandCreationEnabled` từ section `CommandQueue`; giá trị mặc định là false. Appsettings và launch profiles Development đều ghim creation=false, dispatch=false, ACK filter rỗng. Vì vậy các câu trong mục 7 về việc “cần sửa binding” đã được giải quyết; authentication và kiểm tra vật lý vẫn là việc riêng chưa hoàn tất.

@@ -1,6 +1,6 @@
 # Smart Farm Mini — hướng dẫn demo telemetry-only
 
-Demo hiện nhận dữ liệu một chiều từ ESP32, lưu readings và hiển thị chúng trên Dashboard. Pump/relay control và automatic irrigation chưa sẵn sàng. Firmware `TelemetryOnly=true`; Backend giữ `CommandCreationEnabled=false` và `CommandDispatchEnabled=false`.
+Demo hiện nhận dữ liệu một chiều từ ESP32, lưu readings và hiển thị chúng trên Dashboard. Pump/relay control và automatic irrigation chưa sẵn sàng. Firmware `TelemetryOnly=true`; Backend giữ `CommandQueue:CommandCreationEnabled=false` và `Mqtt:CommandDispatchEnabled=false`.
 
 ## Luồng dữ liệu
 
