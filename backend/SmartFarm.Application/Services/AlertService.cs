@@ -17,15 +17,18 @@ namespace SmartFarm.Application.Services
         private readonly IAlertRepository _alertRepository;
         private readonly IDeviceRepository _deviceRepository;
         private readonly ILogger<AlertService> _logger;
+        private readonly TimeProvider _clock;
 
         public AlertService(
             IAlertRepository alertRepository,
             IDeviceRepository deviceRepository,
-            ILogger<AlertService> logger)
+            ILogger<AlertService> logger,
+            TimeProvider? clock = null)
         {
             _alertRepository = alertRepository ?? throw new ArgumentNullException(nameof(alertRepository));
             _deviceRepository = deviceRepository ?? throw new ArgumentNullException(nameof(deviceRepository));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _clock = clock ?? TimeProvider.System;
         }
 
         public async Task<AlertDto> CreateAlertAsync(
@@ -48,10 +51,9 @@ namespace SmartFarm.Application.Services
                 request.Title,
                 request.Message,
                 request.Severity,
-                DateTimeOffset.UtcNow);
+                _clock.GetUtcNow());
 
-            await _alertRepository.AddAsync(alert, cancellationToken);
-            await _alertRepository.SaveChangesAsync(cancellationToken);
+            alert = await _alertRepository.AddActiveIfMissingAsync(alert, cancellationToken);
 
             _logger.LogWarning("Phát sinh cảnh báo mới [{Severity}] {AlertCode} trên thiết bị {DeviceId}: {Title}",
                 alert.Severity, alert.AlertCode, alert.DeviceId, alert.Title);
@@ -89,7 +91,7 @@ namespace SmartFarm.Application.Services
                 throw new KeyNotFoundException($"Alert with ID '{alertId}' was not found.");
             }
 
-            alert.Resolve(DateTimeOffset.UtcNow);
+            alert.Resolve(_clock.GetUtcNow());
 
             await _alertRepository.UpdateAsync(alert, cancellationToken);
             await _alertRepository.SaveChangesAsync(cancellationToken);
@@ -98,15 +100,15 @@ namespace SmartFarm.Application.Services
             return MapToDto(alert);
         }
 
-        public async Task<PageResult<AlertDto>> GetPagedAsync(Guid? ownerId, Guid? deviceId, AlertSeverity? severity, bool? isResolved, PaginationParams pagination, CancellationToken cancellationToken = default)
+        public async Task<PageResult<AlertDto>> GetPagedAsync(Guid? ownerId, Guid? deviceId, string? alertCode, AlertSeverity? severity, bool? isResolved, PaginationParams pagination, CancellationToken cancellationToken = default)
         {
-            var page = await _alertRepository.GetPagedAsync(ownerId, deviceId, severity, isResolved, pagination, cancellationToken);
+            var page = await _alertRepository.GetPagedAsync(ownerId, deviceId, alertCode, severity, isResolved, pagination, cancellationToken);
             return new PageResult<AlertDto>(page.Items.Select(MapToDto).ToList(), page.TotalCount, page.PageIndex, page.PageSize);
         }
 
-        public Task<AlertSummaryDto> GetSummaryAsync(Guid? ownerId, CancellationToken cancellationToken = default)
+        public Task<AlertSummaryDto> GetSummaryAsync(Guid? ownerId, Guid? deviceId, string? alertCode, AlertSeverity? severity, bool? isResolved, CancellationToken cancellationToken = default)
         {
-            return _alertRepository.GetSummaryAsync(ownerId, cancellationToken);
+            return _alertRepository.GetSummaryAsync(ownerId, deviceId, alertCode, severity, isResolved, cancellationToken);
         }
 
         private static AlertDto MapToDto(Alert entity)
@@ -121,7 +123,9 @@ namespace SmartFarm.Application.Services
                 Severity = entity.Severity,
                 IsResolved = entity.IsResolved,
                 CreatedAtUtc = entity.CreatedAtUtc,
-                ResolvedAtUtc = entity.ResolvedAtUtc
+                ResolvedAtUtc = entity.ResolvedAtUtc,
+                ResolutionType = entity.ResolutionType?.ToString(),
+                ConditionRecoveredAtUtc = entity.ConditionRecoveredAtUtc
             };
         }
     }

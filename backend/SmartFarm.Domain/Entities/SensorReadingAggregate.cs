@@ -23,7 +23,8 @@ namespace SmartFarm.Domain.Entities
         // Composite Unique: (DeviceId, SensorType, HourBucket) — đảm bảo idempotent aggregation
         public DateTimeOffset HourBucket { get; set; }
 
-        // Giá trị trung bình trong giờ
+        // Trung bình trong giờ cho cảm biến số. WaterLevel dùng MinValue làm giá trị
+        // nội bộ bắt buộc theo schema; API không công bố trường trung bình này.
         public decimal AvgValue { get; set; }
 
         // Giá trị nhỏ nhất trong giờ

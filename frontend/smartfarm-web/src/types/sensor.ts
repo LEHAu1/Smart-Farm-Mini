@@ -35,7 +35,7 @@ export interface SensorAggregateDto {
   sensorType: SensorType;
   sensorTypeName: string;
   hourBucket: string;
-  avgValue: number;
+  avgValue: number | null;
   minValue: number;
   maxValue: number;
   sampleCount: number;

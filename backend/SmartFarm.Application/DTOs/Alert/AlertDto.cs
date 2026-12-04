@@ -14,5 +14,7 @@ namespace SmartFarm.Application.DTOs.Alert
         public bool IsResolved { get; init; }
         public DateTimeOffset CreatedAtUtc { get; init; }
         public DateTimeOffset? ResolvedAtUtc { get; init; }
+        public string? ResolutionType { get; init; }
+        public DateTimeOffset? ConditionRecoveredAtUtc { get; init; }
     }
 }

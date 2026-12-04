@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Persistence.Data;
+using SmartFarm.WebAPI.BackgroundServices;
 
 namespace SmartFarm.WebAPI.Controllers
 {
@@ -19,17 +20,26 @@ namespace SmartFarm.WebAPI.Controllers
         private readonly MqttClientService? _mqttClient;
         private readonly MqttBrokerSettings _mqttSettings;
         private readonly DeviceCommandQueueOptions _commandQueueOptions;
+        private readonly AlertEngineOptions _alertEngineOptions;
+        private readonly HourlySensorAggregationOptions _aggregationOptions;
+        private readonly TelemetryWorkerRuntimeState _workerRuntimeState;
 
         public HealthController(
             SmartFarmDbContext dbContext,
             IOptions<MqttBrokerSettings> mqttSettings,
             MqttClientService? mqttClient = null,
-            DeviceCommandQueueOptions? commandQueueOptions = null)
+            DeviceCommandQueueOptions? commandQueueOptions = null,
+            IOptions<AlertEngineOptions>? alertEngineOptions = null,
+            IOptions<HourlySensorAggregationOptions>? aggregationOptions = null,
+            TelemetryWorkerRuntimeState? workerRuntimeState = null)
         {
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
             _mqttSettings = mqttSettings?.Value ?? throw new ArgumentNullException(nameof(mqttSettings));
             _mqttClient = mqttClient;
             _commandQueueOptions = commandQueueOptions ?? new DeviceCommandQueueOptions();
+            _alertEngineOptions = alertEngineOptions?.Value ?? new AlertEngineOptions();
+            _aggregationOptions = aggregationOptions?.Value ?? new HourlySensorAggregationOptions();
+            _workerRuntimeState = workerRuntimeState ?? new TelemetryWorkerRuntimeState();
         }
 
         /// <summary>
@@ -138,6 +148,12 @@ namespace SmartFarm.WebAPI.Controllers
                 mqttUsernameIsBackend = string.Equals(_mqttSettings.Username, "smartfarm_backend", StringComparison.Ordinal),
                 commandDispatchEnabled = _mqttSettings.CommandDispatchEnabled,
                 commandCreationEnabled = _commandQueueOptions.CommandCreationEnabled,
+                alertEngineEnabled = _alertEngineOptions.Enabled && _workerRuntimeState.AlertStatus == "Enabled",
+                alertEngineConfigured = _alertEngineOptions.Enabled,
+                alertEngineStatus = _workerRuntimeState.AlertStatus,
+                sensorAggregationEnabled = _aggregationOptions.Enabled && _workerRuntimeState.AggregationStatus == "Enabled",
+                sensorAggregationConfigured = _aggregationOptions.Enabled,
+                sensorAggregationStatus = _workerRuntimeState.AggregationStatus,
                 telemetryTopicFilter = _mqttSettings.TelemetryTopicFilter,
                 telemetrySubscription = checks["telemetrySubscription"],
                 acknowledgementSubscriptionEnabled = !string.IsNullOrWhiteSpace(_mqttSettings.AcknowledgementTopicFilter),

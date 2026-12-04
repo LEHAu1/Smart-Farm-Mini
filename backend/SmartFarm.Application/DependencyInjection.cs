@@ -22,6 +22,7 @@ namespace SmartFarm.Application
 
             // ── Alert ─────────────────────────────────────────────────
             services.AddScoped<IAlertService, AlertService>();
+            services.AddScoped<IAlertEvaluationService, AlertEvaluationService>();
 
             // ── Device Command ────────────────────────────────────────
             services.AddScoped<IDeviceCommandService, DeviceCommandService>();

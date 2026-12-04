@@ -236,6 +236,15 @@ namespace SmartFarm.UnitTests.Services
             Assert.Equal(2, history.DataPoints.Count);
         }
 
+        [Fact]
+        public async Task GetSensorHistoryAsync_StillRejectsRangesOverSevenDays()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+                () => _service.GetSensorHistoryAsync(
+                    DeviceId, SensorType.AirTemperature, NowUtc.AddDays(-7).AddTicks(-1), NowUtc));
+            _sensorRepoMock.VerifyNoOtherCalls();
+        }
+
         // ── GetAggregatesAsync ────────────────────────────────────────
 
         [Fact]
@@ -261,7 +270,12 @@ namespace SmartFarm.UnitTests.Services
             };
 
             _aggregateRepoMock
-                .Setup(r => r.GetAggregatesAsync(DeviceId, SensorType.AirTemperature, from, NowUtc, default))
+                .Setup(r => r.GetAggregatesAsync(
+                    DeviceId,
+                    SensorType.AirTemperature,
+                    HourlySensorAggregationMath.GetCompleteBucketRange(from, NowUtc).FromInclusive,
+                    HourlySensorAggregationMath.GetCompleteBucketRange(from, NowUtc).ToExclusive,
+                    default))
                 .ReturnsAsync(aggregates);
 
             // Act
@@ -280,6 +294,67 @@ namespace SmartFarm.UnitTests.Services
         {
             await Assert.ThrowsAsync<ArgumentException>(
                 () => _service.GetAggregatesAsync(DeviceId, null, NowUtc, NowUtc.AddHours(-1)));
+        }
+
+        [Fact]
+        public async Task GetAggregatesAsync_RejectsRangesOver90Days()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+                () => _service.GetAggregatesAsync(DeviceId, null, NowUtc.AddDays(-91), NowUtc));
+            _aggregateRepoMock.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task GetAggregatesAsync_WaterLevelDoesNotExposeAverage()
+        {
+            var bucket = HourlySensorAggregationMath.FloorToUtcHour(NowUtc).AddHours(-2);
+            _aggregateRepoMock
+                .Setup(r => r.GetAggregatesAsync(
+                    DeviceId, SensorType.WaterLevel, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), default))
+                .ReturnsAsync(new[]
+                {
+                    new SensorReadingAggregate
+                    {
+                        Id = Guid.NewGuid(), DeviceId = DeviceId, SensorType = SensorType.WaterLevel,
+                        HourBucket = bucket, AvgValue = 50m, MinValue = 0m, MaxValue = 100m,
+                        SampleCount = 4, Unit = "%", AggregatedAtUtc = NowUtc
+                    }
+                });
+
+            var result = await _service.GetAggregatesAsync(
+                DeviceId, SensorType.WaterLevel, NowUtc.AddDays(-1), NowUtc);
+
+            var aggregate = Assert.Single(result);
+            Assert.Null(aggregate.AvgValue);
+            Assert.Equal(0m, aggregate.MinValue);
+            Assert.Equal(100m, aggregate.MaxValue);
+            Assert.Equal(4, aggregate.SampleCount);
+        }
+
+        [Fact]
+        public async Task GetAggregatesAsync_UsesCompleteUtcHourBucketsAndReturnsGapsAsGaps()
+        {
+            var from = new DateTimeOffset(2026, 12, 1, 10, 15, 0, TimeSpan.Zero);
+            var to = new DateTimeOffset(2026, 12, 1, 13, 40, 0, TimeSpan.Zero);
+            var expected = HourlySensorAggregationMath.GetCompleteBucketRange(from, to);
+            var actual = new[]
+            {
+                new SensorReadingAggregate { Id = Guid.NewGuid(), DeviceId = DeviceId, SensorType = SensorType.AirHumidity,
+                    HourBucket = expected.FromInclusive, AvgValue = 42m, MinValue = 40m, MaxValue = 44m,
+                    SampleCount = 2, Unit = "%", AggregatedAtUtc = to },
+                new SensorReadingAggregate { Id = Guid.NewGuid(), DeviceId = DeviceId, SensorType = SensorType.AirHumidity,
+                    HourBucket = expected.FromInclusive.AddHours(2), AvgValue = 60m, MinValue = 58m, MaxValue = 62m,
+                    SampleCount = 2, Unit = "%", AggregatedAtUtc = to }
+            };
+            _aggregateRepoMock.Setup(r => r.GetAggregatesAsync(DeviceId, SensorType.AirHumidity,
+                    expected.FromInclusive, expected.ToExclusive, default))
+                .ReturnsAsync(actual);
+
+            var result = await _service.GetAggregatesAsync(DeviceId, SensorType.AirHumidity, from, to);
+
+            Assert.Equal(2, result.Count);
+            Assert.Equal(expected.FromInclusive, result[0].HourBucket);
+            Assert.Equal(expected.FromInclusive.AddHours(2), result[1].HourBucket);
         }
     }
 }

@@ -33,6 +33,13 @@ namespace SmartFarm.Domain.Entities
         // Thời điểm xử lý cảnh báo
         public DateTimeOffset? ResolvedAtUtc { get; private set; }
 
+        // Null for legacy rows that predate explicit resolution semantics.
+        public AlertResolutionType? ResolutionType { get; private set; }
+
+        // First time the underlying condition was observed healthy. For manually
+        // acknowledged alerts this is recorded without changing the acknowledgement.
+        public DateTimeOffset? ConditionRecoveredAtUtc { get; private set; }
+
         public Alert(
             Guid deviceId,
             string alertCode,
@@ -89,6 +96,28 @@ namespace SmartFarm.Domain.Entities
 
             IsResolved = true;
             ResolvedAtUtc = resolvedAtUtc;
+            ResolutionType = AlertResolutionType.ManualAcknowledgement;
+        }
+
+        public void MarkConditionRecovered(DateTimeOffset recoveredAtUtc)
+        {
+            ValidateUtc(recoveredAtUtc, nameof(recoveredAtUtc));
+
+            if (recoveredAtUtc < CreatedAtUtc)
+                throw new ArgumentException(
+                    "Recovery time cannot be earlier than created time.",
+                    nameof(recoveredAtUtc));
+
+            if (ConditionRecoveredAtUtc.HasValue)
+                return;
+
+            ConditionRecoveredAtUtc = recoveredAtUtc;
+            if (!IsResolved)
+            {
+                IsResolved = true;
+                ResolvedAtUtc = recoveredAtUtc;
+                ResolutionType = AlertResolutionType.ConditionRecovered;
+            }
         }
 
         // Kiểm tra thời gian UTC
