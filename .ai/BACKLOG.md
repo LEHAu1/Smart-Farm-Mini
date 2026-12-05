@@ -4,13 +4,43 @@
 **Nhánh làm việc:** `feature/sensor-analytics-alerts`
 **Baseline:** `develop` tại `4e6dc7c756c0a7387a5304eb41c8870b47bee5be` (PR #62 đã merge).
 
+## Trạng thái Sprint 4 mới nhất — 05/12/2026
+
+> Closure snapshot bên dưới là hiện hành. Runtime worker restart và post-restart SQL verification đã hoàn tất; Browser MCP targeted rerun hiện bị chặn bởi trust bridge. Xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md`.
+
+- **Runtime monitoring:** PASS trên Development sau start `http-monitoring`; health báo workers Enabled, DB Ready, MQTT Connected/GrantedQoS1, telemetryReady=true. Command creation/dispatch và ACK subscription vẫn disabled.
+- **Aggregation/alerts:** PASS — 87/87 expected aggregate buckets khớp raw SQL trong 90 ngày, không missing/orphan/mismatch hoặc duplicate key. Alert offline thoáng qua khi backend dừng đã tự resolve sau telemetry recovery; alert của device 003 vẫn unresolved.
+- **Telemetry/safety:** FARM-ESP32-001 online và dữ liệu mới được lưu. Năm command lịch sử không thay đổi, attempts 0, lease trống; không có command/ACK/hardware activity.
+- **Regression:** Backend 6 config + 231 non-SQL PASS; owner/pagination SQL fixture 1/1 independently rerun PASS; Frontend 129/129, typecheck/build PASS. Historical 20 SQL tests không được tính là rerun.
+- **Browser / delivery:** targeted post-restart Browser MCP BLOCKED bởi trust bridge hiện tại. Chưa commit/push/PR/merge; release candidate chờ Browser check và CI. Không truy cập chéo owner 003.
+- **Roadmap verdicts:** monitoring software/runtime complete; full sensor integration incomplete until physical soil calibration; actuator control NO-GO.
+
+### Snapshot trước runtime restart (historical, superseded)
+
+- **SoilMoisture UI gate:** source fix PASS; requires the calibration flag plus a timezone-qualified effective timestamp. Historical data before that time is excluded from charts, stats, tooltips and CSV. Latest telemetry stays “Chưa có dữ liệu” because DTO lacks sensor-specific soil timestamp. Physical calibration remains DEFERRED.
+- **Monitoring startup:** `http-monitoring` profile implemented and covered by config tests; explicit workers ON, command creation/dispatch OFF, ACK filter empty. Default profiles and appsettings remain fail-closed. Runtime profile restart not yet independently verified.
+- **Regression:** Frontend 127/127 PASS, typecheck/build PASS; Backend focused config 6/6 PASS, non-SQL regression 231/231 PASS and WebAPI build PASS. 20 SQL integration tests are historical evidence, not rerun in this hotfix.
+- **Browser acceptance:** Operator signed in manually; authenticated Sensors, Alerts, Dashboard and Device Detail checks PASS for the flows visible to the account. Access-token expiry recovered via refresh; later SignalR negotiate returned 200. FARM-ESP32-003 is outside account scope, so its alert is not Browser-verified. Soil stayed uncalibrated; WaterLevel remained binary; alert acknowledgement and command actions were not used.
+- **Live status:** migration 8, aggregation 78/78 and alert operation PASS from Sprint 4C evidence. Command paths and actuator control remain disabled / NO-GO.
+
 ## Sprint 4 — backlog cập nhật
+
+> Snapshot cập nhật ở đầu tài liệu là hiện hành. Các dòng Sprint 4B/4C bên dưới giữ lại bằng chứng theo thời điểm; không dùng trạng thái cũ trước live activation để mô tả runtime hiện tại.
+
+### Sprint 4C live activation — 05/12/2026
+
+- **Live DB migration 8:** DONE trên `SmartFarmMiniDb`; backup đã verify, schema/data post-check PASS. Không có lịch sử command bị sửa.
+- **Live aggregation + alert workers:** ENABLED cho Development qua process-only dual opt-in; SQL bucket comparison 78/78 PASS, command creation/dispatch/ACK vẫn OFF.
+- **Browser acceptance:** PASS for the tested authenticated Sensors/Alerts/Dashboard/Device Detail flows after operator sign-in; broader ownership/security and runtime profile restart were not tested.
+- **SoilMoisture UI calibration gate:** SOURCE FIX and tested Browser states PASS; provenance cutoff enforced. Physical calibration remains deferred.
+- **Soil physical calibration:** DEFERRED; không có ADC mốc đất khô/ẩm thực nghiệm.
+- **Actuator/pump control:** NO-GO.
 
 | Ưu tiên | Hạng mục | Trạng thái | Điều kiện tiếp theo |
 |---|---|---|---|
-| P1 | Sensor analytics + hourly aggregation | IMPLEMENTED; live worker OFF | Backend + 20 SQL integration tests 250/250 PASS; clone runtime ran 90/90 bounded batches, 63 aggregate buckets matched raw SQL, restart idempotent. Browser acceptance BLOCKED; live backfill requires explicit approval. |
-| P1 | Telemetry-driven alerts | IMPLEMENTED; live worker OFF | Migration 8 rehearsal PASS on clone; live preflight duplicate unresolved groups=0. Clone worker emitted four fixture-derived historical alerts, not physical incidents. Live migration/activation requires explicit approval. Summary/list filters synced; Alerts QA 9/9, Frontend 115/115 PASS. |
-| P2 | Browser acceptance cho Sensors/Alerts | BLOCKED | Chrome bridge báo `browser-client is not trusted`; dùng quy trình trust được hỗ trợ, không bypass. |
+| P1 | Sensor analytics + hourly aggregation | IMPLEMENTED; live worker enabled | S4C live validation: 78/78 raw hourly buckets match SQL. Historical Backend/SQL suite 250/250 PASS; not rerun in this hotfix. |
+| P1 | Telemetry-driven alerts | IMPLEMENTED; live engine operational | Migration 8 already applied; actual offline/recovery events observed. Command creation/dispatch/ACK remain disabled. |
+| P2 | Browser acceptance cho Sensors/Alerts | PASS for available owner scope; 003 UI not run | Current account correctly sees only its own device alerts. Live SQL/runtime evidence covers the FARM-ESP32-003 offline alert; owner-specific Browser access is unavailable and not required if isolation fixture passes. |
 | P2 | SoilMoisture physical calibration | DEFERRED | Thu thập ADC khô/ẩm thật và phê duyệt điểm hiệu chuẩn; chưa hiển thị % khi chưa hiệu chuẩn. |
 | P3 | Manual/automatic irrigation | NO-GO | Giữ command creation/dispatch, ACK và actuator disabled đến khi edge safety được kiểm chứng riêng. |
 

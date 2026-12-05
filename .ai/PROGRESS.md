@@ -1,9 +1,40 @@
 # Smart Farm Mini — Tiến độ dự án
 
 **Cập nhật:** 05/12/2026 (Asia/Saigon)
-**Nhánh:** `feature/sensor-analytics-alerts`, baseline `4e6dc7c756c0a7387a5304eb41c8870b47bee5be`.
+**Nhánh:** `feature/sensor-analytics-alerts`, source baseline `ebeb3eafc6992fe069a68372a3d37637f627b648`.
 
-## Sprint 4 — Sensor Analytics & Alerts (đang triển khai)
+## Sprint 4 final closure — 05/12/2026
+
+> Trạng thái tại closure mới nhất; các checkpoint Sprint 4 trước đó bên dưới chỉ là lịch sử. Báo cáo chi tiết: `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md` và `.ai/SMARTFARM_SPRINT4_ANALYTICS_ALERTS_REPORT.md`.
+
+- Restart Development Backend một lần bằng profile `http-monitoring` sau graceful shutdown. Health: `SmartFarmMiniDb` Ready; MQTT TLS/8883 Connected, telemetry filter chính xác, SUBACK `GrantedQoS1`, telemetryReady=true; aggregation/alert workers Enabled; command creation/dispatch=false, ACK subscription=false.
+- SQL hậu kiểm chỉ đọc: migration history 8; FARM-ESP32-001 online, telemetry mới được lưu (AirHumidity/AirTemperature/WaterLevel mỗi loại +4). Historical five `START_PUMP` commands giữ nguyên Pending/expired, attempts 0, lease trống.
+- Worker verification: raw SQL đối chiếu aggregation 90 ngày: **87 expected / 87 actual, 0 missing, 0 orphan, 0 mismatched**; không có duplicate aggregate key hoặc duplicate unresolved alert key. Một `DEVICE_OFFLINE` alert của FARM-ESP32-001 phát sinh khi API dừng bảo trì rồi tự resolve sau telemetry phục hồi; alert FARM-ESP32-003 vẫn unresolved.
+- Regression hiện tại: Backend independent fresh build PASS, 6 config tests PASS, 231 non-SQL tests PASS. SQL pagination/ownership fixture mới **1/1 PASS** độc lập trên database LocalDB duy nhất/disposable. Historical 20 SQL tests chưa chạy lại. Frontend **129/129 PASS**, typecheck/build PASS.
+- Browser post-restart: **BLOCKED** vì Chrome bridge hiện không trusted (`privileged native pipe bridge is not available`); không bypass. HTTP smoke `/`, `/alerts`, `/sensors` trả SPA 200, nhưng không thay cho Browser/authenticated acceptance.
+- Git/PR: chưa commit, push, tạo PR hoặc merge; chờ hoàn tất targeted Browser acceptance rồi review candidate/CI. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
+
+### Historical hotfix checkpoint (superseded)
+
+> Các mục Sprint 4/3A bên dưới là checkpoint lịch sử; snapshot mới nhất ở phần này và báo cáo final closure mới nhất là trạng thái có hiệu lực. Live DB hiện có tám migrations; workers đã được bật theo S4C.
+
+- SoilMoisture presentation now fails closed across Dashboard, Device Detail, Sensors, historical and irrigation history views. A percentage is eligible only with `VITE_SOIL_MOISTURE_CALIBRATED=true`, an explicit timezone-bearing `VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC`, and a raw/aggregate timestamp at or after that cutoff. Latest telemetry has no per-sensor soil timestamp, so it remains “Chưa có dữ liệu” even when calibration metadata is configured. Historical points before the cutoff are excluded from chart, statistics, SVG tooltips and CSV; missing/invalid configuration hides all soil percentages. No database data/schema or firmware was changed.
+- Frontend regression: **127/127 PASS** (23 files); typecheck and production build PASS. Vite retains the existing large 3D chunk warning. `HTMLCanvasElement.getContext()` warnings are from existing scene tests and did not fail the suite.
+- Independent QA source/path review PASS; the QA agent reran Frontend 127/127, typecheck and build. Its Backend test command hit a DLL lock, so the coordinator reran focused config **6/6** and Backend non-SQL regression **231/231** with isolated output, without stopping the live API or touching DB/broker. SQL integration 20 tests remain historical Sprint 4 evidence, not rerun.
+- Monitoring profile `http-monitoring` is present and tested: explicitly enables `RuntimeWorkers`, `SensorAggregation`, and `AlertEngine`; command creation/dispatch false and ACK subscription empty. Default `http`/`https` profiles and appsettings remain fail-closed. Exact profile runtime restart was not performed because the Development backend was already running and no safe graceful-control handle was available.
+- Backend configuration focused tests: **6/6 PASS**; fresh WebAPI build PASS. Backend non-SQL regression: **231/231 PASS** with output isolated from the running WebAPI. The historical 20 SQL integration results are reused, not rerun, because no persistence/migration/aggregation/alert lifecycle code changed. An initial ordinary output build hit DLL locks; it was stopped and rerun successfully with an isolated output path.
+- Browser MCP trust is available; operator manually logged in without sharing credentials. Sensors/Alerts/Dashboard/Device Detail flows visible to this account were checked: relevant API GETs returned 200, 30-day aggregate worked, device/severity/type/status filters matched the list/summary, SoilMoisture stayed uncalibrated, and refresh restored timestamps/readings. An expired access session first caused 401s, then refresh returned 200 and the next SignalR negotiate returned 200. FARM-ESP32-003's alert is outside this account's device scope and remains unverified in Browser; prior live SQL/runtime evidence is recorded separately. CSV control click was exercised; Chrome download bytes were not captured, while content handling is covered by unit tests.
+- Existing live evidence remains: migration 8 applied once, 78/78 hourly buckets reconciled, alert engine operational, MQTT telemetry operational, and command creation/dispatch/ACK disabled. Physical soil calibration remains deferred; actuator control remains NO-GO.
+
+## Sprint 4 — historical baseline trước S4C/final hotfix (superseded)
+
+## Sprint 4C live activation update — 05/12/2026
+
+- Live migration 8 đã được áp dụng cho đúng `SmartFarmMiniDb` trên `(localdb)\MSSQLLocalDB` sau backup COPY_ONLY/CHECKSUM và RESTORE VERIFYONLY. Hậu kiểm có đúng 8 history records, hai cột nullable và filtered unique index `IsResolved=0`; business counts/checksums khớp baseline.
+- Normal Development WebAPI 5205 đang Ready trên `SmartFarmMiniDb`; MQTT TLS/8883 Connected, đúng telemetry filter/GrantedQoS1, telemetryReady=true. SensorAggregation và AlertEngine đang enabled bằng process-only dual opt-in. Command creation/dispatch và ACK subscription vẫn false.
+- Live aggregation: 78/78 raw hourly buckets khớp SQL độc lập, không missing/orphan/mismatch. Live alerts quan sát được phù hợp trạng thái: FARM-ESP32-003 offline có một Critical alert; alert offline của FARM-ESP32-001 tự resolve sau telemetry reconnect.
+- Frontend 5173 khởi động; `/`, `/sensors`, `/alerts` HTTP 200 SPA. Browser MCP vẫn BLOCKED do Chrome bridge chưa trusted. Source review phát hiện Sensors card có thể hiển thị raw SoilMoisture 0.00% khi telemetry cũ còn tồn tại; cần sửa để luôn tôn trọng trạng thái chưa hiệu chuẩn và thêm test.
+- Soil calibration vật lý chưa thực hiện; actuator control vẫn NO-GO. Chi tiết live evidence: `.ai/SMARTFARM_SPRINT4C_LIVE_ACTIVATION_REPORT.md`.
 
 - **Backend build:** PASS trên output riêng; chỉ có NU1900 vì NuGet vulnerability feed không truy cập được.
 - **Backend current-source:** clean WebAPI/test build PASS; full suite với SQL opt-in **250/250 passed, 0 skipped/failed**, gồm 20 SQL integration tests trên disposable LocalDB fixtures. VSTest sandbox fail ban đầu do loopback TCP error 10013; chạy qua Windows host được cấp quyền PASS. Không dùng `SmartFarmMiniDb` làm fixture.

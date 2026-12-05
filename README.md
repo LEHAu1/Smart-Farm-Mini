@@ -58,6 +58,16 @@ Dự án kết hợp giữa phần cứng nhúng biên (**ESP32** với cơ ch�
 - Trang `/sensors` dùng readings thô cho khoảng thời gian đến 7 ngày và dữ liệu tổng hợp theo giờ cho 30 ngày; API aggregate hỗ trợ tối đa 90 ngày.
 - Giờ không có dữ liệu được giữ thành khoảng trống. WaterLevel là trạng thái nhị phân từ phao; giờ chứa cả 0 và 100 được biểu diễn là giờ có chuyển trạng thái chưa xác định thứ tự, không phải phần trăm mức nước trung bình.
 - SoilMoisture tiếp tục hiển thị **Chưa hiệu chuẩn** khi không có số đo đã hiệu chuẩn; WaterTemperature chưa tích hợp phần cứng nên không được trình bày như số đo đang hoạt động.
+- Trong Development, worker aggregation/cảnh báo mặc định tắt. Để chạy monitoring runtime đã opt-in, dùng profile `http-monitoring`:
+
+  ```powershell
+  dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-profile http-monitoring
+  ```
+
+  Profile này bật aggregation và alert workers nhưng giữ command creation/dispatch tắt và không subscribe ACK. Profile `http`/`https` mặc định vẫn fail-closed. Worker cần schema guard thành công; không chạy migration tự động.
+
+Sprint 4 closure đã xác minh profile này trên Development: health Ready, telemetry MQTT GrantedQoS1 và workers báo Enabled. Xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md` để biết giới hạn kiểm thử Browser sau restart.
+- Frontend chỉ được trình bày SoilMoisture lịch sử từ mốc hiệu chuẩn trở đi khi đã xác nhận calibration. Sau khi có calibration thực nghiệm được phê duyệt, cấu hình `VITE_SOIL_MOISTURE_CALIBRATED=true` cùng `VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC` có timezone; không đặt mốc giả để làm hiện dữ liệu cũ.
 
 ---
 
