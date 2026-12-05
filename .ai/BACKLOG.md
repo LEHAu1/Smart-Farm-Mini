@@ -1,8 +1,15 @@
 # Smart Farm Mini — Backlog hiện tại
 
 **Cập nhật:** 05/12/2026
-**Nhánh làm việc:** `feature/sensor-analytics-alerts`
-**Baseline:** `develop` tại `4e6dc7c756c0a7387a5304eb41c8870b47bee5be` (PR #62 đã merge).
+**Nhánh làm việc:** `feature/camera-monitoring`
+**Baseline:** `develop` tại `f746c060fb6959928c0d2f09130ff94d5ac16d57` (PR #63 đã merge).
+
+## Khảo sát ban đầu — Camera monitoring
+
+- **Hiện trạng source:** `firmware/esp32-camera/` hiện chỉ có README mô tả ESP32-CAM AI-Thinker, OV2640 và ý tưởng time-lapse/MJPEG; chưa có firmware source/config/build target trong thư mục này.
+- **Backend/frontend:** không tìm thấy camera capture, stream, storage hay API integration trong backend. Trang Devices chỉ ghi OV2640 “Chờ tích hợp phần cứng”; đây là nhãn giao diện, không phải bằng chứng camera đã kết nối.
+- **Trạng thái:** NOT IMPLEMENTED / hardware NOT VERIFIED. Chưa có camera runtime hoặc dashboard stream để kiểm thử.
+- **Việc cần làm trước triển khai:** xác nhận model board/camera và cách kết nối mạng; chọn snapshot hay MJPEG/WebRTC; thiết kế xác thực/ủy quyền, giới hạn truy cập stream, lưu trữ/retention và xử lý mất kết nối; sau đó lập firmware/API/UI slices cùng test fixture. Không giả định module camera đang có mặt hoặc hoạt động.
 
 ## Trạng thái Sprint 4 mới nhất — 05/12/2026
 
@@ -12,7 +19,7 @@
 - **Aggregation/alerts:** PASS — 87/87 expected aggregate buckets khớp raw SQL trong 90 ngày, không missing/orphan/mismatch hoặc duplicate key. Alert offline thoáng qua khi backend dừng đã tự resolve sau telemetry recovery; alert của device 003 vẫn unresolved.
 - **Telemetry/safety:** FARM-ESP32-001 online và dữ liệu mới được lưu. Năm command lịch sử không thay đổi, attempts 0, lease trống; không có command/ACK/hardware activity.
 - **Regression:** Backend 6 config + 231 non-SQL PASS; owner/pagination SQL fixture 1/1 independently rerun PASS; Frontend 129/129, typecheck/build PASS. Historical 20 SQL tests không được tính là rerun.
-- **Browser / delivery:** targeted post-restart Browser PASS cho account scope; FARM-ESP32-003 không kiểm tra bằng tài khoản khác. PR #63 vẫn mở trên current head `d65bfaaf`; Backend và Frontend CI PASS workflow `47500231368`. Chưa merge; branch-protection requirements còn cần standard GitHub merge gate xác nhận.
+- **Browser / delivery:** targeted post-restart Browser PASS cho account scope; FARM-ESP32-003 không kiểm tra bằng tài khoản khác. PR #63 đã merge từ head `fd91f36295be22dc803e63ed44104d70df50712c` qua merge commit `f746c060fb6959928c0d2f09130ff94d5ac16d57`; Backend và Frontend CI PASS workflow `47504600827`.
 - **Roadmap verdicts:** monitoring software/runtime complete; full sensor integration incomplete until physical soil calibration; actuator control NO-GO.
 
 ### Snapshot trước runtime restart (historical, superseded)

@@ -1,7 +1,7 @@
 # Smart Farm Mini — Tiến độ dự án
 
 **Cập nhật:** 05/12/2026 (Asia/Saigon)
-**Nhánh:** `feature/sensor-analytics-alerts`, source baseline `ebeb3eafc6992fe069a68372a3d37637f627b648`.
+**Nhánh:** `feature/camera-monitoring`, baseline `develop` `f746c060fb6959928c0d2f09130ff94d5ac16d57`.
 
 ## Sprint 4 final closure — 05/12/2026
 
@@ -13,8 +13,9 @@
 - Regression hiện tại: Backend independent fresh build PASS, 6 config tests PASS, 231 non-SQL tests PASS. SQL pagination/ownership fixture mới **1/1 PASS** độc lập trên database LocalDB duy nhất/disposable. Historical 20 SQL tests chưa chạy lại. Frontend **129/129 PASS**, typecheck/build PASS.
 - Browser post-restart: **PASS** sau operator login. Dashboard, Device Detail, Sensors/30-day aggregate API, Alerts list/summary, protected-route refresh/session persistence, SignalR Connected, uncalibrated SoilMoisture, binary WaterLevel và disabled irrigation controls đã xác minh. FARM-ESP32-003 không kiểm tra bằng tài khoản không sở hữu thiết bị.
 - Independent runtime QA: **PASS** bằng elevated read-only checks. Health Ready trên `SmartFarmMiniDb`, MQTT TLS Connected/GrantedQoS1, telemetryReady; command creation/dispatch/ACK tắt. SQL guard xác nhận 5 commands Pending/expired, attempts 0, lease trống, không có row mới.
-- Git/PR: PR #63 vẫn OPEN; published head `d65bfaaf647d00ce59adab39006292889eeaac6a`, Backend/Frontend CI PASS workflow `47500231368`. Classic branch-protection endpoint không truy cập được; chưa merge. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
+- Git/PR: PR #63 đã merge; source head `fd91f36295be22dc803e63ed44104d70df50712c`, merge commit/develop HEAD `f746c060fb6959928c0d2f09130ff94d5ac16d57`. Backend/Frontend CI PASS workflow `47504600827`. Nhánh `feature/camera-monitoring` tạo từ develop mới nhất. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
 - Runtime caveats: một Dashboard render đầu sau Backend recovery còn trạng thái WebAPI/MQTT cũ; reload cập nhật thành Healthy/Connected. Google OAuth origin/FedCM 403 và font asset failure còn trong console; không quan sát API 500 hoặc uncaught React exception sau khi Backend Ready.
+- Camera survey: repository hiện chỉ có README ESP32-CAM/OV2640 và nhãn UI “Chờ tích hợp phần cứng”; chưa có firmware, stream/snapshot API hoặc runtime camera. Cần xác nhận phần cứng và thiết kế quyền truy cập/retention trước khi triển khai.
 
 ### Historical hotfix checkpoint (superseded)
 

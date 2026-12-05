@@ -69,6 +69,13 @@ Dự án kết hợp giữa phần cứng nhúng biên (**ESP32** với cơ ch�
 Sprint 4 closure đã xác minh profile này trên Development: health Ready, telemetry MQTT GrantedQoS1 và workers báo Enabled. Xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md` để biết giới hạn kiểm thử Browser sau restart.
 - Frontend chỉ được trình bày SoilMoisture lịch sử từ mốc hiệu chuẩn trở đi khi đã xác nhận calibration. Sau khi có calibration thực nghiệm được phê duyệt, cấu hình `VITE_SOIL_MOISTURE_CALIBRATED=true` cùng `VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC` có timezone; không đặt mốc giả để làm hiện dữ liệu cũ.
 
+### 3.5 Camera monitoring — software MVP
+- Trang `/cameras` quản lý metadata camera theo owner; mỗi camera có thể gắn với một thiết bị cùng owner. Camera mới mặc định tắt.
+- Backend chỉ cho dùng `providerKey` đã được operator cấu hình. Không nhận URL upstream hoặc camera credentials từ trình duyệt. ESP32-CAM HTTP/MJPEG chỉ được nối qua IP private được allowlist chính xác; không mở cổng camera ra Internet.
+- Camera monitoring mặc định tắt bằng `CameraMonitoring:Enabled=false`. Provider list rỗng hoặc cấu hình không hợp lệ sẽ không mở kết nối. Upstream bearer token và allowlist thuộc User Secrets/biến môi trường, không lưu trong SQL hay DTO.
+- Snapshot JPEG được lưu trong thư mục private ngoài web root; SQL chỉ lưu metadata. API kiểm tra owner, giới hạn kích thước/thời gian/kết nối; không tự xóa lịch sử khi đầy quota.
+- Firmware tham chiếu cho ESP32-CAM AI-Thinker/OV2640 có build software, nhưng chưa xác minh board vật lý hoặc stream thật. Xem `firmware/esp32-camera/README.md`; mọi kiểm thử giả lập phải được đánh dấu là test provider.
+
 ---
 
 ## 4. Kiến trúc tổng thể (Overall Architecture & Data Flow)
