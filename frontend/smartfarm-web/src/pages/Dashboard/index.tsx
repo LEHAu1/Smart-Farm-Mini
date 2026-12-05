@@ -12,6 +12,7 @@ import { areDeviceControlsDisabled } from '../../config/control-mode';
 import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
+import CameraDashboardCard from '../../components/camera/CameraDashboardCard';
 import {
   Sprout,
   Droplets,
@@ -352,6 +353,10 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <CameraDashboardCard />
+      </div>
 
       {/* Real-time Telemetry Metrics Grid */}
       <div className="space-y-3">

@@ -5,6 +5,7 @@ import type { TranslationKey } from '../../locales/translations';
 import {
   LayoutDashboard,
   Cpu,
+  Camera,
   Gauge,
   Droplets,
   History,
@@ -25,6 +26,7 @@ export interface NavigationItem {
 export const navigationItems: NavigationItem[] = [
   { path: '/dashboard', key: 'nav_dashboard', defaultLabel: 'Tổng quan', icon: LayoutDashboard },
   { path: '/devices', key: 'nav_devices', defaultLabel: 'Thiết bị', icon: Cpu },
+  { path: '/cameras', key: 'nav_cameras', defaultLabel: 'Camera', icon: Camera },
   { path: '/sensors', key: 'nav_sensors', defaultLabel: 'Cảm biến', icon: Gauge },
   { path: '/irrigation', key: 'nav_irrigation', defaultLabel: 'Tưới nước', icon: Droplets },
   { path: '/irrigation-history', key: 'nav_irrigation_history', defaultLabel: 'Lịch sử tưới', icon: History },

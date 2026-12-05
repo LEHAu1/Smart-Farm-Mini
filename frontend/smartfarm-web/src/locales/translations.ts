@@ -29,6 +29,7 @@ export const translations = {
     // Navigation & Routes
     nav_dashboard: 'Tổng quan',
     nav_devices: 'Thiết bị',
+    nav_cameras: 'Camera',
     nav_sensors: 'Cảm biến',
     nav_irrigation: 'Tưới nước',
     nav_irrigation_history: 'Lịch sử tưới',
@@ -187,6 +188,7 @@ export const translations = {
     // Navigation & Routes
     nav_dashboard: 'Dashboard',
     nav_devices: 'Devices',
+    nav_cameras: 'Cameras',
     nav_sensors: 'Sensors',
     nav_irrigation: 'Irrigation',
     nav_irrigation_history: 'Irrigation History',

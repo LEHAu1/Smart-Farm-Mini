@@ -24,6 +24,8 @@ import CommandsPage from './pages/Commands';
 import ProfilePage from './pages/Profile';
 import SettingsPage from './pages/Settings';
 import NotFoundPage from './pages/NotFound';
+import CamerasPage from './pages/Cameras';
+import CameraDetailPage from './pages/Cameras/CameraDetail';
 import { lazy, Suspense } from 'react';
 
 const SylvaPreviewPage = lazy(() => import('./pages/SylvaPreview'));
@@ -87,6 +89,8 @@ export default function App() {
             
             {/* Devices & Device-scoped routes */}
             <Route path="/devices" element={<DevicesPage />} />
+            <Route path="/cameras" element={<CamerasPage />} />
+            <Route path="/cameras/:cameraId" element={<CameraDetailPage />} />
             <Route path="/devices/:deviceId" element={<DeviceDetailPlaceholder />} />
             <Route path="/devices/:deviceId/sensors" element={<DeviceDetailPlaceholder />} />
             <Route path="/devices/:deviceId/irrigation" element={<DeviceDetailPlaceholder />} />
