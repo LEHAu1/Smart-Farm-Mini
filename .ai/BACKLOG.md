@@ -12,7 +12,7 @@
 - **Aggregation/alerts:** PASS — 87/87 expected aggregate buckets khớp raw SQL trong 90 ngày, không missing/orphan/mismatch hoặc duplicate key. Alert offline thoáng qua khi backend dừng đã tự resolve sau telemetry recovery; alert của device 003 vẫn unresolved.
 - **Telemetry/safety:** FARM-ESP32-001 online và dữ liệu mới được lưu. Năm command lịch sử không thay đổi, attempts 0, lease trống; không có command/ACK/hardware activity.
 - **Regression:** Backend 6 config + 231 non-SQL PASS; owner/pagination SQL fixture 1/1 independently rerun PASS; Frontend 129/129, typecheck/build PASS. Historical 20 SQL tests không được tính là rerun.
-- **Browser / delivery:** targeted post-restart Browser MCP BLOCKED bởi trust bridge hiện tại. Chưa commit/push/PR/merge; release candidate chờ Browser check và CI. Không truy cập chéo owner 003.
+- **Browser / delivery:** targeted post-restart Browser MCP BLOCKED bởi trust bridge hiện tại. PR #63 đã publish; Backend và Frontend CI PASS trên published head `74a2a62`. Chưa merge; owner-specific Browser không dùng chéo tài khoản.
 - **Roadmap verdicts:** monitoring software/runtime complete; full sensor integration incomplete until physical soil calibration; actuator control NO-GO.
 
 ### Snapshot trước runtime restart (historical, superseded)

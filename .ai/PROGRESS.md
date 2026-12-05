@@ -12,7 +12,7 @@
 - Worker verification: raw SQL đối chiếu aggregation 90 ngày: **87 expected / 87 actual, 0 missing, 0 orphan, 0 mismatched**; không có duplicate aggregate key hoặc duplicate unresolved alert key. Một `DEVICE_OFFLINE` alert của FARM-ESP32-001 phát sinh khi API dừng bảo trì rồi tự resolve sau telemetry phục hồi; alert FARM-ESP32-003 vẫn unresolved.
 - Regression hiện tại: Backend independent fresh build PASS, 6 config tests PASS, 231 non-SQL tests PASS. SQL pagination/ownership fixture mới **1/1 PASS** độc lập trên database LocalDB duy nhất/disposable. Historical 20 SQL tests chưa chạy lại. Frontend **129/129 PASS**, typecheck/build PASS.
 - Browser post-restart: **BLOCKED** vì Chrome bridge hiện không trusted (`privileged native pipe bridge is not available`); không bypass. HTTP smoke `/`, `/alerts`, `/sensors` trả SPA 200, nhưng không thay cho Browser/authenticated acceptance.
-- Git/PR: chưa commit, push, tạo PR hoặc merge; chờ hoàn tất targeted Browser acceptance rồi review candidate/CI. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
+- Git/PR: PR #63 mở trên `develop`, published head ban đầu `74a2a62`; Backend/Frontend CI đều PASS trên head đó. Targeted Browser sau restart vẫn BLOCKED do Chrome bridge không trusted; PR chưa merge. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
 
 ### Historical hotfix checkpoint (superseded)
 
