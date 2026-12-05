@@ -6,13 +6,13 @@
 
 ## Trạng thái Sprint 4 mới nhất — 05/12/2026
 
-> Closure snapshot bên dưới là hiện hành. Runtime worker restart và post-restart SQL verification đã hoàn tất; Browser MCP targeted rerun hiện bị chặn bởi trust bridge. Xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md`.
+> Closure snapshot bên dưới là hiện hành. Runtime worker restart, post-restart SQL verification và targeted Browser acceptance đã hoàn tất. Xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md`.
 
 - **Runtime monitoring:** PASS trên Development sau start `http-monitoring`; health báo workers Enabled, DB Ready, MQTT Connected/GrantedQoS1, telemetryReady=true. Command creation/dispatch và ACK subscription vẫn disabled.
 - **Aggregation/alerts:** PASS — 87/87 expected aggregate buckets khớp raw SQL trong 90 ngày, không missing/orphan/mismatch hoặc duplicate key. Alert offline thoáng qua khi backend dừng đã tự resolve sau telemetry recovery; alert của device 003 vẫn unresolved.
 - **Telemetry/safety:** FARM-ESP32-001 online và dữ liệu mới được lưu. Năm command lịch sử không thay đổi, attempts 0, lease trống; không có command/ACK/hardware activity.
 - **Regression:** Backend 6 config + 231 non-SQL PASS; owner/pagination SQL fixture 1/1 independently rerun PASS; Frontend 129/129, typecheck/build PASS. Historical 20 SQL tests không được tính là rerun.
-- **Browser / delivery:** targeted post-restart Browser MCP BLOCKED bởi trust bridge hiện tại. PR #63 đã publish; Backend và Frontend CI PASS trên published head `74a2a62`. Chưa merge; owner-specific Browser không dùng chéo tài khoản.
+- **Browser / delivery:** targeted post-restart Browser PASS cho account scope; FARM-ESP32-003 không kiểm tra bằng tài khoản khác. PR #63 vẫn mở trên current head `d65bfaaf`; Backend và Frontend CI PASS workflow `47500231368`. Chưa merge; branch-protection requirements còn cần standard GitHub merge gate xác nhận.
 - **Roadmap verdicts:** monitoring software/runtime complete; full sensor integration incomplete until physical soil calibration; actuator control NO-GO.
 
 ### Snapshot trước runtime restart (historical, superseded)

@@ -2,7 +2,7 @@
 
 **Ngày:** 05/12/2026 (Asia/Saigon)
 **Nhánh:** `feature/sensor-analytics-alerts`
-**HEAD kiểm tra:** `ebeb3eafc6992fe069a68372a3d37637f627b648`
+**HEAD kiểm tra trước delivery:** `ebeb3eafc6992fe069a68372a3d37637f627b648`
 **Database runtime:** `SmartFarmMiniDb` trên `(localdb)\MSSQLLocalDB`
 
 ## Kết luận hiện tại
@@ -15,8 +15,9 @@
 | Monitoring runtime `http-monitoring` | **PASS** — health Ready, workers Enabled, MQTT GrantedQoS1 |
 | Live aggregation comparison | **PASS** — 87 expected / 87 actual, 0 missing/orphan/mismatch |
 | Live alert engine | **PASS** — enabled; alert tạo trong thời gian API dừng đã tự resolve sau telemetry recovery |
-| Targeted Browser sau restart | **BLOCKED** — Chrome bridge không trusted; không bypass |
-| PR publication / merge | **BLOCKED** — chưa hoàn tất Browser gate và CI chưa chạy |
+| Targeted Browser sau restart | **PASS** — Dashboard, Device Detail, Sensors, aggregate, Alerts, refresh/session và irrigation safety được kiểm tra trên Chrome |
+| PR publication | **PASS** — PR #63 is open; Backend and Frontend CI passed on current published head `d65bfaaf647d00ce59adab39006292889eeaac6a` |
+| PR merge | **READY TO ATTEMPT** — Browser gate PASS; CI PASS; branch-protection API requirements could not be read by the GitHub integration |
 | SoilMoisture physical calibration | **DEFERRED** |
 | Actuator control | **NO-GO** |
 
@@ -69,16 +70,19 @@ dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-p
 
 ## Browser acceptance
 
-- Browser MCP được thử sau restart nhưng trả `privileged native pipe bridge is not available; browser-client is not trusted`. Không dùng connector/automation khác để vượt trust boundary.
-- Vì vậy các check post-restart sau **chưa chạy**: authenticated Dashboard/Device Detail/Sensors/Alerts, 30-day aggregate API qua UI, SignalR reconnect, session/readings sau refresh, expired command UI và irrigation controls.
-- HTTP smoke bằng host trả SPA HTML 200 cho `/`, `/alerts`, `/sensors`; đây không thay thế Browser acceptance.
-- Browser evidence cũ vẫn được giữ trong `.ai/SMARTFARM_SPRINT4_ANALYTICS_ALERTS_REPORT.md`; owner-specific Browser view FARM-ESP32-003 không chạy do user hiện tại không sở hữu thiết bị. SQL owner-scope fixture PASS và live SQL/runtime alert evidence có sẵn.
+- Operator xác nhận đăng nhập thành công. Chrome xác nhận `FARM-ESP32-001` Online, timestamp đọc gần nhất, AirTemperature 30.0°C, AirHumidity khoảng 63%, SoilMoisture “Chưa hiệu chuẩn”, WaterLevel “Đủ nước”, WaterTemperature “Chưa tích hợp”.
+- Sensors page hoạt động; chọn 30 ngày cho AirTemperature gọi authenticated `/api/devices/{id}/sensors/aggregates` và nhận HTTP 200. Alerts list và summary đều HTTP 200; trang hiển thị 3 alert đã resolve, không có unresolved alert trong account scope. Không acknowledge alert. Không truy cập FARM-ESP32-003 vì thiết bị không thuộc tài khoản.
+- Refresh trên route được bảo vệ giữ session; Dashboard sau refresh tải lại readings/timestamp. SignalR hiển thị Connected sau page reconnect; Dashboard hiển thị WebAPI Healthy, MQTT Connected và SignalR Connected. Một render đầu sau backend recovery còn trạng thái cũ; reload cập nhật đúng.
+- Irrigation page hiển thị cảnh báo telemetry-only; manual pump operation và rule changes bị disable, không có CTA điều khiển khả dụng. Dashboard báo irrigation idle và firmware chưa báo trạng thái bơm vật lý.
+- Browser request log có 200 cho auth/me, dashboard, devices, sensor latest/history/aggregates, alerts, irrigation status/rules. Connection refused/timeout xảy ra trước khi Backend được bật; sau khi service Ready không thấy API 500. Console không ghi nhận uncaught React exception. Google Identity 403/FedCM và một font asset failure còn xuất hiện; password login demo thành công, nên OAuth warning được phân loại riêng.
+- Read-only SQL hậu kiểm xác nhận 5 DeviceCommands còn Pending, đã quá hạn, attempts=0 và không có lease; không có command/ACK/hardware action.
 
 ## Git và PR
 
-- Branch `feature/sensor-analytics-alerts`, HEAD `ebeb3eafc6992fe069a68372a3d37637f627b648`. Local ref snapshot khi kiểm tra: 2 commits ahead, 0 behind `origin/develop`; chưa fetch mới trong closure này.
-- Working tree còn các Sprint 4 source/test/docs changes chưa commit. Không commit, push, tạo PR hoặc merge khi Browser gate chưa đạt; CI chưa có kết quả.
-- PR dự kiến: **Complete sensor analytics, telemetry alerts and monitoring runtime.** Sau khi Browser MCP được trust lại: chạy targeted checks, final fetch/diff/secret scan, tạo logical local commits, push không force, tạo PR vào develop, kiểm tra CI/reviews/mergeability rồi merge theo branch protection.
+- PR #63: [Complete sensor analytics, telemetry alerts and monitoring runtime](https://github.com/LEHAu1/Smart-Farm-Mini/pull/63), target `develop`, state OPEN, not merged. Published head currently `d65bfaaf647d00ce59adab39006292889eeaac6a`.
+- CI run `47500231368` on current published head: Frontend **success**, Backend **success**. No review submissions are present. The classic branch-protection endpoint returned 403 to the GitHub integration; the rulesets endpoint returned an empty list. Unreadable classic protection is not proof that no requirements exist.
+- Local working tree contains closure documentation updates. After committing/pushing these docs, recheck CI against the new exact HEAD before attempting the standard merge.
+- No merge has been performed yet.
 
 ## Sprint status
 
@@ -86,8 +90,9 @@ dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-p
 - `MONITORING_RUNTIME_COMPLETE=YES`
 - `FULL_SENSOR_INTEGRATION_COMPLETE=NO` — physical soil calibration chưa có ADC mẫu khô/ẩm thực nghiệm.
 - `SPRINT_3B_PHYSICAL_CALIBRATION=DEFERRED`
-- `SPRINT_4_COMPLETE=NO` — Browser post-restart release gate còn BLOCKED.
+- `SPRINT_4_BROWSER_ACCEPTANCE=PASS` — targeted post-restart checks completed after operator login.
+- `SPRINT_4_COMPLETE=PENDING_PR_MERGE` — runtime/browser gates pass; GitHub merge requirements still need confirmation.
 - `ACTUATOR_CONTROL=NO-GO`
-- `PR_NUMBER=None`; `PR_URL=None`; `LATEST_CI=NOT RUN`; `PR_MERGED=NO`.
+- `PR_NUMBER=63`; `PR_URL=https://github.com/LEHAu1/Smart-Farm-Mini/pull/63`; `LATEST_CI=PASS on published head d65bfaaf`; `PR_MERGED=NO`.
 - `NEXT_SPRINT_BRANCH=NOT CREATED` — chỉ tạo `feature/camera-monitoring` từ develop sau Sprint 4 merge.
 - Camera source survey/backlog chưa chạy; không giả định camera hardware sẵn có.
