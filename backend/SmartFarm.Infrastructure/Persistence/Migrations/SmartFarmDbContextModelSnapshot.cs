@@ -104,6 +104,9 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("ConditionRecoveredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uniqueidentifier");
 
@@ -120,6 +123,9 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ResolvedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<byte?>("ResolutionType")
+                        .HasColumnType("tinyint");
+
                     b.Property<byte>("Severity")
                         .HasColumnType("tinyint");
 
@@ -132,6 +138,11 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DeviceId", "IsResolved", "CreatedAtUtc")
                         .HasDatabaseName("IX_Alerts_DeviceId_IsResolved_Created");
+
+                    b.HasIndex("DeviceId", "AlertCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Alerts_Active_DeviceId_AlertCode")
+                        .HasFilter("[IsResolved] = 0");
 
                     b.ToTable("Alerts", (string)null);
                 });

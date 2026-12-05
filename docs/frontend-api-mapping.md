@@ -114,7 +114,7 @@ export enum CommandStatus {
 - **Endpoint:** `/api/Auth/register`
 - **Authentication:** Không yêu cầu (`Anonymous`)
 - **Trang sử dụng:** `/register`
-- **Trạng thái:** ✅ **Đã triển khai hoàn thiện (Backend)**
+- **Trạng thái:** ✅ **Đã triển khai**; giới hạn truy vấn tối đa 7 ngày. Trang Sensors dùng endpoint này cho khoảng 1h–7d.
 - **Request DTO (`RegisterRequest`):**
   ```typescript
   interface RegisterRequest {
@@ -146,7 +146,7 @@ export enum CommandStatus {
 - **Endpoint:** `/api/Auth/login`
 - **Authentication:** Không yêu cầu (`Anonymous`)
 - **Trang sử dụng:** `/login`
-- **Trạng thái:** ✅ **Đã triển khai hoàn thiện (Backend)**
+- **Trạng thái:** ✅ **Đã triển khai**; tối đa 90 ngày và chỉ trả bucket UTC hoàn chỉnh. Tạo aggregate nền hiện mặc định tắt trong Development.
 - **Request DTO (`LoginRequest`):**
   ```typescript
   interface LoginRequest {
@@ -438,7 +438,7 @@ export enum CommandStatus {
     sensorType: SensorType;
     sensorTypeName: string;
     hourBucket: string;     // Đầu giờ (vd: "2026-11-16T13:00:00Z")
-    avgValue: number;
+    avgValue: number | null; // null với WaterLevel vì đây là trạng thái nhị phân
     minValue: number;
     maxValue: number;
     sampleCount: number;    // Số mẫu đo trong giờ
@@ -600,12 +600,11 @@ export enum CommandStatus {
 - **Trạng thái:** ✅ **Đã triển khai hoàn thiện**
 
 #### 26. Quản lý Cảnh báo (`AlertsController`)
-- **Trạng thái hiện tại:** ⏳ **Pending Backend Controller**
-  - Schema Domain & DTO đã có sẵn: `AlertDto` (`id`, `deviceId`, `alertCode`, `title`, `message`, `severity`, `isResolved`, `createdAtUtc`, `resolvedAtUtc`).
-  - Dữ liệu tạm thời: Truy cập qua `DashboardSummaryDto.recentAlerts` (`GET /api/Dashboard/summary`).
-  - Dự kiến bổ sung tại Backend Sprint tới:
-    - `GET /api/alerts`: Danh sách cảnh báo có phân trang & lọc `severity`, `isResolved`.
-    - `PUT /api/alerts/{id}/resolve`: Xác nhận đã xử lý cảnh báo.
+- **Trạng thái:** ✅ Controller và lọc/phân trang đã triển khai. `GET /api/alerts` dùng `pageIndex` (bắt đầu từ 1), `pageSize`, `deviceId`, `alertCode`, `severity`, `isResolved`; quyền dữ liệu được giới hạn theo chủ thiết bị.
+- **Summary:** `GET /api/alerts/summary` chấp nhận cùng các bộ lọc `deviceId`, `alertCode`, `severity`, `isResolved` để các số tổng hợp khớp với danh sách đang xem; quyền sở hữu được áp dụng tương tự.
+- **Resolution DTO:** `resolutionType` và `conditionRecoveredAtUtc` là nullable để giữ tương thích dữ liệu lịch sử; giá trị resolution phân biệt `ManualAcknowledgement` và `ConditionRecovered`.
+- **Lifecycle:** worker telemetry-driven hỗ trợ offline, low-water nhị phân có debounce, và dữ liệu cũ của AirTemperature/AirHumidity/WaterLevel. Worker mặc định tắt trong Development; muốn bật cần global `RuntimeWorkers:EnableInDevelopment=true` và cờ `Enabled` riêng. Worker fail-closed nếu thiếu migration history, bảng/cột bắt buộc hoặc index/filter đúng; không truy cập repository trước khi schema pass. Không tạo/dispatch commands.
+- **Resolution action:** `PATCH /api/alerts/{id}/resolve` (alias `PATCH /api/alerts/{id}/acknowledge`) chỉ xác nhận thủ công; không tự khẳng định điều kiện đã hồi phục.
 
 #### 27. Lệnh điều khiển trực tiếp máy bơm (`DeviceCommands`)
 - **Trạng thái hiện tại:** ⏳ **Pending Backend Controller**
@@ -634,8 +633,8 @@ export enum CommandStatus {
 | 13 | `/api/Devices/{id}/deactivate` | `PUT` | `/devices` | ✅ Ready |
 | 14 | `/api/Devices/{id}/activate` | `PUT` | `/devices` | ✅ Ready |
 | 15 | `/api/devices/{deviceId}/sensors/latest` | `GET` | Dashboard, `/devices/:deviceId/sensors` | ✅ Ready |
-| 16 | `/api/devices/{deviceId}/sensors/history` | `GET` | Charts 24h (`/sensors`, `/history`) | ✅ Ready |
-| 17 | `/api/devices/{deviceId}/sensors/aggregates`| `GET` | Charts 7d/30d (`/sensors`, `/history`) | ✅ Ready |
+| 16 | `/api/devices/{deviceId}/sensors/history` | `GET` | `/sensors` 1h–7d | ✅ Ready, tối đa 7 ngày |
+| 17 | `/api/devices/{deviceId}/sensors/aggregates`| `GET` | `/sensors` 30d | ✅ Ready, tối đa 90 ngày; bucket UTC đầy đủ |
 | 18 | `/api/devices/{deviceId}/irrigation-rules` | `GET` | `/devices/:deviceId/irrigation`, `/irrigation` | ✅ Ready |
 | 19 | `/api/devices/{deviceId}/irrigation-rules` | `POST` | Modal Add Rule | ✅ Ready |
 | 20 | `/api/irrigation-rules/{ruleId}` | `PUT` | Modal Edit Rule | ✅ Ready |
@@ -644,6 +643,6 @@ export enum CommandStatus {
 | 23 | `/api/devices/{deviceId}/irrigation/status`| `GET` | Status Card (Bơm chạy/dừng) | ✅ Ready |
 | 24 | `/api/irrigation-logs` | `GET` | `/irrigation-history`, Tab Nhật ký | ✅ Ready |
 | 25 | `/health` | `GET` | Network Indicator | ✅ Ready |
-| 26 | `/api/alerts` | `GET` | `/alerts` | ⏳ Pending Controller (Dùng tạm summary) |
+| 26 | `/api/alerts` | `GET` | `/alerts` | ✅ Ready; pageIndex + filters |
 | 27 | `/api/devices/{deviceId}/commands` | `POST`| Nút Bơm tay / E-Stop | ⏳ Pending Controller (MQTT/Backend) |
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import LoginPage from './index'
@@ -113,11 +113,18 @@ describe('Login acceptance criteria', () => {
   })
 
   it('shows invalid credentials, disables duplicate submission, then permits retry', async () => {
+    let rejectLogin: ((reason?: unknown) => void) | undefined
+    loginDemoMock.mockImplementationOnce(() => new Promise((_, reject) => {
+      rejectLogin = reject
+    }))
     const user = renderLogin()
     await user.type(screen.getByLabelText('Email'), 'wrong@example.com')
     await user.type(screen.getByLabelText('Mật khẩu', { exact: true }), 'incorrect')
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }))
-    expect(screen.getByRole('button', { name: 'Đang đăng nhập…' }).hasAttribute('disabled')).toBe(true)
+    expect((await screen.findByRole('button', { name: 'Đang đăng nhập…' })).hasAttribute('disabled')).toBe(true)
+    await act(async () => {
+      rejectLogin?.(new Error('Email hoặc mật khẩu không đúng. Vui lòng thử lại.'))
+    })
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.')
     expect(screen.getByRole('button', { name: 'Đăng nhập' }).hasAttribute('disabled')).toBe(false)
     expect(screen.queryByText('Dashboard đích')).toBeNull()

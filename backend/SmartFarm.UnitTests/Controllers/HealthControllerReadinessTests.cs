@@ -7,6 +7,7 @@ using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.WebAPI.Controllers;
+using SmartFarm.WebAPI.BackgroundServices;
 
 namespace SmartFarm.UnitTests.Controllers;
 
@@ -79,10 +80,16 @@ public class HealthControllerReadinessTests
             .UseSqlServer("Server=127.0.0.1,1;Database=private-db;User Id=private-user;Password=private-password;TrustServerCertificate=True;Connect Timeout=1;")
             .Options;
         await using var db = new SmartFarmDbContext(options);
+        var workerState = new TelemetryWorkerRuntimeState();
+        workerState.SetStatus(TelemetryWorkerRuntimeState.AlertWorker, "Enabled");
+        workerState.SetStatus(TelemetryWorkerRuntimeState.AggregationWorker, "Disabled");
         var controller = new HealthController(
             db,
             Options.Create(new MqttBrokerSettings { CommandDispatchEnabled = false }),
-            commandQueueOptions: new DeviceCommandQueueOptions { CommandCreationEnabled = false });
+            commandQueueOptions: new DeviceCommandQueueOptions { CommandCreationEnabled = false },
+            alertEngineOptions: Options.Create(new AlertEngineOptions { Enabled = true }),
+            aggregationOptions: Options.Create(new HourlySensorAggregationOptions { Enabled = false }),
+            workerRuntimeState: workerState);
 
         var result = await controller.Ready(CancellationToken.None);
 
@@ -91,6 +98,10 @@ public class HealthControllerReadinessTests
         using var body = JsonDocument.Parse(JsonSerializer.Serialize(unavailable.Value));
         Assert.False(body.RootElement.GetProperty("commandDispatchEnabled").GetBoolean());
         Assert.False(body.RootElement.GetProperty("commandCreationEnabled").GetBoolean());
+        Assert.True(body.RootElement.GetProperty("alertEngineEnabled").GetBoolean());
+        Assert.False(body.RootElement.GetProperty("sensorAggregationEnabled").GetBoolean());
+        Assert.Equal("Enabled", body.RootElement.GetProperty("alertEngineStatus").GetString());
+        Assert.Equal("Disabled", body.RootElement.GetProperty("sensorAggregationStatus").GetString());
         Assert.DoesNotContain("private-password", body.RootElement.GetRawText());
     }
 }

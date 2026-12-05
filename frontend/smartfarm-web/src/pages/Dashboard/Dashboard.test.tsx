@@ -31,6 +31,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'false');
+  vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '');
   onTelemetryMock.mockReset().mockImplementation(() => () => undefined);
   getMock.mockReset().mockImplementation((url: string) => {
     if (url === '/api/Dashboard/summary') {
@@ -103,13 +104,15 @@ describe('Dashboard telemetry clarity', () => {
 
   it('shows no data after calibration until SoilMoisture is reported', async () => {
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-11-27T10:00:00Z');
     renderDashboard();
 
     expect(await screen.findByText('Chưa có dữ liệu')).toBeTruthy();
   });
 
-  it('renders calibrated SoilMoisture telemetry received through SignalR', async () => {
+  it('does not treat the shared telemetry timestamp as soil-specific calibration provenance', async () => {
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-11-27T10:00:00Z');
     renderDashboard();
     const onTelemetry = onTelemetryMock.mock.calls[0]?.[0] as
       | ((telemetry: { deviceId: string; soilMoisture: number; lastUpdatedAtUtc: string }) => void)
@@ -122,8 +125,8 @@ describe('Dashboard telemetry clarity', () => {
       lastUpdatedAtUtc: '2026-11-27T10:16:00Z',
     }));
 
-    expect(await screen.findByText('43.3 %')).toBeTruthy();
-    expect(screen.getByText('Độ ẩm tương đối đã hiệu chuẩn')).toBeTruthy();
+    expect(await screen.findAllByText('Chưa có dữ liệu')).not.toHaveLength(0);
+    expect(screen.queryByText('43.3 %')).toBeNull();
   });
 
   it('hides quick irrigation in the fail-closed telemetry-only mode', async () => {

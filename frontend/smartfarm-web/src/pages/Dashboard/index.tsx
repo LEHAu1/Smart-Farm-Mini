@@ -9,6 +9,7 @@ import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
 import { formatSensorReading, formatSoilMoistureReading, formatWaterLevel } from './display-format';
 import { areDeviceControlsDisabled } from '../../config/control-mode';
+import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
 import {
@@ -46,7 +47,10 @@ export default function DashboardPage() {
   const { isConnected, connectionStatus, transport, onTelemetry, onDeviceStatus } =
     useSensorHub();
   const controlsDisabled = areDeviceControlsDisabled();
-  const soilCalibrationConfigured = import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED === 'true';
+  const soilCalibration = resolveSoilMoistureCalibrationPolicy(
+    import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED,
+    import.meta.env.VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC,
+  );
 
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealthData | null>(null);
@@ -383,13 +387,13 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-                {formatSoilMoistureReading(latestTelemetry?.soilMoisture, soilCalibrationConfigured)}
+                {formatSoilMoistureReading(latestTelemetry?.soilMoisture, soilCalibration)}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-muted">
-              {soilCalibrationConfigured
-                ? (language === 'vi' ? 'Độ ẩm tương đối đã hiệu chuẩn' : 'Calibrated relative moisture')
-                : (language === 'vi' ? 'Cần hiệu chuẩn trong đất' : 'In-soil calibration required')}
+              {!soilCalibration.enabled
+                ? (language === 'vi' ? 'Cần hiệu chuẩn trong đất' : 'In-soil calibration required')
+                : (language === 'vi' ? 'Đang chờ số đo có thời điểm sau hiệu chuẩn' : 'Waiting for a timestamped post-calibration sample')}
             </p>
           </div>
 

@@ -9,7 +9,8 @@ namespace SmartFarm.Application.DTOs.Sensor
         public SensorType SensorType { get; init; }
         public string SensorTypeName => SensorType.ToString();
         public DateTimeOffset HourBucket { get; init; }
-        public decimal AvgValue { get; init; }
+        /// <summary>Null for WaterLevel because a binary state is not a continuous percentage.</summary>
+        public decimal? AvgValue { get; init; }
         public decimal MinValue { get; init; }
         public decimal MaxValue { get; init; }
         public int SampleCount { get; init; }

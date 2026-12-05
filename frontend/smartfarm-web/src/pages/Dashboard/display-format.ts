@@ -1,3 +1,8 @@
+import {
+  hasSoilMoistureCalibrationProvenance,
+  type SoilMoistureCalibrationPolicy,
+} from '../../config/soil-moisture-calibration';
+
 export function formatSensorReading(
   value: number | null | undefined,
   unit: string,
@@ -13,9 +18,11 @@ export function formatSensorReading(
 
 export function formatSoilMoistureReading(
   value: number | null | undefined,
-  calibrationConfigured: boolean,
+  calibration: SoilMoistureCalibrationPolicy,
+  recordedAtUtc?: string,
 ): string {
-  if (!calibrationConfigured) return 'Chưa hiệu chuẩn';
+  if (!calibration.enabled) return 'Chưa hiệu chuẩn';
+  if (!hasSoilMoistureCalibrationProvenance(recordedAtUtc, calibration)) return 'Chưa có dữ liệu';
   return formatSensorReading(value, '%');
 }
 

@@ -31,6 +31,11 @@ public sealed class DevelopmentMqttConfigurationTests
         Assert.False(commandQueue.GetProperty("CommandCreationEnabled").GetBoolean());
         Assert.Equal(10, commandQueue.GetProperty("PendingCommandExpiryMinutes").GetInt32());
         Assert.False(mqtt.TryGetProperty("Password", out _));
+
+        var workers = root.GetProperty("RuntimeWorkers");
+        Assert.False(workers.GetProperty("EnableInDevelopment").GetBoolean());
+        Assert.False(root.GetProperty("SensorAggregation").GetProperty("Enabled").GetBoolean());
+        Assert.False(root.GetProperty("AlertEngine").GetProperty("Enabled").GetBoolean());
     }
 
     [Fact]
@@ -45,6 +50,22 @@ public sealed class DevelopmentMqttConfigurationTests
             Assert.Equal("false", environment.GetProperty("Mqtt__CommandDispatchEnabled").GetString());
             Assert.Equal(string.Empty, environment.GetProperty("Mqtt__AcknowledgementTopicFilter").GetString());
         }
+    }
+
+    [Fact]
+    public void MonitoringLaunchProfile_OptsIntoWorkersButKeepsCommandPathsDisabled()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(FindLaunchSettingsPath()));
+        var environment = document.RootElement.GetProperty("profiles")
+            .GetProperty("http-monitoring").GetProperty("environmentVariables");
+
+        Assert.Equal("Development", environment.GetProperty("ASPNETCORE_ENVIRONMENT").GetString());
+        Assert.Equal("true", environment.GetProperty("RuntimeWorkers__EnableInDevelopment").GetString());
+        Assert.Equal("true", environment.GetProperty("SensorAggregation__Enabled").GetString());
+        Assert.Equal("true", environment.GetProperty("AlertEngine__Enabled").GetString());
+        Assert.Equal("false", environment.GetProperty("CommandQueue__CommandCreationEnabled").GetString());
+        Assert.Equal("false", environment.GetProperty("Mqtt__CommandDispatchEnabled").GetString());
+        Assert.Equal(string.Empty, environment.GetProperty("Mqtt__AcknowledgementTopicFilter").GetString());
     }
 
     [Fact]

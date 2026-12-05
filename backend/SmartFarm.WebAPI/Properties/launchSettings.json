@@ -24,6 +24,21 @@
         "Mqtt__CommandDispatchEnabled": "false",
         "Mqtt__AcknowledgementTopicFilter": ""
       }
+    },
+    "http-monitoring": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5205",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "RuntimeWorkers__EnableInDevelopment": "true",
+        "SensorAggregation__Enabled": "true",
+        "AlertEngine__Enabled": "true",
+        "CommandQueue__CommandCreationEnabled": "false",
+        "Mqtt__CommandDispatchEnabled": "false",
+        "Mqtt__AcknowledgementTopicFilter": ""
+      }
     }
   }
 }

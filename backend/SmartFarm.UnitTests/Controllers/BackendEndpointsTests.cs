@@ -37,12 +37,12 @@ public class BackendEndpointsTests
     public async Task GetAlerts_ForwardsOwnerFiltersAndPagination()
     {
         var page = new PageResult<AlertDto>(Array.Empty<AlertDto>(), 0, 2, 10);
-        _alerts.Setup(service => service.GetPagedAsync(_userId, _deviceId, AlertSeverity.Critical, false,
+        _alerts.Setup(service => service.GetPagedAsync(_userId, _deviceId, "LOW_WATER_LEVEL", AlertSeverity.Critical, false,
                 It.Is<PaginationParams>(p => p.PageIndex == 2 && p.PageSize == 10), CancellationToken.None))
             .ReturnsAsync(page);
         var controller = WithUser(new AlertsController(_alerts.Object, _devices.Object));
 
-        var result = await controller.GetAll(AlertSeverity.Critical, false, _deviceId, 2, 10);
+        var result = await controller.GetAll(AlertSeverity.Critical, false, _deviceId, "LOW_WATER_LEVEL", 2, 10);
 
         Assert.Same(page, Assert.IsType<OkObjectResult>(result.Result).Value);
     }
@@ -54,10 +54,25 @@ public class BackendEndpointsTests
     {
         Guid? owner = role == "Admin" ? null : _userId;
         var summary = new AlertSummaryDto(5, 1, 2, 2, 3);
-        _alerts.Setup(service => service.GetSummaryAsync(owner, CancellationToken.None)).ReturnsAsync(summary);
+        _alerts.Setup(service => service.GetSummaryAsync(owner, null, null, null, null, CancellationToken.None)).ReturnsAsync(summary);
         var controller = WithUser(new AlertsController(_alerts.Object, _devices.Object), role);
 
-        var result = await controller.GetSummary(CancellationToken.None);
+        var result = await controller.GetSummary(cancellationToken: CancellationToken.None);
+
+        Assert.Same(summary, Assert.IsType<OkObjectResult>(result.Result).Value);
+    }
+
+    [Fact]
+    public async Task GetAlertSummary_ForwardsTheSameFiltersAsTheList()
+    {
+        var summary = new AlertSummaryDto(2, 1, 1, 0, 1);
+        _alerts.Setup(service => service.GetSummaryAsync(_userId, _deviceId, "LOW_WATER_LEVEL",
+                AlertSeverity.Critical, false, CancellationToken.None))
+            .ReturnsAsync(summary);
+        var controller = WithUser(new AlertsController(_alerts.Object, _devices.Object));
+
+        var result = await controller.GetSummary(_deviceId, "LOW_WATER_LEVEL", AlertSeverity.Critical, false,
+            CancellationToken.None);
 
         Assert.Same(summary, Assert.IsType<OkObjectResult>(result.Result).Value);
     }

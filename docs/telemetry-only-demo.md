@@ -33,6 +33,16 @@ Từ root repo:
 dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-profile http
 ```
 
+Để bật các worker phân tích/cảnh báo đã được kiểm tra schema guard, dùng profile opt-in riêng:
+
+```powershell
+dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-profile http-monitoring
+```
+
+Profile `http-monitoring` bật `RuntimeWorkers:EnableInDevelopment`, `SensorAggregation:Enabled` và `AlertEngine:Enabled`; vẫn ghim command creation/dispatch thành `false` và ACK filter rỗng. Hai profile `http`/`https` thông thường và appsettings defaults không bật worker. Kiểm tra `/health/ready` trước khi trình diễn; profile không chạy migration.
+
+Trạng thái xác minh mới nhất — 05/12/2026: profile trả DB Ready, MQTT TLS Connected/GrantedQoS1 và hai worker Enabled. Hậu kiểm SQL xác nhận aggregation 90 ngày khớp 87/87 bucket; không có bucket thiếu/thừa/sai. Command creation/dispatch và ACK subscription vẫn tắt. Backend hiện tại 6 config tests + 231 non-SQL tests PASS; SQL ownership/pagination fixture riêng 1/1 PASS. Frontend 129/129, typecheck và build PASS. Browser post-restart chưa chạy vì Chrome trust bridge không khả dụng; xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md`.
+
 Terminal thứ hai:
 
 ```powershell
@@ -69,7 +79,7 @@ Khi ESP32 Offline, Dashboard có thể giữ reading cuối; đọc trạng thá
 
 Trang lịch sử lệnh phân biệt lệnh `Pending` còn hạn là “Chờ xử lý” với lệnh quá `ExpiresAtUtc` là “Đã hết hạn”. ACK chỉ xác nhận thiết bị đã nhận lệnh; nó không chứng minh relay hoặc bơm đã chạy. Demo telemetry-only không tạo/dispatch lệnh.
 
-## Bằng chứng / giới hạn hiện tại — cập nhật 04/12/2026
+## Historical snapshot — 04/12/2026 (superseded)
 
 Development Backend 5205 và Frontend 5173 đang chạy; `/health/live` và `/health/ready` đạt. Health xác nhận `SmartFarmMiniDb` Ready, MQTT Connected, telemetry `GrantedQoS1`, `telemetryReady=true`; command creation/dispatch và ACK subscription đều tắt. SELECT mới nhất cho `FARM-ESP32-001`: online, LastSeen 14:33:35 UTC, AirTemperature 28.70°C, AirHumidity 71.70%, WaterLevel 100.00. Dashboard/Device Detail đã nhận telemetry realtime và giữ timestamp sau refresh. Năm command cũ vẫn Pending nhưng hết hạn, attempts=0; không tạo, sửa hay publish command.
 
@@ -87,3 +97,4 @@ Runtime/health tại snapshot cũ đã được thay bằng bằng chứng ngày
 - Không chạy migration, reset hoặc sửa dữ liệu thủ công.
 - Chỉ chạy môi trường E2E riêng theo launcher; không trộn DB/cổng với Development.
 - `WaterLevel` là binary; SoilMoisture chỉ được hiển thị calibrated khi có điểm ADC đo thực nghiệm.
+- Khi calibration được xác nhận, cần khai báo `VITE_SOIL_MOISTURE_CALIBRATED=true` và `VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC` bằng timestamp có timezone. Chỉ lịch sử từ mốc này mới có thể hiển thị; dữ liệu latest không có timestamp riêng của probe sẽ tiếp tục ghi “Chưa có dữ liệu”. Không dùng cờ toàn cục để gắn hiệu chuẩn ngược cho lịch sử.

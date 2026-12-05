@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_CONTROL_DISABLED?: string
   readonly VITE_E2E_MODE?: string
   readonly VITE_SOIL_MOISTURE_CALIBRATED?: string
+  readonly VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC?: string
 }
 
 interface ImportMeta {
