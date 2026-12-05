@@ -101,10 +101,10 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                    b.Property<DateTimeOffset?>("ConditionRecoveredAtUtc")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<DateTimeOffset?>("ConditionRecoveredAtUtc")
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<Guid>("DeviceId")
@@ -120,11 +120,11 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
-                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
-                        .HasColumnType("datetimeoffset");
-
                     b.Property<byte?>("ResolutionType")
                         .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<byte>("Severity")
                         .HasColumnType("tinyint");
@@ -136,15 +136,107 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeviceId", "IsResolved", "CreatedAtUtc")
-                        .HasDatabaseName("IX_Alerts_DeviceId_IsResolved_Created");
-
                     b.HasIndex("DeviceId", "AlertCode")
                         .IsUnique()
                         .HasDatabaseName("UX_Alerts_Active_DeviceId_AlertCode")
                         .HasFilter("[IsResolved] = 0");
 
+                    b.HasIndex("DeviceId", "IsResolved", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Alerts_DeviceId_IsResolved_Created");
+
                     b.ToTable("Alerts", (string)null);
+                });
+
+            modelBuilder.Entity("SmartFarm.Domain.Entities.Camera", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssociatedDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("ConnectionStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)3);
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTimeOffset?>("LastSuccessfulContactUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("LatestSnapshotAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProviderKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssociatedDeviceId", "OwnerId")
+                        .HasDatabaseName("IX_Cameras_AssociatedDevice_Owner");
+
+                    b.HasIndex("OwnerId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_Cameras_Owner_Created");
+
+                    b.ToTable("Cameras", (string)null);
+                });
+
+            modelBuilder.Entity("SmartFarm.Domain.Entities.CameraSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("ByteLength")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CameraId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StorageFileName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageFileName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CameraSnapshots_StorageFileName");
+
+                    b.HasIndex("CameraId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_CameraSnapshots_Camera_Created");
+
+                    b.ToTable("CameraSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("SmartFarm.Domain.Entities.Device", b =>
@@ -737,6 +829,30 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                     b.HasOne("SmartFarm.Domain.Entities.Device", null)
                         .WithMany()
                         .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartFarm.Domain.Entities.Camera", b =>
+                {
+                    b.HasOne("SmartFarm.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartFarm.Domain.Entities.Device", null)
+                        .WithMany()
+                        .HasForeignKey("AssociatedDeviceId", "OwnerId")
+                        .HasPrincipalKey("Id", "OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartFarm.Domain.Entities.CameraSnapshot", b =>
+                {
+                    b.HasOne("SmartFarm.Domain.Entities.Camera", null)
+                        .WithMany()
+                        .HasForeignKey("CameraId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

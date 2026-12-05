@@ -11,6 +11,8 @@ using SmartFarm.Infrastructure.Persistence.Repositories;
 using SmartFarm.Infrastructure.Services;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Realtime;
+using SmartFarm.Infrastructure.CameraIntegration;
+using SmartFarm.Application.Services;
 
 namespace SmartFarm.Infrastructure
 {
@@ -27,6 +29,17 @@ namespace SmartFarm.Infrastructure
 
             services.AddDbContext<SmartFarmDbContext>(options =>
                 options.UseSqlServer(connectionString));
+
+            services.Configure<CameraMonitoringOptions>(configuration.GetSection(CameraMonitoringOptions.SectionName));
+            services.AddHttpClient("camera-monitoring")
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+                {
+                    AllowAutoRedirect = false,
+                    UseCookies = false,
+                    AutomaticDecompression = System.Net.DecompressionMethods.None
+                });
+            services.AddSingleton<ICameraProviderRegistry, CameraProviderRegistry>();
+            services.AddSingleton<ICameraSnapshotStore, PrivateCameraSnapshotStore>();
 
             services.Configure<MqttBrokerSettings>(options =>
             {
@@ -99,6 +112,7 @@ namespace SmartFarm.Infrastructure
 
             // ── 4. Repositories ───────────────────────────────────────────────
             services.AddScoped<IDeviceRepository, DeviceRepository>();
+            services.AddScoped<ICameraRepository, CameraRepository>();
             services.AddScoped<ISensorReadingRepository, SensorReadingRepository>();
             services.AddScoped<ISensorReadingAggregateRepository, SensorReadingAggregateRepository>();
             services.AddScoped<IIrrigationRuleRepository, IrrigationRuleRepository>();

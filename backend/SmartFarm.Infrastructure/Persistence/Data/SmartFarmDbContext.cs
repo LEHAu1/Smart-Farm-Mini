@@ -30,6 +30,8 @@ namespace SmartFarm.Infrastructure.Persistence.Data
         public DbSet<Alert> Alerts => Set<Alert>();
         public DbSet<DeviceCommand> DeviceCommands => Set<DeviceCommand>();
         public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
+        public DbSet<Camera> Cameras => Set<Camera>();
+        public DbSet<CameraSnapshot> CameraSnapshots => Set<CameraSnapshot>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
