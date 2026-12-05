@@ -44,6 +44,7 @@ function renderSwitchableDetail() {
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 beforeEach(() => {
   vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
+  vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-12-01T00:00:00Z');
   onTelemetryMock.mockReset().mockImplementation(() => () => undefined);
   onDeviceStatusMock.mockReset().mockImplementation(() => () => undefined);
   getMock.mockReset().mockImplementation((url: string) => {
@@ -75,7 +76,8 @@ describe('Device detail telemetry', () => {
     renderDetail('/devices/device-1/sensors');
     expect(await screen.findByText('27.4 °C')).toBeTruthy();
     expect(screen.getByText('72.0 %')).toBeTruthy();
-    expect(screen.getByText('43.5 %')).toBeTruthy();
+    expect(screen.getByText('Chưa có dữ liệu')).toBeTruthy();
+    expect(screen.queryByText('43.5 %')).toBeNull();
     expect(screen.getByText('Đủ nước')).toBeTruthy();
     expect(screen.getByText('Chưa tích hợp')).toBeTruthy();
     expect(screen.getByText(/Cập nhật lần cuối/).textContent).toContain('2026');

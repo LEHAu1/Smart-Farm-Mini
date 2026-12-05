@@ -20,6 +20,8 @@ const device = {
 
 afterEach(cleanup);
 beforeEach(() => {
+  vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
+  vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-11-30T00:00:00Z');
   getMock.mockReset().mockImplementation((url: string) => {
     if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
     if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: 30, airTemperature: 24, airHumidity: 60 } });
@@ -56,6 +58,8 @@ describe('Sensors page', () => {
   });
 
   it('labels missing soil calibration and unsupported water temperature without inventing readings', async () => {
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'false');
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '');
     getMock.mockImplementation((url: string) => {
       if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
       if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: null, waterTemperature: null } });
@@ -70,5 +74,52 @@ describe('Sensors page', () => {
     expect(screen.getByText('Chưa tích hợp')).toBeTruthy();
     expect(screen.getByText('Chưa hiệu chuẩn độ ẩm đất')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Nhiệt độ nước/ }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('hides uncalibrated live and historical soil values even when raw data is zero', async () => {
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'false');
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '');
+    getMock.mockImplementation((url: string) => {
+      if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
+      if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: 0 } });
+      if (url.endsWith('/sensors/history')) return Promise.resolve({ data: {
+        deviceId: 'device-1', sensorType: 1, sensorTypeName: 'SoilMoisture', unit: '%',
+        dataPoints: [{ value: 0, timestampUtc: new Date().toISOString() }],
+      } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+
+    render(<SensorsPage />);
+    expect(await screen.findByRole('heading', { name: 'Thông số môi trường chi tiết' })).toBeTruthy();
+    expect(await screen.findByText('Chưa hiệu chuẩn')).toBeTruthy();
+    expect(screen.queryByText('0.0 %')).toBeNull();
+    expect(await screen.findByText('Chưa hiệu chuẩn độ ẩm đất')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'CSV' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('renders only post-calibration history and tooltips when a valid calibration cutoff is configured', async () => {
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
+    vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-12-01T12:00:00Z');
+    getMock.mockImplementation((url: string) => {
+      if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
+      if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: 0 } });
+      if (url.endsWith('/sensors/history')) return Promise.resolve({ data: {
+        deviceId: 'device-1', sensorType: 1, sensorTypeName: 'SoilMoisture', unit: '%',
+        dataPoints: [
+          { value: 0, timestampUtc: '2026-12-01T11:59:00Z' },
+          { value: 41, timestampUtc: '2026-12-01T12:01:00Z' },
+        ],
+      } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+
+    render(<SensorsPage />);
+    expect(await screen.findByText(/Trung bình: 41\.0 %/)).toBeTruthy();
+    expect(screen.queryByText('0.0 %')).toBeNull();
+    expect(await screen.findByText(/Số mẫu: 1/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'CSV' }).hasAttribute('disabled')).toBe(false);
+    const chart = screen.getByRole('img', { name: 'Biểu đồ lịch sử cảm biến' });
+    expect(chart.querySelectorAll('circle')).toHaveLength(1);
+    expect(chart.querySelector('circle title')?.textContent).toContain('41.0 %');
   });
 });

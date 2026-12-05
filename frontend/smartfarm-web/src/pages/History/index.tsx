@@ -284,9 +284,9 @@ export default function HistoryPage() {
                         {log.durationSeconds !== null && log.durationSeconds !== undefined ? `${log.durationSeconds}s` : '--'}
                       </td>
                       <td className="py-3 px-4 font-mono">
-                        {log.soilMoistureBefore !== null && log.soilMoistureBefore !== undefined ? `${log.soilMoistureBefore}%` : '--'}
+                        {language === 'vi' ? 'Chưa hiệu chuẩn' : 'Not calibrated'}
                         {' → '}
-                        {log.soilMoistureAfter !== null && log.soilMoistureAfter !== undefined ? `${log.soilMoistureAfter}%` : '--'}
+                        {language === 'vi' ? 'Chưa hiệu chuẩn' : 'Not calibrated'}
                       </td>
                       <td className="py-3 px-4 font-mono">
                         {log.waterAmountMl !== null && log.waterAmountMl !== undefined ? `${log.waterAmountMl} ml` : '--'}

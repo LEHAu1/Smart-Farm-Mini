@@ -1,4 +1,8 @@
 import { SensorType, type SensorAggregateDto, type SensorHistoryDto } from '../../types/sensor';
+import {
+  hasSoilMoistureCalibrationProvenance,
+  type SoilMoistureCalibrationPolicy,
+} from '../../config/soil-moisture-calibration';
 
 export type SensorTimeRange = '1h' | '6h' | '24h' | '7d' | '30d';
 
@@ -16,6 +20,7 @@ export interface SensorSeries {
   unit: string;
   source: 'raw' | 'hourly';
   points: SensorSeriesPoint[];
+  soilCalibrationEffectiveAtUtc?: string;
 }
 
 export interface SensorSeriesStats {
@@ -26,6 +31,21 @@ export interface SensorSeriesStats {
   hasLowWater: boolean;
   hasWater: boolean;
   hasMixedWaterIntervals: boolean;
+}
+
+export function filterSoilMoistureSeries(
+  series: SensorSeries,
+  policy: SoilMoistureCalibrationPolicy,
+): SensorSeries {
+  if (series.sensorType !== SensorType.SoilMoisture) return series;
+  if (!policy.enabled || !policy.effectiveAtUtc) return { ...series, points: [] };
+
+  return {
+    ...series,
+    soilCalibrationEffectiveAtUtc: policy.effectiveAtUtc,
+    points: series.points.filter((point) =>
+      hasSoilMoistureCalibrationProvenance(point.timestampUtc, policy)),
+  };
 }
 
 export function getRangeStart(range: SensorTimeRange, to: Date): Date {
@@ -150,15 +170,24 @@ function csvCell(value: string | number): string {
 }
 
 export function toSensorCsv(series: SensorSeries): string {
+  const exportablePoints = series.sensorType === SensorType.SoilMoisture
+    ? series.points.filter((point) => hasSoilMoistureCalibrationProvenance(
+      point.timestampUtc,
+      series.soilCalibrationEffectiveAtUtc
+        ? { enabled: true, effectiveAtUtc: series.soilCalibrationEffectiveAtUtc }
+        : { enabled: false, effectiveAtUtc: null },
+    ))
+    : series.points;
   const rows = [
-    ['timestampUtc', 'value', 'minValue', 'maxValue', 'sampleCount', 'unit'],
-    ...series.points.map((point) => [
+    ['timestampUtc', 'value', 'minValue', 'maxValue', 'sampleCount', 'unit', ...(series.sensorType === SensorType.SoilMoisture ? ['calibrationEffectiveAtUtc'] : [])],
+    ...exportablePoints.map((point) => [
       point.timestampUtc,
       point.value ?? '',
       point.minValue,
       point.maxValue,
       point.sampleCount,
       series.unit,
+      ...(series.sensorType === SensorType.SoilMoisture ? [series.soilCalibrationEffectiveAtUtc ?? ''] : []),
     ]),
   ];
   return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;

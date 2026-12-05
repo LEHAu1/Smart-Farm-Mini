@@ -9,6 +9,7 @@ import type { PageResult } from '../../types/common';
 import type { SensorTelemetryDto } from '../../types/sensor';
 import { formatSensorReading, formatSoilMoistureReading, formatWaterLevel } from '../Dashboard/display-format';
 import { StatusDot } from '../../components/common/StatusDot';
+import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
@@ -25,7 +26,10 @@ export default function DeviceDetailPlaceholder() {
   const [telemetry, setTelemetry] = useState<SensorTelemetryDto | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const soilCalibrationConfigured = import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED === 'true';
+  const soilCalibration = resolveSoilMoistureCalibrationPolicy(
+    import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED,
+    import.meta.env.VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC,
+  );
   const isEnglish = language === 'en';
 
   const loadDevice = useCallback(async (isRetry = false) => {
@@ -142,7 +146,7 @@ export default function DeviceDetailPlaceholder() {
   const cards = [
     { label: isEnglish ? 'Air temperature' : 'Nhiệt độ không khí', value: formatSensorReading(telemetry?.airTemperature, '°C'), icon: Thermometer },
     { label: isEnglish ? 'Air humidity' : 'Độ ẩm không khí', value: formatSensorReading(telemetry?.airHumidity, '%'), icon: Wind },
-    { label: isEnglish ? 'Soil moisture' : 'Độ ẩm đất', value: formatSoilMoistureReading(telemetry?.soilMoisture, soilCalibrationConfigured), icon: Sprout },
+    { label: isEnglish ? 'Soil moisture' : 'Độ ẩm đất', value: formatSoilMoistureReading(telemetry?.soilMoisture, soilCalibration), icon: Sprout },
     { label: isEnglish ? 'Water level' : 'Mực nước', value: formatWaterLevel(telemetry?.waterLevel), icon: Waves },
     { label: isEnglish ? 'Water temperature' : 'Nhiệt độ nước', value: formatSensorReading(null, '°C', false), icon: Droplets },
   ];

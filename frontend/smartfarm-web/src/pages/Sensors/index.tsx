@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   formatWaterState,
+  filterSoilMoistureSeries,
   getRangeStart,
   getSeriesStats,
   mapAggregatesToSeries,
@@ -32,6 +33,7 @@ import {
   type SensorSeries,
   type SensorTimeRange,
 } from './sensor-analytics';
+import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 
 const timeRanges: SensorTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 const sensorToneClass: Record<string, string> = {
@@ -75,6 +77,10 @@ export default function SensorsPage() {
   const [historyRetry, setHistoryRetry] = useState(0);
 
   const selectedDevice = devices.find((device) => device.id === selectedDeviceId);
+  const soilCalibration = resolveSoilMoistureCalibrationPolicy(
+    import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED,
+    import.meta.env.VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC,
+  );
   const isDeviceOnline = Boolean(selectedDevice?.isOnline);
   const isWaterLevel = activeSensorType === SensorType.WaterLevel;
 
@@ -187,19 +193,23 @@ export default function SensorsPage() {
     }
   }), [selectedDeviceId, onTelemetry]);
 
-  const stats = useMemo(() => series ? getSeriesStats(series) : null, [series]);
+  const displayedSeries = useMemo(
+    () => series ? filterSoilMoistureSeries(series, soilCalibration) : null,
+    [series, soilCalibration.enabled, soilCalibration.effectiveAtUtc],
+  );
+  const stats = useMemo(() => displayedSeries ? getSeriesStats(displayedSeries) : null, [displayedSeries]);
   const chart = useMemo(() => {
-    if (!series || series.points.length === 0) return null;
+    if (!displayedSeries || displayedSeries.points.length === 0) return null;
     const width = 800;
     const height = 220;
     const pad = 28;
     const start = getRangeStart(timeFilter, new Date()).getTime();
     const end = Date.now();
-    const values = series.points.flatMap((point) => point.value === null ? [] : [point.value]);
+    const values = displayedSeries.points.flatMap((point) => point.value === null ? [] : [point.value]);
     const low = isWaterLevel ? 0 : Math.min(...values);
     const high = isWaterLevel ? 100 : Math.max(...values);
     const range = high - low || 1;
-    const thresholdMs = series.source === 'hourly'
+    const thresholdMs = displayedSeries.source === 'hourly'
       ? 2 * 60 * 60 * 1000
       : timeFilter === '1h' ? 60 * 1000
         : timeFilter === '6h' ? 5 * 60 * 1000
@@ -212,7 +222,7 @@ export default function SensorsPage() {
     const waterIntervals: { x: number; yHigh: number; yLow: number }[] = [];
     let current = '';
     let previous: SensorSeries['points'][number] | null = null;
-    for (const point of series.points) {
+    for (const point of displayedSeries.points) {
       const x = xOf(point);
       if (isWaterLevel && point.value === null) {
         if (current) lineSegments.push(current);
@@ -234,16 +244,19 @@ export default function SensorsPage() {
       previous = point;
     }
     if (current) lineSegments.push(current);
-    return { width, height, pad, lineSegments, waterIntervals, yOf, low, high };
-  }, [series, timeFilter, isWaterLevel]);
+    const markers = displayedSeries.points.flatMap((point) => point.value === null ? [] : [{
+      x: xOf(point), y: yOf(point.value), timestampUtc: point.timestampUtc, value: point.value,
+    }]);
+    return { width, height, pad, lineSegments, waterIntervals, markers, yOf, low, high };
+  }, [displayedSeries, timeFilter, isWaterLevel]);
 
   const exportCsv = () => {
-    if (!series) return;
-    const blob = new Blob([toSensorCsv(series)], { type: 'text/csv;charset=utf-8' });
+    if (!displayedSeries) return;
+    const blob = new Blob([toSensorCsv(displayedSeries)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sensor-${series.deviceId}-${series.sensorType}-${timeFilter}.csv`;
+    link.download = `sensor-${displayedSeries.deviceId}-${displayedSeries.sensorType}-${timeFilter}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -279,7 +292,7 @@ export default function SensorsPage() {
   }
 
   const sensorCards = [
-    { type: SensorType.SoilMoisture, label: language === 'vi' ? 'Độ ẩm đất' : 'Soil moisture', value: telemetry?.soilMoisture == null ? (language === 'vi' ? 'Chưa hiệu chuẩn' : 'Not calibrated') : formatNumber(telemetry.soilMoisture, '%'), note: language === 'vi' ? 'Chỉ hiển thị phần trăm sau khi hiệu chuẩn đầu dò.' : 'A percentage is shown only after probe calibration.', icon: Sprout, tone: 'emerald' },
+    { type: SensorType.SoilMoisture, label: language === 'vi' ? 'Độ ẩm đất' : 'Soil moisture', value: !soilCalibration.enabled ? (language === 'vi' ? 'Chưa hiệu chuẩn' : 'Not calibrated') : (language === 'vi' ? 'Chưa có dữ liệu' : 'No data'), note: language === 'vi' ? 'Cần số đo có thời điểm sau hiệu chuẩn được xác nhận.' : 'A reading timestamped after verified calibration is required.', icon: Sprout, tone: 'emerald' },
     { type: SensorType.AirTemperature, label: language === 'vi' ? 'Nhiệt độ khí' : 'Air temperature', value: formatNumber(telemetry?.airTemperature ?? null, '°C'), note: 'DHT11 / DHT22', icon: Thermometer, tone: 'amber' },
     { type: SensorType.AirHumidity, label: language === 'vi' ? 'Độ ẩm khí' : 'Air humidity', value: formatNumber(telemetry?.airHumidity ?? null, '%'), note: 'DHT11 / DHT22', icon: Wind, tone: 'cyan' },
     { type: SensorType.WaterTemperature, label: language === 'vi' ? 'Nhiệt độ nước' : 'Water temperature', value: language === 'vi' ? 'Chưa tích hợp' : 'Not integrated', note: language === 'vi' ? 'Chưa có cảm biến DS18B20.' : 'No DS18B20 sensor is integrated.', icon: Droplets, tone: 'blue' },
@@ -330,27 +343,28 @@ export default function SensorsPage() {
               {timeRanges.map((range) => <button key={range} type="button" aria-pressed={timeFilter === range} onClick={() => setTimeFilter(range)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${timeFilter === range ? 'bg-primary text-white shadow-2xs' : 'text-muted hover:text-ink'}`}>{range}</button>)}
             </div>
             <button type="button" onClick={() => setHistoryRetry((value) => value + 1)} disabled={historyLoading} className="glass-button-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50"><RefreshCw className="size-3.5" />{language === 'vi' ? 'Làm mới' : 'Refresh'}</button>
-            <button type="button" onClick={exportCsv} disabled={!series?.points.length} className="glass-button-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50"><Download className="size-3.5" />CSV</button>
+            <button type="button" onClick={exportCsv} disabled={!displayedSeries?.points.length} className="glass-button-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50"><Download className="size-3.5" />CSV</button>
           </div>
         </div>
 
         <div className="relative min-h-[220px] flex items-center justify-center">
           {historyLoading ? <div role="status" className="flex items-center gap-2 text-xs text-muted"><span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />{language === 'vi' ? 'Đang tải lịch sử...' : 'Loading history...'}</div>
             : historyError ? <div role="alert" className="py-12 text-center text-xs text-rose-700"><p className="font-semibold">{language === 'vi' ? 'Không thể tải lịch sử cảm biến.' : 'Could not load sensor history.'}</p><button type="button" onClick={() => setHistoryRetry((value) => value + 1)} className="mt-2 underline font-semibold">{language === 'vi' ? 'Thử lại' : 'Retry'}</button></div>
-              : !series?.points.length ? <div className="py-12 text-center text-xs text-muted max-w-md"><Radio className="mx-auto size-8 text-muted/50 mb-2" /><p className="font-semibold text-ink">{activeSensorType === SensorType.SoilMoisture && telemetry?.soilMoisture == null ? (language === 'vi' ? 'Chưa hiệu chuẩn độ ẩm đất' : 'Soil moisture is not calibrated') : language === 'vi' ? 'Chưa có bản ghi dữ liệu cảm biến' : 'No sensor readings in this range'}</p><p className="text-[11px] mt-1">{activeSensorType === SensorType.SoilMoisture && telemetry?.soilMoisture == null ? (language === 'vi' ? 'Cần đo điểm khô và ẩm của đầu dò trước khi hiển thị phần trăm.' : 'Measure the probe’s dry and moist reference points before showing a percentage.') : language === 'vi' ? 'Dữ liệu sẽ xuất hiện khi thiết bị gửi số đo.' : 'Readings will appear when the device publishes telemetry.'}</p></div>
+              : !displayedSeries?.points.length ? <div className="py-12 text-center text-xs text-muted max-w-md"><Radio className="mx-auto size-8 text-muted/50 mb-2" /><p className="font-semibold text-ink">{activeSensorType === SensorType.SoilMoisture && !soilCalibration.enabled ? (language === 'vi' ? 'Chưa hiệu chuẩn độ ẩm đất' : 'Soil moisture is not calibrated') : language === 'vi' ? 'Chưa có bản ghi dữ liệu cảm biến' : 'No sensor readings in this range'}</p><p className="text-[11px] mt-1">{activeSensorType === SensorType.SoilMoisture && !soilCalibration.enabled ? (language === 'vi' ? 'Chỉ số đất bị ẩn cho đến khi có hiệu chuẩn hợp lệ và mốc thời gian áp dụng.' : 'Soil readings stay hidden until calibration and its effective time are configured.') : activeSensorType === SensorType.SoilMoisture ? (language === 'vi' ? 'Chưa có số đo sau thời điểm hiệu chuẩn được xác nhận.' : 'No readings exist after the verified calibration time.') : language === 'vi' ? 'Dữ liệu sẽ xuất hiện khi thiết bị gửi số đo.' : 'Readings will appear when the device publishes telemetry.'}</p></div>
                 : chart && <div className="w-full space-y-3">
                   {stats && (isWaterLevel
                     ? <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-surface px-3 py-1">{language === 'vi' ? `Thiếu nước: ${stats.hasLowWater ? 'Có' : 'Không'}` : `Low water: ${stats.hasLowWater ? 'Yes' : 'No'}`}</span><span className="rounded-full bg-surface px-3 py-1">{language === 'vi' ? `Đủ nước: ${stats.hasWater ? 'Có' : 'Không'}` : `Water available: ${stats.hasWater ? 'Yes' : 'No'}`}</span>{stats.hasMixedWaterIntervals && <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">{language === 'vi' ? 'Có giờ ghi nhận cả hai trạng thái; thứ tự chuyển đổi không xác định.' : 'Some hours contain both states; transition order is unknown.'}</span>}<span className="rounded-full bg-surface px-3 py-1">{language === 'vi' ? `Số mẫu: ${stats.sampleCount}` : `Samples: ${stats.sampleCount}`}</span></div>
-                    : <div className="flex flex-wrap gap-3 text-xs font-mono text-muted"><span>{language === 'vi' ? 'Trung bình:' : 'Avg:'} {formatNumber(stats.average, series.unit)}</span><span>{language === 'vi' ? 'Thấp nhất:' : 'Min:'} {formatNumber(stats.min, series.unit)}</span><span>{language === 'vi' ? 'Cao nhất:' : 'Max:'} {formatNumber(stats.max, series.unit)}</span><span>{language === 'vi' ? 'Số mẫu:' : 'Samples:'} {stats.sampleCount}</span></div>)}
+                    : <div className="flex flex-wrap gap-3 text-xs font-mono text-muted"><span>{language === 'vi' ? 'Trung bình:' : 'Avg:'} {formatNumber(stats.average, displayedSeries.unit)}</span><span>{language === 'vi' ? 'Thấp nhất:' : 'Min:'} {formatNumber(stats.min, displayedSeries.unit)}</span><span>{language === 'vi' ? 'Cao nhất:' : 'Max:'} {formatNumber(stats.max, displayedSeries.unit)}</span><span>{language === 'vi' ? 'Số mẫu:' : 'Samples:'} {stats.sampleCount}</span></div>)}
                   <div className="w-full overflow-hidden rounded-xl border border-line bg-canvas/50 p-2">
                     <svg role="img" aria-label={language === 'vi' ? 'Biểu đồ lịch sử cảm biến' : 'Sensor history chart'} viewBox={`0 0 ${chart.width} ${chart.height}`} className="w-full h-48 overflow-visible">
                       {!isWaterLevel && <><text x="4" y={chart.pad + 4} className="fill-current text-[10px] text-muted">{chart.high.toFixed(1)}</text><text x="4" y={chart.height - chart.pad} className="fill-current text-[10px] text-muted">{chart.low.toFixed(1)}</text></>}
                       {isWaterLevel && <><text x="4" y={chart.yOf(100) + 4} className="fill-current text-[10px] text-muted">{language === 'vi' ? 'Đủ nước' : 'Water'}</text><text x="4" y={chart.yOf(0) + 4} className="fill-current text-[10px] text-muted">{language === 'vi' ? 'Thiếu' : 'Low'}</text></>}
                       {chart.lineSegments.map((path, index) => <path key={index} d={path} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />)}
                       {chart.waterIntervals.map((interval, index) => <g key={index}><line x1={interval.x} x2={interval.x} y1={interval.yHigh} y2={interval.yLow} stroke="#d97706" strokeWidth="4" strokeDasharray="4 3" /><title>{language === 'vi' ? 'Có cả hai trạng thái trong giờ; thứ tự không xác định' : 'Both states occurred in this hour; order unknown'}</title></g>)}
+                      {chart.markers.map((marker) => <circle key={marker.timestampUtc} cx={marker.x} cy={marker.y} r="3.5" fill="#059669"><title>{`${formatTimestamp(marker.timestampUtc, language)} · ${isWaterLevel ? formatWaterState(marker.value, language) : formatNumber(marker.value, displayedSeries?.unit ?? '')}`}</title></circle>)}
                     </svg>
                   </div>
-                  {series.points.length > 0 && <div className="flex justify-between text-[10px] text-muted"><span>{formatTimestamp(series.points[0].timestampUtc, language)}</span><span>{formatTimestamp(series.points[series.points.length - 1].timestampUtc, language)}</span></div>}
+                  {displayedSeries.points.length > 0 && <div className="flex justify-between text-[10px] text-muted"><span>{formatTimestamp(displayedSeries.points[0].timestampUtc, language)}</span><span>{formatTimestamp(displayedSeries.points[displayedSeries.points.length - 1].timestampUtc, language)}</span></div>}
                 </div>}
         </div>
       </section>
