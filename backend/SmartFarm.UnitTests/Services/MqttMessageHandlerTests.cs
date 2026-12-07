@@ -76,7 +76,8 @@ public sealed class MqttMessageHandlerTests
             {
                 Id = commandId,
                 DeviceId = device.Id,
-                Status = currentStatus
+                Status = currentStatus,
+                ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(1)
             });
         commands.Setup(service => service.AcknowledgeCommandAsync(commandId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(() =>
@@ -119,11 +120,70 @@ public sealed class MqttMessageHandlerTests
         commands.Verify(service => service.CompleteCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("Acknowledged")]
+    [InlineData("Completed")]
+    [InlineData("Failed")]
+    public async Task ExpiredPendingCommand_IgnoresLateDeviceReport(string status)
+    {
+        var now = DateTimeOffset.UtcNow.AddMinutes(2);
+        var device = new Device(Guid.NewGuid(), "ESP32_EXPIRED-01", "Test device", now.AddMinutes(-5));
+        var (handler, _, _, notifier, commands) = CreateHandler(device, new FixedTimeProvider(now));
+        var commandId = Guid.NewGuid();
+        commands.Setup(service => service.GetByIdAsync(commandId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeviceCommandDto
+            {
+                Id = commandId,
+                DeviceId = device.Id,
+                Status = CommandStatus.Pending,
+                CreatedAtUtc = now.AddMinutes(-2),
+                ExpiresAtUtc = now.AddMinutes(-1)
+            });
+        var payload = $$"""{"commandId":"{{commandId}}","status":"{{status}}"}""";
+
+        await handler.HandleAsync($"smartfarm/device/{device.DeviceCode}/ack",
+            System.Text.Encoding.UTF8.GetBytes(payload), CancellationToken.None);
+
+        commands.Verify(service => service.AcknowledgeCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(service => service.CompleteCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(service => service.FailCommandAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        notifier.Verify(service => service.NotifyCommandStatusAsync(It.IsAny<Guid>(), It.IsAny<DeviceCommandDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CompletionAfterExpiry_IsAllowedOnlyWhenAcknowledgedBeforeExpiry()
+    {
+        var now = DateTimeOffset.UtcNow.AddMinutes(2);
+        var device = new Device(Guid.NewGuid(), "ESP32_ACKED-01", "Test device", now.AddMinutes(-5));
+        var (handler, _, _, notifier, commands) = CreateHandler(device, new FixedTimeProvider(now));
+        var commandId = Guid.NewGuid();
+        var expires = now.AddMinutes(-1);
+        commands.Setup(service => service.GetByIdAsync(commandId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeviceCommandDto
+            {
+                Id = commandId,
+                DeviceId = device.Id,
+                Status = CommandStatus.Acknowledged,
+                CreatedAtUtc = now.AddMinutes(-3),
+                ExpiresAtUtc = expires,
+                AcknowledgedAtUtc = expires.AddSeconds(-1)
+            });
+        commands.Setup(service => service.CompleteCommandAsync(commandId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeviceCommandDto { Id = commandId, DeviceId = device.Id, Status = CommandStatus.Completed });
+
+        await handler.HandleAsync($"smartfarm/device/{device.DeviceCode}/ack",
+            System.Text.Encoding.UTF8.GetBytes($$"""{"commandId":"{{commandId}}","status":"Completed"}"""), CancellationToken.None);
+
+        commands.Verify(service => service.CompleteCommandAsync(commandId, It.IsAny<CancellationToken>()), Times.Once);
+        notifier.Verify(service => service.NotifyCommandStatusAsync(device.OwnerId,
+            It.Is<DeviceCommandDto>(updated => updated.Status == CommandStatus.Completed), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private static (MqttMessageHandler Handler,
         Mock<IDeviceRepository> Devices,
         Mock<ISensorService> Sensors,
         Mock<ISensorHubNotifier> Notifier,
-        Mock<IDeviceCommandService> Commands) CreateHandler(Device device)
+        Mock<IDeviceCommandService> Commands) CreateHandler(Device device, TimeProvider? timeProvider = null)
     {
         var devices = new Mock<IDeviceRepository>();
         var sensors = new Mock<ISensorService>();
@@ -158,7 +218,7 @@ public sealed class MqttMessageHandlerTests
         });
         var scopeFactory = new TestScopeFactory(provider);
         var handler = new MqttMessageHandler(scopeFactory, NullLogger<MqttMessageHandler>.Instance,
-            new DeviceStatusSynchronization());
+            new DeviceStatusSynchronization(), timeProvider);
         return (handler, devices, sensors, notifier, commands);
     }
 
@@ -173,6 +233,11 @@ public sealed class MqttMessageHandlerTests
     private sealed class TestScopeFactory(IServiceProvider serviceProvider) : IServiceScopeFactory
     {
         public IServiceScope CreateScope() => new TestScope(serviceProvider);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     private sealed class TestScope(IServiceProvider serviceProvider) : IServiceScope, IAsyncDisposable

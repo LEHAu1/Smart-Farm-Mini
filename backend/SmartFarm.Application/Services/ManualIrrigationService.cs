@@ -54,13 +54,25 @@ public sealed class ManualIrrigationService : IManualIrrigationService
                 throw Error("IDEMPOTENCY_KEY_REUSED", "The idempotency key was already used for another operation.", 409);
             var existingSession = await _repository.GetSessionAsync(existing.IrrigationLogId.Value, deviceId, cancellationToken);
             if (existingSession is null) throw Error("SESSION_NOT_FOUND", "The associated irrigation session is missing.", 409);
+            if (IsExpiredPendingStart(existing, existingSession, _timeProvider.GetUtcNow()))
+                throw ReconciliationRequired();
             return Map(existing, existingSession, request.DurationSeconds);
         }
 
-        EnsureEnabled();
         var now = _timeProvider.GetUtcNow();
         var activeSession = await _repository.GetCurrentSessionAsync(deviceId, cancellationToken);
-        if (activeSession is not null) throw Error("IRRIGATION_ALREADY_ACTIVE", "An irrigation session is already active or awaiting acknowledgement.", 409);
+        if (activeSession is not null)
+        {
+            if (activeSession.Status == IrrigationStatus.StartPending)
+            {
+                var pendingStart = await _repository.GetSessionCommandAsync(activeSession.Id, "START_PUMP", cancellationToken);
+                if (pendingStart is not null && IsExpiredPendingStart(pendingStart, activeSession, now))
+                    throw ReconciliationRequired();
+            }
+            throw Error("IRRIGATION_ALREADY_ACTIVE", "An irrigation session is already active or awaiting acknowledgement.", 409);
+        }
+
+        EnsureEnabled();
 
         var water = await _readings.GetLatestByDeviceIdAndSensorTypeAsync(deviceId, SensorType.WaterLevel, cancellationToken);
         var heartbeatFresh = device.LastSeenAtUtc is { } seen && seen <= now && now - seen <= TimeSpan.FromSeconds(MaximumTelemetryAgeSeconds);
@@ -187,6 +199,15 @@ public sealed class ManualIrrigationService : IManualIrrigationService
         try { return JsonDocument.Parse(payload ?? "{}").RootElement.TryGetProperty("durationSeconds", out var value) ? value.GetInt32() : 0; }
         catch (JsonException) { return 0; }
     }
+
+    private static bool IsExpiredPendingStart(DeviceCommand command, IrrigationLog session, DateTimeOffset nowUtc) =>
+        session.Status == IrrigationStatus.StartPending && command.Action == "START_PUMP" &&
+        command.Status == CommandStatus.Pending && nowUtc >= command.ExpiresAtUtc;
+
+    private static ManualIrrigationException ReconciliationRequired() => Error(
+        "IRRIGATION_RECONCILIATION_REQUIRED",
+        "The start command expired without a conclusive device report. The session remains safety-blocking because pump state is unknown; reconcile device state before another start.",
+        409);
 
     private static void ValidateIdentity(Guid ownerId, Guid deviceId, Guid key)
     {

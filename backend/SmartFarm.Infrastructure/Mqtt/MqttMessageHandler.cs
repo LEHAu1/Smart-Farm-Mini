@@ -25,16 +25,19 @@ namespace SmartFarm.Infrastructure.Mqtt
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<MqttMessageHandler> _logger;
         private readonly DeviceStatusSynchronization _deviceStatusSynchronization;
+        private readonly TimeProvider _timeProvider;
         private readonly SemaphoreSlim _acknowledgementLock = new(1, 1);
 
         public MqttMessageHandler(
             IServiceScopeFactory scopeFactory,
             ILogger<MqttMessageHandler> logger,
-            DeviceStatusSynchronization deviceStatusSynchronization)
+            DeviceStatusSynchronization deviceStatusSynchronization,
+            TimeProvider? timeProvider = null)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;
             _deviceStatusSynchronization = deviceStatusSynchronization;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         public async Task HandleAsync(string topic, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
@@ -63,7 +66,7 @@ namespace SmartFarm.Infrastructure.Mqtt
                 }
 
                 wasOnline = device.IsOnline;
-                device.MarkOnline(DateTimeOffset.UtcNow);
+                device.MarkOnline(_timeProvider.GetUtcNow());
                 await devices.UpdateAsync(device, cancellationToken);
                 await devices.SaveChangesAsync(cancellationToken);
 
@@ -210,6 +213,28 @@ namespace SmartFarm.Infrastructure.Mqtt
             {
                 _logger.LogWarning("Ignoring acknowledgement for unknown command {CommandId} on device {DeviceId}.",
                     message.CommandId, deviceId);
+                return;
+            }
+
+            var nowUtc = _timeProvider.GetUtcNow();
+            if (existing.Status == CommandStatus.Pending && nowUtc >= existing.ExpiresAtUtc)
+            {
+                _logger.LogWarning("Ignoring late acknowledgement for expired pending command {CommandId}.", message.CommandId);
+                return;
+            }
+
+            if (status == CommandStatus.Completed &&
+                (existing.Status != CommandStatus.Acknowledged || !existing.AcknowledgedAtUtc.HasValue ||
+                 existing.AcknowledgedAtUtc.Value > existing.ExpiresAtUtc))
+            {
+                _logger.LogWarning("Ignoring command completion without an acknowledgement recorded before expiry for command {CommandId}.", message.CommandId);
+                return;
+            }
+
+            if (status == CommandStatus.Failed && existing.Status == CommandStatus.Acknowledged &&
+                (!existing.AcknowledgedAtUtc.HasValue || existing.AcknowledgedAtUtc.Value > existing.ExpiresAtUtc))
+            {
+                _logger.LogWarning("Ignoring command failure without an acknowledgement recorded before expiry for command {CommandId}.", message.CommandId);
                 return;
             }
 
