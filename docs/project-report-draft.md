@@ -12,7 +12,7 @@
 
 Smart Farm Mini là hệ thống IoT quy mô nhỏ để thu thập dữ liệu cảm biến, lưu lịch sử, theo dõi cảnh báo và hiển thị số liệu trên Dashboard. ESP32 gửi telemetry qua MQTT đến ASP.NET Core Web API. Backend xác thực dữ liệu, lưu SensorReading bằng Entity Framework Core/SQL Server, rồi phát cập nhật tới trình duyệt qua SignalR. Frontend React/TypeScript cung cấp xác thực, quản lý thiết bị, Dashboard, Sensors, Alerts, Irrigation và camera monitoring.
 
-Các checkpoint HIL trước đây đã xác nhận telemetry từ ESP32, broker, backend, SQL và Dashboard đối với nhiệt độ/độ ẩm không khí cùng trạng thái phao. Tổng hợp lịch sử theo giờ và cảnh báo telemetry có kiểm thử tự động và bằng chứng vận hành. Candidate hiện tại có migration thứ 11 cho lịch sử đánh giá tưới tự động, bounded dry-run worker, history API và giao diện lịch sử. Worker và control vẫn tắt mặc định; bằng chứng isolated runtime hiện có dùng dữ liệu synthetic, không chứng minh telemetry phần cứng, Browser acceptance hoặc tưới vật lý. Sprint 5A bổ sung camera software MVP và firmware tham chiếu; camera vật lý chưa xác minh. YL-69 hiện chỉ cung cấp ADC thô, chưa hiệu chuẩn theo đất. ACTUATOR_CONTROL vẫn NO-GO.
+Các checkpoint HIL trước đây đã xác nhận telemetry từ ESP32, broker, backend, SQL và Dashboard đối với nhiệt độ/độ ẩm không khí cùng trạng thái phao. Tổng hợp lịch sử theo giờ và cảnh báo telemetry có kiểm thử tự động và bằng chứng vận hành. Candidate hiện tại có migration thứ 11 cho lịch sử đánh giá tưới tự động, bounded dry-run worker, history API và giao diện lịch sử. Phase 3 bổ sung Browser MCP acceptance đã đăng nhập trên runtime cô lập với dữ liệu synthetic, gồm dashboard, sensors, alerts, camera test provider và irrigation dry-run; đây không phải xác nhận telemetry mới từ ESP32, camera vật lý hoặc tưới vật lý. Worker và control vẫn tắt mặc định. Sprint 5A bổ sung camera software MVP và firmware tham chiếu; camera vật lý chưa xác minh. YL-69 hiện chỉ cung cấp ADC thô, chưa hiệu chuẩn theo đất. ACTUATOR_CONTROL vẫn NO-GO.
 
 **Từ khóa:** IoT, ESP32, MQTT, ASP.NET Core, SQL Server, SignalR, telemetry, cảnh báo, camera.
 
@@ -35,7 +35,7 @@ Theo dõi cây trồng thủ công khó phát hiện biến động môi trườ
 
 **Có bằng chứng:** auth, device management, telemetry MQTT, SQL persistence, SignalR, Dashboard, sensor history/aggregates, alerts; camera API/UI/software và firmware reference đã build.
 
-**Chưa nghiệm thu:** SoilMoisture đã hiệu chuẩn; WaterTemperature vật lý; camera stream vật lý; Browser acceptance; automatic irrigation trên telemetry/calibration thật; bơm/relay thật.
+**Chưa nghiệm thu:** SoilMoisture đã hiệu chuẩn; WaterTemperature vật lý; camera stream vật lý; telemetry mới từ thiết bị trong Phase 3; automatic irrigation trên telemetry/calibration thật; bơm/relay thật. Browser software acceptance trên dữ liệu synthetic đã PASS riêng tại Phase 3.
 
 **Ngoài phạm vi:** nhận diện bệnh cây bằng AI, time-lapse, continuous video recording, triển khai camera công khai.
 
@@ -45,7 +45,7 @@ Theo dõi cây trồng thủ công khó phát hiện biến động môi trườ
 
 | ID | Yêu cầu | Bằng chứng hiện có |
 |---|---|---|
-| FR-01 | Đăng ký/đăng nhập và API được bảo vệ | Backend tests và Browser acceptance trước đây; cần acceptance cuối cùng theo ngày nộp. |
+| FR-01 | Đăng ký/đăng nhập và API được bảo vệ | Backend tests; Phase 3 Browser MCP xác nhận đăng ký, fresh login, session sau refresh, logout và redirect route được bảo vệ trên fixture cô lập. |
 | FR-02 | Quản lý thiết bị thuộc tài khoản | API/UI và test authorization/ownership. |
 | FR-03 | Nhận telemetry, kiểm tra contract và lưu reading | HIL trước đây PASS cho AirTemperature, AirHumidity, WaterLevel; duplicate message đã được test E2E trước đó. |
 | FR-04 | Cập nhật Dashboard realtime, giữ dữ liệu sau reload | HIL/Browser checkpoint trước đây PASS. |
@@ -159,7 +159,7 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 
 - Backend automated regression: **320 passed, 25 skipped, 0 failed** trên source integration. Hai mươi lăm test SQL opt-in bị skip trong full suite này; independent QA chạy **38/38** focused tests và **2/2** SQL tests riêng cho safety fixes.
 - SQL integration: developer **3/3**, independent QA rerun **2/2** cho round-robin/wraparound, 250 ended sessions và concurrent rule enable trên LocalDB disposable. Không dùng `SmartFarmMiniDb`; đây không phải deployment lên database dùng chung.
-- Frontend: lượt full suite với worker giới hạn **146/146 PASS**, typecheck/build PASS. Lượt mặc định concurrency trước đó có 3 lỗi do timeout/assertion dưới tải; rerun giới hạn worker đạt. Browser MCP thực tế xác nhận Login/Register render, empty-login validation và unauthenticated Dashboard redirect. Chưa đăng nhập nên không có authenticated Dashboard/realtime proof.
+- Frontend: lượt full suite với worker giới hạn **146/146 PASS**, typecheck/build PASS. Lượt mặc định concurrency trước đó có 3 lỗi do timeout/assertion dưới tải; rerun giới hạn worker đạt. Phase 3 Browser MCP xác nhận authenticated dashboard, sensors/history, alerts, camera synthetic provider, irrigation dry-run, refresh persistence, logout/protected route và owner isolation trên disposable fixture. Dữ liệu readings/alert là synthetic SQL fixture; không có MQTT ingestion hay realtime sensor event trong lần này.
 - Isolated hosted runtime: exact DB `SmartFarmPhase2Runtime_20261207_A4B8C2`, 11 migration records, DB Ready, MQTT Disabled, command creation/dispatch false, ACK filter blank. API acceptance ghi nhận 4 test users, 2 devices, 1 rule, 6 dry-run evaluations, 0 commands, 0 sensor readings, 1 synthetic camera/snapshot. Cả 6 evaluations đều `IsDryRun=1, CommandCreated=0`. Auth/register-login-me, ownership denial, sensors/alerts empty-state, dashboard, rule/history/pagination, manual/pump rejection (409), camera synthetic snapshot/JPEG/MJPEG đều được smoke-test.
 - Worker được bật riêng trong Testing runtime với `DryRun=true`; đây không phải Development default hay real telemetry acceptance. Appsettings mặc định evaluation OFF. Dry-run worker chỉ persist evaluation history, không tạo command.
 
@@ -175,17 +175,17 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 
 ### Phần chưa có bằng chứng runtime/phần cứng
 
-Browser MCP có partial UI evidence trên candidate: Login/Register render, form validation và protected-route redirect; chưa có login session để xác minh authenticated Dashboard. Console còn Google OAuth origin 403, THREE.Clock deprecation và scene-font CORS. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering. Final source regression đã chạy trên candidate `da25b4f`; không còn regression suite nào pending trong phạm vi source.
+Phase 3 Browser MCP có authenticated UI evidence trên runtime cô lập, với thiết bị, readings, alert và camera provider được gắn nhãn synthetic. Google OAuth origin allow-list tiếp tục trả 403; font CORS từ scene iframe còn lại nhưng không làm trắng trang hoặc chặn email/password login trong acceptance. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering. Regression của Phase 3 chạy trên nhánh integration/deadline-delivery; không suy rộng kết quả đó thành trạng thái một nhánh khác.
 
 Các kết quả HIL telemetry, SignalR, Dashboard, alert/aggregation và refresh persistence trong báo cáo Sprint 4 là bằng chứng lịch sử đã nghiệm thu; không phải lượt chạy lại trong Sprint 5. Chỉ các kết quả có report và revision cụ thể mới được dùng làm evidence trước khi nộp.
 ## 12. Hạn chế và hướng phát triển
 
-Camera software API đã chạy trong môi trường cô lập với synthetic provider, nhưng chưa có Browser acceptance hoặc camera vật lý. Soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp. Manual irrigation workflow là phần mềm fail-closed nhưng chưa được chấp thuận vận hành thật; trạng thái mơ hồ cần được đối soát thủ công. Automatic irrigation có migration, evaluator, opt-in worker, history API/UI ở chế độ dry-run; mặc định worker tắt, và không có bằng chứng evaluation trên dữ liệu vật lý hoặc actuator. Không hạng mục nào trong số này chứng minh actuator vật lý hoạt động.
+Camera software API và authenticated Browser UI đã chạy trong môi trường cô lập với synthetic provider, nhưng camera vật lý chưa được xác minh. Soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp. Manual irrigation workflow là phần mềm fail-closed nhưng chưa được chấp thuận vận hành thật; trạng thái mơ hồ cần được đối soát thủ công. Automatic irrigation có migration, evaluator, opt-in worker, history API/UI ở chế độ dry-run; mặc định worker tắt, và không có bằng chứng evaluation trên dữ liệu vật lý hoặc actuator. Không hạng mục nào trong số này chứng minh actuator vật lý hoạt động.
 
-Hướng tiếp theo trước ngày nộp: khôi phục Browser MCP nếu cần Browser acceptance; thu ADC mẫu đất khô/ẩm có kiểm soát; xác minh camera phần cứng sau phê duyệt flash riêng; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
+Hướng tiếp theo trước ngày nộp: thu ADC mẫu đất khô/ẩm có kiểm soát; xác minh camera phần cứng sau phê duyệt flash riêng; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
 ## 13. Kết luận
 
-Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Camera software MVP đã có runtime API evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator đã có regression evidence nhưng các command flags hiện tắt. Candidate có source và isolated runtime evidence cho automatic evaluation history ở chế độ dry-run; worker mặc định tắt và Browser proof chưa có. Soil calibration, camera vật lý, automatic irrigation với sensor thật và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.
+Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Phase 3 bổ sung authenticated Browser runtime evidence cho phần mềm trên dữ liệu synthetic; không thay thế kiểm thử sensor realtime. Camera software MVP có API và UI evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator có regression evidence nhưng các command flags hiện tắt. Candidate có source và isolated runtime evidence cho automatic evaluation history ở chế độ dry-run; worker mặc định tắt. Soil calibration, camera vật lý, automatic irrigation với sensor thật và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.
 ## 14. Sơ đồ bổ sung theo source tích hợp
 
 Các sơ đồ dưới đây mô tả software path hiện có. Camera provider có thể synthetic; phần actuator/automatic evaluation chưa được xác minh vật lý. Sơ đồ không hàm ý các cờ điều khiển đang bật.

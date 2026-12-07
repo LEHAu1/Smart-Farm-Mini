@@ -172,9 +172,9 @@ public sealed class MqttCommandLeaseSqlServerIntegrationTests : IClassFixture<Sq
         Assert.Equal(11, historyBeforeNoOp.Length);
         await writeContext.Database.MigrateAsync();
         Assert.Equal(historyBeforeNoOp, (await writeContext.Database.GetAppliedMigrationsAsync()).ToArray());
-        Assert.Equal(1, await writeContext.IrrigationRules.CountAsync());
-        Assert.Equal(0, await writeContext.SensorReadings.CountAsync());
-        Assert.Equal(0, await writeContext.DeviceCommands.CountAsync());
+        Assert.Equal(1, await writeContext.IrrigationRules.CountAsync(rule => rule.DeviceId == deviceId));
+        Assert.Equal(0, await writeContext.SensorReadings.CountAsync(reading => reading.DeviceId == deviceId));
+        Assert.Equal(0, await writeContext.DeviceCommands.CountAsync(command => command.DeviceId == deviceId));
 
         var page = await repository.GetEvaluationsPageAsync(deviceId, 1, 20);
         Assert.Equal(1, page.TotalCount);

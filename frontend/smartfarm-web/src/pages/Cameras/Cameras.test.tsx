@@ -83,9 +83,13 @@ describe('camera detail and snapshots', () => {
 
   it('labels synthetic detail images as test data only', async () => {
     get.mockResolvedValue({ ...camera, providerType: 'SyntheticTest' });
+    getStatus.mockResolvedValue({ cameraId: 'cam-1', connectionStatus: 'Offline' });
     renderDetail();
     expect(await screen.findByText(/Ảnh và luồng tổng hợp chỉ dùng kiểm thử/)).toBeTruthy();
     expect(screen.getByText('Nguồn camera tổng hợp · KIỂM THỬ')).toBeTruthy();
+    expect(screen.getByText(/Nguồn kiểm thử có thể phát ảnh tổng hợp/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Xem trực tiếp camera' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Chụp ảnh' })).toHaveProperty('disabled', false);
   });
 
   it('captures on explicit request and retrieves snapshot bytes only when preview is opened', async () => {

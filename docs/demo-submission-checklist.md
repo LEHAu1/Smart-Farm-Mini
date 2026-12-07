@@ -10,7 +10,7 @@
 3. Kiến trúc: ESP32 → MQTT broker → ASP.NET Core → SQL Server → REST/SignalR → React.
 4. Hardware demo: ESP32 DevKit, DHT11, phao, YL-69 raw ADC; nêu soil chưa hiệu chuẩn, WaterTemperature chưa có phần cứng.
 5. Backend/database: Clean Architecture, auth/owner scope, telemetry persistence, aggregate/alerts.
-6. Giao diện: Login, Dashboard, Devices, Sensors, Alerts; camera chỉ trình bày software/synthetic nếu có nhãn rõ, Browser proof hiện chưa có.
+6. Giao diện: Login, Dashboard, Devices, Sensors, Alerts và camera synthetic đã có authenticated Browser MCP evidence trên fixture; gắn nhãn rõ, không trình bày là hardware.
 7. MQTT/SignalR: topic/payload, QoS 1 và realtime.
 8. Camera software: private provider proxy, snapshots; build evidence không đồng nghĩa camera thật hoạt động.
 9. Irrigation: rule/log/command software hiện có; pump controls disabled; physical control NO-GO.
@@ -26,7 +26,7 @@
 | 2:30–3:30 | Sensor readings/history | AirTemperature/AirHumidity và WaterLevel nhị phân; SoilMoisture chưa hiệu chuẩn. |
 | 3:30–4:15 | Realtime và persistence | Chờ một telemetry cycle thật, chỉ nói realtime nếu quan sát được; refresh chứng minh dữ liệu đã lưu. |
 | 4:15–5:00 | Alerts | Mở alerts hiện có; không tạo fake alert. Nêu resolution/recovery theo dữ liệu thật. |
-| 5:00–5:45 | Camera software | Browser MCP proof hiện chưa có. Chỉ trình bày sanitized isolated runtime/API evidence; synthetic provider/JPEG/MJPEG phải được gắn nhãn test, không trình bày là camera vật lý. |
+| 5:00–5:45 | Camera software | Có Browser MCP proof cho synthetic test provider, snapshot và preview trên fixture. Gắn nhãn synthetic/test; không trình bày là camera vật lý hoặc continuous stream. |
 | 5:45–6:30 | Irrigation software safety | Có thể trình bày dry-run evaluation/history bằng dữ liệu test có nhãn; worker/control mặc định tắt, không bấm Start/Stop và không tạo command. Giải thích physical watering chưa xác minh. |
 | 6:30–7:00 | Hạn chế và kết luận | Soil calibration, camera vật lý, automatic evaluation trên sensor thật và actuator chưa được nghiệm thu; ACTUATOR_CONTROL NO-GO. |
 
@@ -47,7 +47,7 @@
 - [ ] Dashboard và sensor timestamps.
 - [ ] Sensors history/aggregate chart.
 - [ ] Alerts list/summary/filter.
-- [ ] Camera list/detail chỉ sau Browser acceptance; nhãn synthetic rõ.
+- [x] Camera list/detail đã được kiểm tra bằng Browser MCP với nhãn synthetic/test rõ; camera vật lý vẫn chưa xác minh.
 - [ ] Test summary/CI và SQL fixture evidence, không kèm dữ liệu cá nhân.
 - [ ] Mỗi ảnh ghi ngày giờ, source revision, test environment và người xác nhận.
 - [ ] Không đưa JWT, refresh token, credentials, private camera image hay database backup vào Git/report.
@@ -56,27 +56,27 @@
 
 | Hạng mục | Trạng thái gần nhất | Evidence cần gắn | Ghi chú |
 |---|---|---|---|
-| Auth/protected routes | Phase 2 Browser MCP: Login/Register render, empty-form validation và unauthenticated redirect PASS; fresh login chưa chạy | Browser MCP screenshot/snapshot; cần test-account login để xác nhận Dashboard | Không quay password/token. |
+| Auth/protected routes | Phase 3 Browser MCP PASS trên fixture: đăng ký, fresh login, dashboard session sau refresh, logout/protected redirect | `.ai/SMARTFARM_DEADLINE_DELIVERY_PHASE3_REPORT.md`; dashboard screenshot | Không quay password/token. |
 | DHT11/float telemetry | HIL PASS tại Sprint 4 checkpoint | Serial + broker/backend/SQL/UI timestamps | Không nói đã chạy lại Sprint 5. |
 | Soil calibration | NOT VERIFIED | ADC khô và đất ẩm đo thực tế | Ngâm probe trong nước không thay hiệu chuẩn đất. |
 | WaterTemperature | NOT IMPLEMENTED trong demo hardware | BOM + source | Không trình bày số giả lập là sensor thật. |
 | History/aggregation | PASS theo Sprint 4 evidence | API/SQL comparison + UI | Nêu giới hạn range và UTC semantics. |
 | Alerts | PASS theo Sprint 4 evidence | worker logs + SQL/UI | Ghi rõ source revision. |
-| Camera API/UI | Isolated runtime PASS với synthetic provider; API auth/owner checks và snapshot/JPEG/MJPEG PASS; authenticated camera Browser check chưa chạy | sanitized isolated runtime evidence; chưa có camera UI Browser evidence | Không tương đương camera vật lý; không ghi Browser PASS. |
+| Camera API/UI | Phase 3 Browser MCP PASS cho UI và synthetic provider; snapshot/preview và stream một frame đã quan sát | `.ai/SMARTFARM_DEADLINE_DELIVERY_PHASE3_REPORT.md`; camera screenshot | Không tương đương camera vật lý hay continuous stream. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
 | Camera physical | NOT VERIFIED | board/stream test sau approval flash | Operator xác nhận có ESP32-CAM và programmer; chưa flash/test. |
 | Manual irrigation software | Workflow bounded fail-closed đã tích hợp; focused 26/26 và QA độc lập 97/97 PASS; SQL concurrency 1/1 | test output, SQL disposable fixture, source revision | Không xác minh phần cứng; flags vẫn tắt. |
-| Automatic irrigation | Source candidate `da25b4f` có rule CRUD, bounded opt-in worker, owner-scoped paginated history API/UI; isolated Testing runtime có 6 dry-run evaluations. Default EvaluationEnabled=false, DryRun=true; chưa có authenticated Browser hoặc sensor/actuator acceptance. | Backend 320 passed/25 skipped; focused QA 38/38; SQL targeted developer 3/3 và independent 2/2; runtime SQL xác nhận 6 rows `IsDryRun=1, CommandCreated=0` và 0 DeviceCommands | Software dry-run, không chứng minh telemetry sensor thật, authenticated Browser acceptance, multi-instance fairness hoặc tưới vật lý. Soil calibration chưa verified. |
+| Automatic irrigation | Source candidate `da25b4f` có rule CRUD, bounded opt-in worker, owner-scoped paginated history API/UI; isolated Testing runtime có 6 dry-run evaluations. Phase 3 Browser MCP đã smoke-test history và giao diện dry-run trên fixture; default EvaluationEnabled=false, DryRun=true; chưa có sensor/actuator acceptance. | Backend 320 passed/25 skipped; focused QA 38/38; SQL targeted developer 3/3 và independent 2/2; runtime SQL xác nhận 6 rows `IsDryRun=1, CommandCreated=0` và 0 DeviceCommands; Phase 3 browser report | Software dry-run, không chứng minh telemetry sensor thật, multi-instance fairness hoặc tưới vật lý. Soil calibration chưa verified. |
 | Pump/relay physical | NO-GO | bench evidence và approval riêng | Không thao tác trong demo telemetry-only. |
 
-### Evidence hiện tại trên candidate `da25b4f`
+### Evidence nền trên candidate `da25b4f` (trước Phase 3)
 
 - Backend: **320 passed, 25 skipped, 0 failed**; 25 SQL opt-in tests skipped. Independent focused QA **38/38**; disposable SQL tests developer **3/3**, independent **2/2**.
-- Frontend: **146/146 PASS** with maxWorkers=4, typecheck/build PASS. Browser MCP UI smoke: Login/Register render, empty login invalid, `/dashboard` redirects to login. No authenticated Dashboard proof.
+- Frontend: **146/146 PASS** with maxWorkers=4, typecheck/build PASS. Browser MCP khi đó mới xác nhận login/register render, empty login invalid và unauthenticated redirect. Phase 3 authenticated acceptance được báo cáo riêng, trên branch/runtime fixture khác.
 - Isolated runtime: DB Ready, MQTT Disabled, command creation/dispatch false, ACK off; 11 migration history rows, no EF model drift. Counts: 4 users, 2 devices, 1 rule, 6 evaluations, 0 commands, 0 sensor readings, 1 synthetic camera and snapshot. All evaluations dry-run with no command.
 - API paths: registration/login/me, device ownership denial, Dashboard, empty Sensors/Alerts, rule create/toggle/history/pagination, manual/pump reject 409, synthetic camera snapshot/JPEG/MJPEG PASS.
-- Vite HTTP smoke: `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` HTTP 200; module config pinned to test Backend 5291. Browser MCP separately captured Login and inspected Register; protected Dashboard redirect verified. Google OAuth origin 403, iframe font CORS and THREE.Clock warnings remain.
+- Vite HTTP smoke: `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` HTTP 200; module config pinned to test Backend 5291. Google OAuth origin 403, iframe font CORS and THREE.Clock warnings were noted then. Phase 3 recorded OAuth-origin 403 and font CORS; no white-screen crash in inspected pages.
 
 ## 5. Hardware/component inventory
 
@@ -101,7 +101,7 @@
 - [ ] Đối chiếu ERD với migration/schema hiện hành.
 - [ ] Chỉ chèn screenshot đã được phép và redact dữ liệu cá nhân.
 - [ ] Cập nhật manual/automatic irrigation status sau tích hợp; ghi riêng source, automated tests, isolated runtime và physical evidence.
-- [ ] Cập nhật Browser/camera/hardware status bằng evidence mới.
+- [x] Cập nhật Browser/camera/hardware status bằng Phase 3 evidence; physical camera vẫn pending.
 - [ ] Ghi limitations, test skipped và blockers.
 - [ ] Chạy regression cuối phù hợp source revision.
 - [ ] Quét secrets, token, database files, test artifacts, private camera images trước nộp.
@@ -114,5 +114,5 @@
 - Software feature freeze: 09/12 buổi tối.
 - Code freeze target: 10/12 12:00 Asia/Saigon.
 - Submission deadline: 11/12.
-- Hardware blockers: soil ADC samples cho khô/ẩm; camera vật lý/stream; edge-safe pump/relay acceptance. Không có Browser proof trên candidate hiện tại.
+- Hardware blockers: soil ADC samples cho khô/ẩm; camera vật lý/stream; edge-safe pump/relay acceptance. Phase 3 Browser proof chỉ áp dụng cho authenticated software acceptance với dữ liệu synthetic.
 - Chính sách demo: ưu tiên monitoring software ổn định và nêu hạn chế trung thực; không vượt safety gate hoặc tạo kết quả giả.

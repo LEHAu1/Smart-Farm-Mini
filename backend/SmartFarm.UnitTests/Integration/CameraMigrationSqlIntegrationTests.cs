@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using SmartFarm.Domain.Entities;
+using SmartFarm.Domain.Enums;
 using SmartFarm.Infrastructure.Identity;
 using SmartFarm.Infrastructure.Persistence.Data;
 
@@ -15,6 +16,9 @@ namespace SmartFarm.UnitTests.Integration;
 /// </summary>
 public sealed class CameraMigrationSqlIntegrationTests
 {
+    private const string HistoricalMigration = "20261204120000_AddTelemetryAlertResolutionAndActiveIndex";
+    private const string CameraMigration = "20261205100738_AddCameraMonitoring";
+
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
 
     public CameraMigrationSqlIntegrationTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
@@ -41,8 +45,8 @@ public sealed class CameraMigrationSqlIntegrationTests
 
         Assert.Equal(databaseName, await context.Database.SqlQueryRaw<string>("SELECT DB_NAME() AS [Value]").SingleAsync());
         var applied = await context.Database.GetAppliedMigrationsAsync();
-        Assert.Equal(9, applied.Count());
-        Assert.Contains(applied, migration => migration.EndsWith("_AddCameraMonitoring", StringComparison.Ordinal));
+        Assert.Equal(11, applied.Count());
+        Assert.Contains(applied, migration => migration == CameraMigration);
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.CameraSnapshots', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_Cameras_Devices_AssociatedDeviceId_OwnerId') THEN 1 ELSE 0 END AS bit)"));
 
@@ -77,11 +81,71 @@ public sealed class CameraMigrationSqlIntegrationTests
         }
 
         var migrations = context.Database.GetService<IMigrator>();
-        var prior = applied.ElementAt(applied.Count() - 2);
+        var appliedMigrations = applied.ToArray();
+        var cameraMigrationIndex = Array.FindIndex(
+            appliedMigrations,
+            migration => migration == CameraMigration);
+        Assert.True(cameraMigrationIndex > 0, "The camera migration must have a prior migration to roll back to.");
+        var prior = appliedMigrations[cameraMigrationIndex - 1];
         await migrations.MigrateAsync(prior);
         Assert.False(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+        Assert.True(await context.Users.AsNoTracking().AnyAsync(user => user.Id == ownerId));
+        Assert.Equal("CAMERA-SQL-OWNER-A", await context.Devices.AsNoTracking()
+            .Where(device => device.Id == deviceId)
+            .Select(device => device.DeviceCode)
+            .SingleAsync());
         await migrations.MigrateAsync();
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+    }
+
+    [CameraSqlFact]
+    public async Task UpgradeFromEightMigrationSchemaPreservesDeviceAndReadings()
+    {
+        var databaseName = "SmartFarmMini_UpgradeTest_" + Guid.NewGuid().ToString("N");
+        _output.WriteLine($"Disposable LocalDB upgrade fixture (retained): {databaseName}");
+        var connectionString = new SqlConnectionStringBuilder
+        {
+            DataSource = @"(localdb)\MSSQLLocalDB",
+            InitialCatalog = databaseName,
+            IntegratedSecurity = true,
+            TrustServerCertificate = true,
+            ConnectTimeout = 15,
+            MultipleActiveResultSets = true
+        }.ConnectionString;
+        await AssertDatabaseDoesNotExist(databaseName);
+
+        var options = new DbContextOptionsBuilder<SmartFarmDbContext>().UseSqlServer(connectionString).Options;
+        await using var context = new SmartFarmDbContext(options);
+        var migrator = context.Database.GetService<IMigrator>();
+        await migrator.MigrateAsync(HistoricalMigration);
+
+        var appliedBeforeUpgrade = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
+        Assert.Equal(8, appliedBeforeUpgrade.Length);
+        Assert.Equal(HistoricalMigration, appliedBeforeUpgrade[^1]);
+        Assert.False(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+
+        var ownerId = Guid.NewGuid();
+        var createdAt = DateTimeOffset.UtcNow;
+        var device = new Device(ownerId, "UPGRADE-PHASE3-DEVICE", "Historical schema device", createdAt);
+        var reading = new SensorReading(device.Id, SensorType.AirTemperature, 24.5m, "°C", createdAt, createdAt);
+        context.Users.Add(CreateUser(ownerId));
+        context.Devices.Add(device);
+        context.SensorReadings.Add(reading);
+        await context.SaveChangesAsync();
+
+        await migrator.MigrateAsync();
+
+        var appliedAfterUpgrade = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
+        Assert.Equal(11, appliedAfterUpgrade.Length);
+        Assert.Equal("20261207142449_AddAutomaticIrrigationEvaluationHistory", appliedAfterUpgrade[^1]);
+        Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.IrrigationEvaluationHistory', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+        Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN COL_LENGTH(N'dbo.DeviceCommands', N'DispatchAttemptCount') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'DispatchLeaseOwnerId') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'DispatchLeaseUntilUtc') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'ExpiresAtUtc') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'IdempotencyKey') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'IrrigationLogId') IS NOT NULL AND COL_LENGTH(N'dbo.IrrigationLogs', N'DeviceReportedCompleted') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+        Assert.Equal(device.DeviceCode, await context.Devices.AsNoTracking().Where(x => x.Id == device.Id).Select(x => x.DeviceCode).SingleAsync());
+        var persistedReading = await context.SensorReadings.AsNoTracking().SingleAsync(x => x.Id == reading.Id);
+        Assert.Equal(device.Id, persistedReading.DeviceId);
+        Assert.Equal(SensorType.AirTemperature, persistedReading.SensorType);
+        Assert.Equal(24.5m, persistedReading.Value);
+        Assert.Equal(createdAt, persistedReading.RecordedAtUtc);
     }
 
     private static AppUser CreateUser(Guid id) => new()

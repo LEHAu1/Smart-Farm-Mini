@@ -5,10 +5,10 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <time.h>
-#if __has_include("config.h")
-#include "config.h"
+#if __has_include("../include/config.h")
+#include "../include/config.h"
 #else
-#include "config.example.h"
+#include "../include/config.example.h"
 #endif
 
 #include <array>
@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
+#include "actuator_safety_core.h"
 #include "command_protocol.h"
 #include "soil_moisture_calibration.h"
 
