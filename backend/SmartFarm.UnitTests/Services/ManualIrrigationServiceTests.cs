@@ -200,6 +200,53 @@ public sealed class ManualIrrigationServiceTests
         Assert.Null(session.CompletedAtUtc);
     }
 
+    [Fact]
+    public async Task Stop_whenPriorStopExpiredRequiresReconciliationAndKeepsSessionBlocking()
+    {
+        var session = new IrrigationLog(DeviceId, IrrigationMode.Manual, Now.AddMinutes(-3));
+        session.RequestStop(Now.AddMinutes(-2));
+        var key = Guid.NewGuid();
+        var device = new Device(OwnerId, "E2E-IRR-001", "Test", Now.AddMinutes(-1));
+        device.MarkOnline(Now);
+        var expiredStop = new DeviceCommand(DeviceId, "IRR-STOP-EXPIRED", "STOP_PUMP", Now.AddMinutes(-2),
+            "{}", Now.AddSeconds(-1), key.ToString("N"), session.Id);
+        _manual.Setup(r => r.GetOwnedDeviceAsync(DeviceId, OwnerId, It.IsAny<CancellationToken>())).ReturnsAsync(device);
+        _manual.Setup(r => r.GetByIdempotencyKeyAsync(DeviceId, key.ToString("N"), It.IsAny<CancellationToken>())).ReturnsAsync(expiredStop);
+        _manual.Setup(r => r.GetSessionAsync(session.Id, DeviceId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+
+        var error = await Assert.ThrowsAsync<ManualIrrigationException>(() => CreateService()
+            .StopAsync(OwnerId, DeviceId, session.Id, new(key)));
+
+        Assert.Equal("IRRIGATION_RECONCILIATION_REQUIRED", error.Code);
+        Assert.Equal(IrrigationStatus.StopPending, session.Status);
+        Assert.Null(session.CompletedAtUtc);
+        Assert.False(session.DeviceReportedCompleted);
+    }
+
+    [Fact]
+    public async Task NewStopAttempt_whenPriorStopExpiredRequiresReconciliation()
+    {
+        var session = new IrrigationLog(DeviceId, IrrigationMode.Manual, Now.AddMinutes(-3));
+        session.RequestStop(Now.AddMinutes(-2));
+        var device = new Device(OwnerId, "E2E-IRR-001", "Test", Now.AddMinutes(-1));
+        device.MarkOnline(Now);
+        var expiredStop = new DeviceCommand(DeviceId, "IRR-STOP-EXPIRED", "STOP_PUMP", Now.AddMinutes(-2),
+            "{}", Now.AddSeconds(-1), Guid.NewGuid().ToString("N"), session.Id);
+        _manual.Setup(r => r.GetOwnedDeviceAsync(DeviceId, OwnerId, It.IsAny<CancellationToken>())).ReturnsAsync(device);
+        _manual.Setup(r => r.GetByIdempotencyKeyAsync(DeviceId, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((DeviceCommand?)null);
+        _manual.Setup(r => r.GetSessionAsync(session.Id, DeviceId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        _manual.Setup(r => r.GetSessionCommandAsync(session.Id, "STOP_PUMP", It.IsAny<CancellationToken>())).ReturnsAsync(expiredStop);
+
+        var error = await Assert.ThrowsAsync<ManualIrrigationException>(() => CreateService()
+            .StopAsync(OwnerId, DeviceId, session.Id, new(Guid.NewGuid())));
+
+        Assert.Equal("IRRIGATION_RECONCILIATION_REQUIRED", error.Code);
+        Assert.Equal(IrrigationStatus.StopPending, session.Status);
+        Assert.Null(session.CompletedAtUtc);
+        Assert.False(session.DeviceReportedCompleted);
+        _manual.Verify(r => r.CreateStopAsync(It.IsAny<DeviceCommand>(), It.IsAny<IrrigationLog>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;

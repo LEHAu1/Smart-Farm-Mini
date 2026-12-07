@@ -24,6 +24,8 @@ namespace SmartFarm.Application.Contracts.Services
         Task<bool> ReleaseDispatchLeaseAsync(Guid commandId, Guid leaseOwnerId, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<DeviceCommandDto>> GetRecentCommandsAsync(Guid deviceId, int limit = 20, CancellationToken cancellationToken = default);
         Task<DeviceCommandDto> AcknowledgeCommandAsync(Guid commandId, CancellationToken cancellationToken = default);
+        Task<DeviceCommandDto> AcknowledgeCommandAtAsync(Guid commandId, DateTimeOffset acknowledgedAtUtc, CancellationToken cancellationToken = default);
+        Task<DeviceCommandDto> AcknowledgeAndCompleteCommandAsync(Guid commandId, DateTimeOffset acknowledgedAtUtc, CancellationToken cancellationToken = default);
         Task<DeviceCommandDto> CompleteCommandAsync(Guid commandId, CancellationToken cancellationToken = default);
         Task<DeviceCommandDto> FailCommandAsync(Guid commandId, string errorMessage, CancellationToken cancellationToken = default);
     }

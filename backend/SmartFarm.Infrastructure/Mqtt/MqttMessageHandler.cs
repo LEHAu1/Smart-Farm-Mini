@@ -224,8 +224,8 @@ namespace SmartFarm.Infrastructure.Mqtt
             }
 
             if (status == CommandStatus.Completed &&
-                (existing.Status != CommandStatus.Acknowledged || !existing.AcknowledgedAtUtc.HasValue ||
-                 existing.AcknowledgedAtUtc.Value > existing.ExpiresAtUtc))
+                existing.Status == CommandStatus.Acknowledged &&
+                (!existing.AcknowledgedAtUtc.HasValue || existing.AcknowledgedAtUtc.Value > existing.ExpiresAtUtc))
             {
                 _logger.LogWarning("Ignoring command completion without an acknowledgement recorded before expiry for command {CommandId}.", message.CommandId);
                 return;
@@ -254,16 +254,17 @@ namespace SmartFarm.Infrastructure.Mqtt
                 {
                     if (existing.Status != CommandStatus.Pending)
                         return;
-                    updated = await commands.AcknowledgeCommandAsync(message.CommandId, cancellationToken);
+                    updated = await commands.AcknowledgeCommandAtAsync(message.CommandId, nowUtc, cancellationToken);
                 }
                 else
                 {
                     if (existing.Status == CommandStatus.Pending)
-                        await commands.AcknowledgeCommandAsync(message.CommandId, cancellationToken);
-                    else if (existing.Status != CommandStatus.Acknowledged)
+                        updated = await commands.AcknowledgeAndCompleteCommandAsync(message.CommandId, nowUtc, cancellationToken);
+                    else if (existing.Status == CommandStatus.Acknowledged && existing.AcknowledgedAtUtc.HasValue &&
+                             existing.AcknowledgedAtUtc.Value <= existing.ExpiresAtUtc)
+                        updated = await commands.CompleteCommandAsync(message.CommandId, cancellationToken);
+                    else
                         return;
-
-                    updated = await commands.CompleteCommandAsync(message.CommandId, cancellationToken);
                 }
             }
             catch (InvalidOperationException exception)

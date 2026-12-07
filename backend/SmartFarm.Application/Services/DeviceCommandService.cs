@@ -147,18 +147,56 @@ namespace SmartFarm.Application.Services
 
         public async Task<DeviceCommandDto> AcknowledgeCommandAsync(Guid commandId, CancellationToken cancellationToken = default)
         {
+            return await AcknowledgeCommandAtAsync(commandId, DateTimeOffset.UtcNow, cancellationToken);
+        }
+
+        public async Task<DeviceCommandDto> AcknowledgeCommandAtAsync(
+            Guid commandId,
+            DateTimeOffset acknowledgedAtUtc,
+            CancellationToken cancellationToken = default)
+        {
+            if (acknowledgedAtUtc.Offset != TimeSpan.Zero)
+                throw new ArgumentException("Acknowledgement timestamp must be UTC.", nameof(acknowledgedAtUtc));
+
             var command = await _commandRepository.GetByIdAsync(commandId, cancellationToken);
             if (command == null)
             {
                 throw new KeyNotFoundException($"Device command with ID '{commandId}' was not found.");
             }
 
-            command.Acknowledge(DateTimeOffset.UtcNow);
+            if (acknowledgedAtUtc >= command.ExpiresAtUtc)
+                throw new InvalidOperationException("Expired commands cannot be acknowledged.");
+
+            command.Acknowledge(acknowledgedAtUtc);
 
             await _commandRepository.UpdateAsync(command, cancellationToken);
             await _commandRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Lệnh ID {CommandId} ({CommandCode}) đã được thiết bị tiếp nhận.", commandId, command.CommandCode);
+            return MapToDto(command);
+        }
+
+        public async Task<DeviceCommandDto> AcknowledgeAndCompleteCommandAsync(
+            Guid commandId,
+            DateTimeOffset acknowledgedAtUtc,
+            CancellationToken cancellationToken = default)
+        {
+            if (acknowledgedAtUtc.Offset != TimeSpan.Zero)
+                throw new ArgumentException("Acknowledgement timestamp must be UTC.", nameof(acknowledgedAtUtc));
+
+            var command = await _commandRepository.GetByIdAsync(commandId, cancellationToken);
+            if (command is null)
+                throw new KeyNotFoundException($"Device command with ID '{commandId}' was not found.");
+            if (command.Status != CommandStatus.Pending || acknowledgedAtUtc >= command.ExpiresAtUtc)
+                throw new InvalidOperationException("A pending command can only be completed from a report received before expiry.");
+
+            command.Acknowledge(acknowledgedAtUtc);
+            command.Complete(acknowledgedAtUtc);
+            await _commandRepository.UpdateAsync(command, cancellationToken);
+            if (!await UpdateIrrigationLifecycleAsync(command, cancellationToken))
+                await _commandRepository.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Lệnh ID {CommandId} ({CommandCode}) được thiết bị xác nhận và hoàn thành trong cùng một lần cập nhật.", commandId, command.CommandCode);
             return MapToDto(command);
         }
 

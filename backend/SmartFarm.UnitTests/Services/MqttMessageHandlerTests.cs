@@ -79,7 +79,7 @@ public sealed class MqttMessageHandlerTests
                 Status = currentStatus,
                 ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(1)
             });
-        commands.Setup(service => service.AcknowledgeCommandAsync(commandId, It.IsAny<CancellationToken>()))
+        commands.Setup(service => service.AcknowledgeCommandAtAsync(commandId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() =>
             {
                 currentStatus = CommandStatus.Acknowledged;
@@ -94,7 +94,8 @@ public sealed class MqttMessageHandlerTests
             handler.HandleAsync(topic, bytes, CancellationToken.None),
             handler.HandleAsync(topic, bytes, CancellationToken.None));
 
-        commands.Verify(service => service.AcknowledgeCommandAsync(commandId, It.IsAny<CancellationToken>()), Times.Once);
+        commands.Verify(service => service.AcknowledgeCommandAtAsync(commandId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+        commands.Verify(service => service.AcknowledgeCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         commands.Verify(service => service.CompleteCommandAsync(commandId, It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -117,6 +118,7 @@ public sealed class MqttMessageHandlerTests
             System.Text.Encoding.UTF8.GetBytes(payload), CancellationToken.None);
 
         commands.Verify(service => service.AcknowledgeCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(service => service.AcknowledgeCommandAtAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
         commands.Verify(service => service.CompleteCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -145,6 +147,7 @@ public sealed class MqttMessageHandlerTests
             System.Text.Encoding.UTF8.GetBytes(payload), CancellationToken.None);
 
         commands.Verify(service => service.AcknowledgeCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(service => service.AcknowledgeCommandAtAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
         commands.Verify(service => service.CompleteCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         commands.Verify(service => service.FailCommandAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         notifier.Verify(service => service.NotifyCommandStatusAsync(It.IsAny<Guid>(), It.IsAny<DeviceCommandDto>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -175,6 +178,43 @@ public sealed class MqttMessageHandlerTests
             System.Text.Encoding.UTF8.GetBytes($$"""{"commandId":"{{commandId}}","status":"Completed"}"""), CancellationToken.None);
 
         commands.Verify(service => service.CompleteCommandAsync(commandId, It.IsAny<CancellationToken>()), Times.Once);
+        notifier.Verify(service => service.NotifyCommandStatusAsync(device.OwnerId,
+            It.Is<DeviceCommandDto>(updated => updated.Status == CommandStatus.Completed), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SingleCompletedReportBeforeExpiry_AtomicallyAcknowledgesAndCompletesPendingCommand()
+    {
+        var now = DateTimeOffset.UtcNow.AddSeconds(10);
+        var device = new Device(Guid.NewGuid(), "ESP32_ONESHOT-01", "Test device", now.AddMinutes(-5));
+        var (handler, _, _, notifier, commands) = CreateHandler(device, new FixedTimeProvider(now));
+        var commandId = Guid.NewGuid();
+        commands.Setup(service => service.GetByIdAsync(commandId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeviceCommandDto
+            {
+                Id = commandId,
+                DeviceId = device.Id,
+                Status = CommandStatus.Pending,
+                CreatedAtUtc = now.AddMinutes(-1),
+                ExpiresAtUtc = now.AddSeconds(30)
+            });
+        commands.Setup(service => service.AcknowledgeAndCompleteCommandAsync(commandId, now, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeviceCommandDto
+            {
+                Id = commandId,
+                DeviceId = device.Id,
+                Status = CommandStatus.Completed,
+                AcknowledgedAtUtc = now,
+                CompletedAtUtc = now
+            });
+
+        await handler.HandleAsync($"smartfarm/device/{device.DeviceCode}/ack",
+            System.Text.Encoding.UTF8.GetBytes($$"""{"commandId":"{{commandId}}","status":"Completed"}"""), CancellationToken.None);
+
+        commands.Verify(service => service.AcknowledgeAndCompleteCommandAsync(commandId, now, It.IsAny<CancellationToken>()), Times.Once);
+        commands.Verify(service => service.AcknowledgeCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(service => service.AcknowledgeCommandAtAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(service => service.CompleteCommandAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         notifier.Verify(service => service.NotifyCommandStatusAsync(device.OwnerId,
             It.Is<DeviceCommandDto>(updated => updated.Status == CommandStatus.Completed), It.IsAny<CancellationToken>()), Times.Once);
     }

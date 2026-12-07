@@ -55,7 +55,7 @@ public sealed class ManualIrrigationService : IManualIrrigationService
             var existingSession = await _repository.GetSessionAsync(existing.IrrigationLogId.Value, deviceId, cancellationToken);
             if (existingSession is null) throw Error("SESSION_NOT_FOUND", "The associated irrigation session is missing.", 409);
             if (IsExpiredPendingStart(existing, existingSession, _timeProvider.GetUtcNow()))
-                throw ReconciliationRequired();
+                throw ReconciliationRequired("start");
             return Map(existing, existingSession, request.DurationSeconds);
         }
 
@@ -67,7 +67,7 @@ public sealed class ManualIrrigationService : IManualIrrigationService
             {
                 var pendingStart = await _repository.GetSessionCommandAsync(activeSession.Id, "START_PUMP", cancellationToken);
                 if (pendingStart is not null && IsExpiredPendingStart(pendingStart, activeSession, now))
-                    throw ReconciliationRequired();
+                    throw ReconciliationRequired("start");
             }
             throw Error("IRRIGATION_ALREADY_ACTIVE", "An irrigation session is already active or awaiting acknowledgement.", 409);
         }
@@ -119,24 +119,26 @@ public sealed class ManualIrrigationService : IManualIrrigationService
                 throw Error("IDEMPOTENCY_KEY_REUSED", "The idempotency key was already used for another operation.", 409);
             var priorSession = await _repository.GetSessionAsync(sessionId, deviceId, cancellationToken);
             if (priorSession is null) throw Error("SESSION_NOT_FOUND", "Irrigation session not found.", 404);
+            if (IsExpiredPendingStop(existing, priorSession, _timeProvider.GetUtcNow()))
+                throw ReconciliationRequired("stop");
             var startCommand = await _repository.GetSessionCommandAsync(sessionId, "START_PUMP", cancellationToken);
             return Map(existing, priorSession, ReadDuration(startCommand?.Payload));
         }
 
-        EnsureEnabled();
         var session = await _repository.GetSessionAsync(sessionId, deviceId, cancellationToken);
         if (session is null) throw Error("SESSION_NOT_FOUND", "Irrigation session not found.", 404);
         if (session.Status == IrrigationStatus.StopPending)
         {
             var pendingStop = await _repository.GetSessionCommandAsync(sessionId, "STOP_PUMP", cancellationToken);
-            if (pendingStop is not null)
-            {
-                var startCommand = await _repository.GetSessionCommandAsync(sessionId, "START_PUMP", cancellationToken);
-                return Map(pendingStop, session, ReadDuration(startCommand?.Payload));
-            }
+            if (pendingStop is null) throw ReconciliationRequired("stop");
+            if (IsExpiredPendingStop(pendingStop, session, _timeProvider.GetUtcNow()))
+                throw ReconciliationRequired("stop");
+            var startCommand = await _repository.GetSessionCommandAsync(sessionId, "START_PUMP", cancellationToken);
+            return Map(pendingStop, session, ReadDuration(startCommand?.Payload));
         }
         if (session.Status is not (IrrigationStatus.InProgress or IrrigationStatus.StartPending))
             throw Error("SESSION_NOT_ACTIVE", "Only an active session can be stopped.", 409);
+        EnsureEnabled();
         var now = _timeProvider.GetUtcNow();
         var heartbeatFresh = device.LastSeenAtUtc is { } seen && seen <= now && now - seen <= TimeSpan.FromSeconds(MaximumTelemetryAgeSeconds);
         if (!device.IsActive || !device.IsOnline || !heartbeatFresh)
@@ -204,9 +206,13 @@ public sealed class ManualIrrigationService : IManualIrrigationService
         session.Status == IrrigationStatus.StartPending && command.Action == "START_PUMP" &&
         command.Status == CommandStatus.Pending && nowUtc >= command.ExpiresAtUtc;
 
-    private static ManualIrrigationException ReconciliationRequired() => Error(
+    private static bool IsExpiredPendingStop(DeviceCommand command, IrrigationLog session, DateTimeOffset nowUtc) =>
+        session.Status == IrrigationStatus.StopPending && command.Action == "STOP_PUMP" &&
+        command.Status == CommandStatus.Pending && nowUtc >= command.ExpiresAtUtc;
+
+    private static ManualIrrigationException ReconciliationRequired(string operation) => Error(
         "IRRIGATION_RECONCILIATION_REQUIRED",
-        "The start command expired without a conclusive device report. The session remains safety-blocking because pump state is unknown; reconcile device state before another start.",
+        $"The {operation} command expired without a conclusive device report. The irrigation session remains safety-blocking because pump state is unknown; reconcile device state before another command.",
         409);
 
     private static void ValidateIdentity(Guid ownerId, Guid deviceId, Guid key)
