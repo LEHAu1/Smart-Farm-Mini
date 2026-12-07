@@ -73,6 +73,9 @@ namespace SmartFarm.Infrastructure
             var manualIrrigationOptions = new ManualIrrigationOptions();
             configuration.GetSection(ManualIrrigationOptions.SectionName).Bind(manualIrrigationOptions);
             services.AddSingleton(manualIrrigationOptions);
+            var automaticIrrigationOptions = new AutomaticIrrigationOptions();
+            configuration.GetSection(AutomaticIrrigationOptions.SectionName).Bind(automaticIrrigationOptions);
+            services.AddSingleton(automaticIrrigationOptions);
             services.AddSingleton<IIrrigationSafetyEvaluator, IrrigationSafetyEvaluator>();
             services.AddSingleton<MqttClientService>();
             services.AddSingleton<IMqttPublisher, MqttPublisher>();
@@ -125,6 +128,7 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IAlertRepository, AlertRepository>();
             services.AddScoped<IDeviceCommandRepository, DeviceCommandRepository>();
             services.AddScoped<IManualIrrigationRepository, ManualIrrigationRepository>();
+            services.AddScoped<IAutomaticIrrigationRepository, AutomaticIrrigationRepository>();
             services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
             // ── 5. Services ───────────────────────────────────────────────────
@@ -137,6 +141,7 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IManualIrrigationService, ManualIrrigationService>();
+            services.AddScoped<IAutomaticIrrigationEvaluationService, AutomaticIrrigationEvaluationService>();
 
             return services;
         }

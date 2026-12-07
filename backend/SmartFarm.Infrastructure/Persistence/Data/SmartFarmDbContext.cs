@@ -27,6 +27,7 @@ namespace SmartFarm.Infrastructure.Persistence.Data
         public DbSet<SensorReadingAggregate> SensorReadingAggregates => Set<SensorReadingAggregate>();
         public DbSet<IrrigationRule> IrrigationRules => Set<IrrigationRule>();
         public DbSet<IrrigationLog> IrrigationLogs => Set<IrrigationLog>();
+        public DbSet<IrrigationEvaluationHistory> IrrigationEvaluationHistory => Set<IrrigationEvaluationHistory>();
         public DbSet<Alert> Alerts => Set<Alert>();
         public DbSet<DeviceCommand> DeviceCommands => Set<DeviceCommand>();
         public DbSet<SystemLog> SystemLogs => Set<SystemLog>();

@@ -140,6 +140,47 @@ public sealed class MqttCommandLeaseSqlServerIntegrationTests : IClassFixture<Sq
         Assert.Equal(0, command.DispatchAttemptCount);
     }
 
+    [SqlLeaseFact]
+    public async Task AutomaticEvaluationHistory_PersistsDryRunPagesAndDeduplicatesPerRuleBucket()
+    {
+        RequireEnabled();
+        var now = DateTimeOffset.UtcNow;
+        var deviceId = await SeedDeviceAsync(now.AddMinutes(-5), "AUTO-HIST");
+        var rule = new IrrigationRule(deviceId, "Dry run history", 30m, 45m, 60, 45, now.AddMinutes(-2));
+        rule.Enable(now.AddMinutes(-1));
+        await using (var seedContext = CreateContext())
+        {
+            seedContext.IrrigationRules.Add(rule);
+            await seedContext.SaveChangesAsync();
+        }
+
+        var bucket = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds() / 300 * 300);
+        var first = new IrrigationEvaluationHistory(rule.Id, deviceId, now, bucket, "Blocked",
+            ["SOIL_CALIBRATION_NOT_VERIFIED"], 28m, now.AddSeconds(-10), 100m, now.AddSeconds(-10));
+        var duplicate = new IrrigationEvaluationHistory(rule.Id, deviceId, now.AddSeconds(1), bucket, "Blocked",
+            ["SOIL_CALIBRATION_NOT_VERIFIED"], 28m, now.AddSeconds(-9), 100m, now.AddSeconds(-9));
+
+        await using var writeContext = CreateContext();
+        var repository = new AutomaticIrrigationRepository(writeContext);
+        Assert.True(await repository.TryAddEvaluationAsync(first));
+        Assert.False(await repository.TryAddEvaluationAsync(duplicate));
+
+        // Re-applying the current migration set must be a no-op on this disposable fixture.
+        var historyBeforeNoOp = (await writeContext.Database.GetAppliedMigrationsAsync()).ToArray();
+        Assert.Equal(11, historyBeforeNoOp.Length);
+        await writeContext.Database.MigrateAsync();
+        Assert.Equal(historyBeforeNoOp, (await writeContext.Database.GetAppliedMigrationsAsync()).ToArray());
+        Assert.Equal(1, await writeContext.IrrigationRules.CountAsync());
+        Assert.Equal(0, await writeContext.SensorReadings.CountAsync());
+        Assert.Equal(0, await writeContext.DeviceCommands.CountAsync());
+
+        var page = await repository.GetEvaluationsPageAsync(deviceId, 1, 20);
+        Assert.Equal(1, page.TotalCount);
+        Assert.Equal("Blocked", Assert.Single(page.Items).Decision);
+        Assert.True(page.Items.Single().IsDryRun);
+        Assert.False(page.Items.Single().CommandCreated);
+    }
+
     private sealed class AllowManualStartEvaluator : IIrrigationSafetyEvaluator
     {
         public IrrigationSafetyDecision Evaluate(IrrigationSafetyInput input) => new(input.DeviceId, input.Operation, input.EvaluatedAtUtc,

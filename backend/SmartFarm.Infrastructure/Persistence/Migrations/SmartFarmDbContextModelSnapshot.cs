@@ -347,15 +347,15 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<Guid?>("IrrigationLogId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("ExpiresAtUtc")
-                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Payload")
                         .HasColumnType("nvarchar(max)");
@@ -371,25 +371,92 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_DevCmds_CreatedAt_Done")
                         .HasFilter("[Status] IN (3, 4)");
 
-                    b.HasIndex("DeviceId", "Status")
-                        .HasDatabaseName("IX_DevCmds_DeviceId_Status");
-
-                    b.HasIndex("DeviceId", "Status", "DispatchLeaseUntilUtc", "CreatedAtUtc")
-                        .HasDatabaseName("IX_DevCmds_DispatchLease");
-
                     b.HasIndex("DeviceId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("IX_DeviceCommands_DeviceId_IdempotencyKey")
                         .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("DeviceId", "Status")
+                        .HasDatabaseName("IX_DevCmds_DeviceId_Status");
 
                     b.HasIndex("IrrigationLogId", "Action")
                         .IsUnique()
                         .HasDatabaseName("IX_DeviceCommands_IrrigationLog_Action")
                         .HasFilter("[IrrigationLogId] IS NOT NULL");
 
+                    b.HasIndex("DeviceId", "Status", "DispatchLeaseUntilUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_DevCmds_DispatchLease");
+
                     b.ToTable("DeviceCommands", null, t =>
                         {
                             t.HasCheckConstraint("CK_DevCmds_Status", "[Status] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SmartFarm.Domain.Entities.IrrigationEvaluationHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("BucketStartUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("CommandCreated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("EvaluatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsDryRun")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("ReasonCodesJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("SoilMoisture")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTimeOffset?>("SoilMoistureAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal?>("WaterLevel")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTimeOffset?>("WaterLevelAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "EvaluatedAtUtc")
+                        .HasDatabaseName("IX_IrrEvalHistory_Device_EvaluatedAt");
+
+                    b.HasIndex("RuleId", "BucketStartUtc")
+                        .IsUnique()
+                        .HasDatabaseName("IX_IrrEvalHistory_Rule_Bucket");
+
+                    b.ToTable("IrrigationEvaluationHistory", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IrrEvalHistory_DryRunOnly", "[IsDryRun] = 1 AND [CommandCreated] = 0");
                         });
                 });
 
@@ -439,11 +506,6 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(8,2)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("DeviceId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_IrrigLogs_OneRunningPerDevice")
-                        .HasFilter("[Status] = 1");
 
                     b.HasIndex("DeviceId")
                         .IsUnique()
@@ -905,6 +967,21 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("IrrigationLogId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartFarm.Domain.Entities.IrrigationEvaluationHistory", b =>
+                {
+                    b.HasOne("SmartFarm.Domain.Entities.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartFarm.Domain.Entities.IrrigationRule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartFarm.Domain.Entities.IrrigationLog", b =>

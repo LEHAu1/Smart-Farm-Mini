@@ -22,12 +22,15 @@ namespace SmartFarm.WebAPI.Controllers
         private readonly IIrrigationService _irrigationService;
         private readonly IDeviceService _deviceService;
         private readonly IManualIrrigationService _manualIrrigationService;
+        private readonly IAutomaticIrrigationEvaluationService? _automaticEvaluationService;
 
-        public IrrigationController(IIrrigationService irrigationService, IDeviceService deviceService, IManualIrrigationService manualIrrigationService)
+        public IrrigationController(IIrrigationService irrigationService, IDeviceService deviceService, IManualIrrigationService manualIrrigationService,
+            IAutomaticIrrigationEvaluationService? automaticEvaluationService = null)
         {
             _irrigationService = irrigationService ?? throw new ArgumentNullException(nameof(irrigationService));
             _deviceService = deviceService ?? throw new ArgumentNullException(nameof(deviceService));
             _manualIrrigationService = manualIrrigationService ?? throw new ArgumentNullException(nameof(manualIrrigationService));
+            _automaticEvaluationService = automaticEvaluationService;
         }
 
         // ── Quản lý quy tắc tưới (Irrigation Rules) ──────────────────
@@ -48,6 +51,20 @@ namespace SmartFarm.WebAPI.Controllers
 
             var rules = await _irrigationService.GetRulesByDeviceIdAsync(deviceId, cancellationToken);
             return Ok(rules);
+        }
+
+        /// <summary>Returns owner-scoped, paginated dry-run rule evaluation history.</summary>
+        [HttpGet("devices/{deviceId:guid}/irrigation-evaluations")]
+        [ProducesResponseType(typeof(PageResult<IrrigationEvaluationDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetEvaluations(Guid deviceId, [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+        {
+            if (_automaticEvaluationService is null) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (pageNumber < 1 || pageSize is < 1 or > 100)
+                return BadRequest(new { code = "INVALID_PAGINATION", error = "pageNumber must be positive and pageSize must be between 1 and 100." });
+            var accessError = await this.EnsureDeviceAccessAsync(_deviceService, deviceId, cancellationToken);
+            if (accessError is not null) return accessError;
+            return Ok(await _automaticEvaluationService.GetHistoryPageAsync(deviceId, pageNumber, pageSize, cancellationToken));
         }
 
         /// <summary>
