@@ -1,6 +1,6 @@
 # SMART FARM MINI — DEMO & SUBMISSION CHECKLIST
 
-**Cập nhật:** 07/12/2026  
+**Cập nhật:** 07/12/2026
 **Mục đích:** Chuẩn bị demo telemetry-only và hoàn thiện báo cáo học thuật. Cập nhật status theo bằng chứng cuối trước ngày nộp.
 
 ## 1. Presentation outline
@@ -109,4 +109,3 @@
 - Submission deadline: 11/12.
 - Hardware blockers: soil ADC samples cho khô/ẩm; camera runtime; edge-safe pump/relay acceptance.
 - Chính sách demo: ưu tiên monitoring software ổn định và nêu hạn chế trung thực; không vượt safety gate hoặc tạo kết quả giả.
-

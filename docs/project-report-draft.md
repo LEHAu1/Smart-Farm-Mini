@@ -2,10 +2,10 @@
 
 > **Bản nháp học thuật — cập nhật 07/12/2026.** Tổng hợp từ source và báo cáo hiện có. Thay các trường [ ... ] theo mẫu trường và bổ sung ảnh thật trước khi nộp. Chức năng thiết kế nhưng chưa được kiểm chứng phần cứng được ghi rõ là chưa xác minh.
 
-**Trường/Khoa:** [Tên trường/khoa]  
-**Học phần:** [Tên học phần]  
-**Giảng viên hướng dẫn:** [Họ tên]  
-**Sinh viên:** [Họ tên, mã sinh viên]  
+**Trường/Khoa:** [Tên trường/khoa]
+**Học phần:** [Tên học phần]
+**Giảng viên hướng dẫn:** [Họ tên]
+**Sinh viên:** [Họ tên, mã sinh viên]
 **Thời gian:** [Học kỳ/năm học]
 
 ## Tóm tắt
@@ -180,4 +180,3 @@ Hệ thống đã có nền tảng telemetry monitoring và phân tích dữ li�
 - [HÌNH 5 — Camera UI; gắn nhãn synthetic nếu test provider]
 - [HÌNH 6 — Test/CI results]
 - [HÌNH 7 — Camera board/stream thật; chỉ sau hardware verification]
-
