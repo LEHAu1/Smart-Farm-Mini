@@ -138,10 +138,11 @@ ESP32-CAM reference hướng tới AI Thinker/OV2640, health, authenticated JPEG
 
 ## 9. Irrigation workflow và safety
 
-Source có rule CRUD, threshold/target/interval/max-duration metadata, logs, device command queue, expiry, dispatch leases và ACK lifecycle. Đây không đồng nghĩa rule evaluator an toàn hoặc edge fail-safe đã được nghiệm thu. Development evidence giữ CommandCreationEnabled=false, CommandDispatchEnabled=false, ACK subscription disabled. Không publish command, không kích relay/bơm.
+Backend đã bổ sung workflow manual có owner-scoped start/stop, thời lượng giới hạn, idempotency, bảo vệ cạnh tranh, safety gates, command correlation và trạng thái session. API/UI chỉ báo command đã được xếp hàng hoặc được thiết bị ACK; không khẳng định trạng thái bơm vật lý nếu chưa có bằng chứng riêng. Khi START/STOP Pending hết hạn hoặc trạng thái thiết bị không rõ, API trả yêu cầu reconciliation và giữ session ở trạng thái safety-blocking. ACK muộn bị bỏ qua; báo cáo Completed một pha chỉ được nhận trước expiry.
 
-Các bước tiếp theo cần kiểm chứng stale/offline/water-level/calibration gates, idempotency, max runtime, stop priority, concurrency và simulated actuator trước mọi physical bench test.
+Các cấu hình hiện tại giữ `ManualIrrigation.Enabled=false`, `CommandCreationEnabled=false`, `CommandDispatchEnabled=false` và ACK subscription tắt. Bộ kiểm tra automatic irrigation hiện là evaluator thuần, side-effect-free, dry-run; có safety gates cho thiết bị active/online, heartbeat, WaterLevel, soil calibration/freshness, cooldown, hysteresis và thời lượng tối đa. Chưa có toàn bộ rule-evaluation worker/history/API; do đó automatic irrigation chưa hoàn tất và không phát command. ACTUATOR_CONTROL vẫn NO-GO.
 
+Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, không vận hành relay/bơm. Kiểm thử vật lý/manual actuator cần một kế hoạch bench và phê duyệt riêng.
 ## 10. Bảo mật
 
 - JWT-protected endpoints và owner scoping.
@@ -153,24 +154,29 @@ Các bước tiếp theo cần kiểm chứng stale/offline/water-level/calibrat
 
 ## 11. Kiểm thử và kết quả
 
-Sprint 5A snapshot:
-- Backend: 248 passed, 21 skipped, 0 failed; build PASS; cảnh báo NU1900 do NuGet vulnerability feed không truy cập được.
-- SQL camera fixture: 1/1 PASS trên disposable LocalDB; 9 migrations, persistence, same-owner FK, rollback/reapply; fixture retained.
-- Frontend: 139 tests PASS; typecheck và production build PASS; còn warning chunk 3D lớn.
-- Firmware PlatformIO: PASS; QA độc lập rebuild PASS; không flash.
-- Independent QA source/security review PASS; Backend test rerun independent BLOCKED do DLL lock/testhost timeout.
-- Browser camera acceptance BLOCKED do Chrome bridge trust; không bypass.
+### Bằng chứng tích hợp đến 07/12/2026
 
-HIL telemetry, alert, aggregation và refresh persistence là bằng chứng historical từ Sprint 4 reports; không tuyên bố đã chạy lại trong Sprint 5A. Cần chèn bảng test cuối và link artifacts nếu có trước khi nộp.
+- Backend trên nhánh `integration/deadline-delivery`, code revision `fbec1fe`: **311 passed, 22 skipped, 0 failed**. Các test SQL opt-in bị skip trong full suite tiêu chuẩn.
+- Irrigation/ACK focused regression: **26/26 PASS**. Independent QA trên isolated worktree: **97/97 PASS**.
+- Manual start concurrency SQL: **1/1 PASS** ở test LocalDB duy nhất/disposable; QA độc lập chạy lại **1/1 PASS** bằng fixture riêng. Fixtures được giữ lại, không dùng database ứng dụng.
+- Frontend sau manual irrigation UI: **142/142 PASS**, typecheck và production build PASS. Build còn cảnh báo 3D chunks lớn.
+- Camera API runtime: PASS trong process/environment cô lập và disposable SQL, synthetic provider; register/login, camera create/list, input validation, owner isolation và snapshot/JPEG retrieval đã thử. Synthetic provider báo Offline theo thiết kế, không phải camera vật lý.
+- Camera migration đã được rehearsal trên disposable DB. Không áp dụng migration camera/manual lên `SmartFarmMiniDb`.
+- ESP32-CAM reference firmware build PASS theo evidence Sprint 5A; không flash.
 
+### Phần chưa có bằng chứng runtime/phần cứng
+
+Browser MCP camera/manual acceptance hiện BLOCKED do bridge không kết nối. Không ghi nhận browser PASS. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering.
+
+Các kết quả HIL telemetry, SignalR, Dashboard, alert/aggregation và refresh persistence trong báo cáo Sprint 4 là bằng chứng lịch sử đã nghiệm thu; không phải lượt chạy lại trong Sprint 5. Chỉ các kết quả có report và revision cụ thể mới được dùng làm evidence trước khi nộp.
 ## 12. Hạn chế và hướng phát triển
 
-Camera browser/runtime và physical chưa kiểm chứng; soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp; irrigation safety/control chưa nghiệm thu. Hướng phát triển: complete manual command lifecycle bằng simulated actuator; automatic dry-run evaluator với owner/freshness/water-level/calibration/cooldown/hysteresis gates; camera browser acceptance; camera LAN test; soil calibration measurements; sau cùng là bench test relay/pump khi được phê duyệt.
+Camera software API đã chạy trong môi trường cô lập với synthetic provider, nhưng chưa có Browser acceptance hoặc camera vật lý. Soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp. Manual irrigation workflow là phần mềm fail-closed nhưng chưa được chấp thuận vận hành thật; trạng thái mơ hồ cần được đối soát thủ công. Automatic irrigation mới có evaluator dry-run, chưa có đầy đủ worker/history/API/UI. Không hạng mục nào trong số này chứng minh actuator vật lý hoạt động.
 
+Hướng tiếp theo trước ngày nộp: khôi phục Browser MCP để chụp acceptance; hoàn thiện automatic rule-management/evaluation workflow trong khi giữ default OFF; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
 ## 13. Kết luận
 
-Hệ thống đã có nền tảng telemetry monitoring và phân tích dữ liệu, cùng module alerts, irrigation metadata/workflow và camera software. Bằng chứng phần mềm và vật lý có mức độ khác nhau: sensors cơ bản đã HIL-verified trước đây; ESP32-CAM hiện chỉ build reference; SoilMoisture calibration và actuator control chưa xác minh. Báo cáo cuối cần cập nhật Sprint 5 và irrigation evidence mới, giữ đúng ranh giới software versus hardware.
-
+Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Camera software MVP đã có runtime API evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator đã có regression evidence nhưng các command flags hiện tắt. Soil calibration, camera vật lý, automatic irrigation end-to-end và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.
 ## Phụ lục — ảnh cần chụp
 
 - [HÌNH 1 — Sơ đồ phần cứng thật và pin mapping đã kiểm tra]
