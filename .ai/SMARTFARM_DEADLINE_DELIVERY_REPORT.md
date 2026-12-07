@@ -1,5 +1,7 @@
 # Smart Farm Mini — Deadline Delivery Checkpoint
 
+> **Latest status (07/12/2026):** Use [SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md](SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md) for the current integration head and Phase 2 results. This earlier report body is a historical checkpoint; later automatic-irrigation implementation, API/runtime evidence and updated test counts supersede it. Current verdict: software dry-run/runtime isolated PASS, Browser acceptance BLOCKED, physical camera/soil/actuator NOT VERIFIED, ACTUATOR_CONTROL NO-GO.
+
 **Ngày:** 07/12/2026 (Asia/Saigon)
 **Nhánh tích hợp local:** `integration/deadline-delivery`
 **HEAD:** `fbec1fe` (`fix(irrigation): preserve safe ack and stop expiry semantics`)

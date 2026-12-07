@@ -149,3 +149,26 @@ Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.
 - Manual irrigation: workflow phần mềm fail-closed đã test; thiết bị/actuator physical NOT VERIFIED.
 - Automatic irrigation: dry-run evaluator; chưa hoàn tất toàn bộ feature.
 - ACTUATOR_CONTROL: NO-GO.
+# Deadline delivery — updated 07/12/2026
+
+## Done in local integration
+- [x] Automatic rule CRUD, bounded dry-run worker, evaluation history/API/UI.
+- [x] Manual-session priority, rule-batch round-robin, bounded ended-session aggregation, HTTP 409 concurrency conflict.
+- [x] Independent targeted QA and disposable LocalDB/API runtime checks; command table remains empty.
+- [x] Academic draft/checklist and hardware operator guide refreshed.
+
+## P0 before submission
+- [ ] Restore Browser MCP trust and complete real UI acceptance; HTTP SPA smoke is not Browser proof.
+- [ ] Finish academic report, presentation, screenshots and evidence matrix; fill school/student placeholders from operator-provided facts.
+- [ ] Review final source/docs and produce local code-freeze commit before 10/12.
+
+## P1 / physical work (only when ready and separately approved)
+- [ ] Soil calibration: collect 30+ dry and 30+ controlled moist-soil ADC samples; do not fabricate endpoints.
+- [ ] ESP32-CAM: flash and LAN/auth/JPEG/MJPEG check only after explicit approval.
+- [ ] Edge actuator safety: firmware currently has no relay/pump output; retain command creation/dispatch disabled and ACTUATOR_CONTROL NO-GO.
+
+## Delivery constraints
+- [ ] Remote push/PR only through an authorized approval path. Previous push was rejected; do not retry or bypass.
+- [ ] No live database changes, MQTT command publication, firmware flash, or pump/relay operation in the current checkpoint.
+
+---

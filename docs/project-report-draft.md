@@ -155,13 +155,13 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 
 ## 11. Kiểm thử và kết quả
 
-### Bằng chứng tích hợp trên candidate `9ce4b73` — phạm vi cần phân biệt
+### Bằng chứng tích hợp trên candidate `da25b4f` — phạm vi cần phân biệt
 
-- Backend automated regression: **315 passed, 23 skipped**; independent QA reran **315 passed, 23 skipped** trên candidate này. Kết quả là test evidence, không phải Browser hay HIL.
-- SQL integration: test fixture disposable cho evaluation history **1/1 PASS** theo independent QA. Không dùng `SmartFarmMiniDb`; đây không phải migration deployment lên database dùng chung.
-- Frontend: **146 tests passed**; typecheck và build PASS theo evidence của candidate. Browser MCP không khả dụng, vì vậy không có Browser proof ở candidate này.
-- Isolated hosted runtime: health reported database Ready, MQTT Disabled, command creation/dispatch false. Runtime fixture schema có 11 migration history records và dữ liệu: 2 users, 1 device, 1 rule, 1 dry-run evaluation, 0 commands, 0 sensor readings, 1 synthetic camera/snapshot. API checks ghi nhận auth, device owner scope, rule/history access và manual-start rejection (409); synthetic camera snapshot/JPEG/MJPEG path PASS. Đây là isolated runtime/test data, không phải phần cứng hoặc broker thật.
-- Automatic evaluator/history implementation is present in source. Evaluation record evidence exists in the isolated runtime, but the configured worker is disabled by default; do not describe this as continuous worker runtime acceptance.
+- Backend automated regression: **320 passed, 25 skipped, 0 failed** trên source integration. Hai mươi lăm test SQL opt-in bị skip trong full suite này; independent QA chạy **38/38** focused tests và **2/2** SQL tests riêng cho safety fixes.
+- SQL integration: developer **3/3**, independent QA rerun **2/2** cho round-robin/wraparound, 250 ended sessions và concurrent rule enable trên LocalDB disposable. Không dùng `SmartFarmMiniDb`; đây không phải deployment lên database dùng chung.
+- Frontend: lượt full suite với worker giới hạn **146/146 PASS**, typecheck/build PASS. Lượt mặc định concurrency trước đó có 3 lỗi do timeout/assertion dưới tải; rerun giới hạn worker đạt. Browser MCP không khả dụng nên không có Browser proof.
+- Isolated hosted runtime: exact DB `SmartFarmPhase2Runtime_20261207_A4B8C2`, 11 migration records, DB Ready, MQTT Disabled, command creation/dispatch false, ACK filter blank. API acceptance ghi nhận 4 test users, 2 devices, 1 rule, 4 dry-run evaluations, 0 commands, 0 sensor readings, 1 synthetic camera/snapshot. Cả 4 evaluations đều `IsDryRun=1, CommandCreated=0`. Auth/register-login-me, ownership denial, sensors/alerts empty-state, dashboard, rule/history/pagination, manual/pump rejection (409), camera synthetic snapshot/JPEG/MJPEG đều được smoke-test.
+- Worker được bật riêng trong Testing runtime với `DryRun=true`; đây không phải Development default hay real telemetry acceptance. Appsettings mặc định evaluation OFF. Dry-run worker chỉ persist evaluation history, không tạo command.
 
 ### Bằng chứng nền trước candidate hiện tại (không phải regression trên `9ce4b73`)
 
@@ -175,14 +175,14 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 
 ### Phần chưa có bằng chứng runtime/phần cứng
 
-Browser MCP hiện không khả dụng trên candidate; không ghi nhận Browser PASS. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering. Regression sau các sửa đổi mới nhất vẫn pending nếu chưa có kết quả chạy trên đúng post-fix HEAD.
+Browser MCP hiện không khả dụng trên candidate; không ghi nhận Browser PASS. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering. Final source regression đã chạy trên candidate `da25b4f`; không còn regression suite nào pending trong phạm vi source.
 
 Các kết quả HIL telemetry, SignalR, Dashboard, alert/aggregation và refresh persistence trong báo cáo Sprint 4 là bằng chứng lịch sử đã nghiệm thu; không phải lượt chạy lại trong Sprint 5. Chỉ các kết quả có report và revision cụ thể mới được dùng làm evidence trước khi nộp.
 ## 12. Hạn chế và hướng phát triển
 
 Camera software API đã chạy trong môi trường cô lập với synthetic provider, nhưng chưa có Browser acceptance hoặc camera vật lý. Soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp. Manual irrigation workflow là phần mềm fail-closed nhưng chưa được chấp thuận vận hành thật; trạng thái mơ hồ cần được đối soát thủ công. Automatic irrigation có migration, evaluator, opt-in worker, history API/UI ở chế độ dry-run; mặc định worker tắt, và không có bằng chứng evaluation trên dữ liệu vật lý hoặc actuator. Không hạng mục nào trong số này chứng minh actuator vật lý hoạt động.
 
-Hướng tiếp theo trước ngày nộp: chạy regression sau sửa đổi trên đúng HEAD; khôi phục Browser MCP nếu cần Browser acceptance; thu ADC mẫu đất khô/ẩm có kiểm soát; xác minh camera phần cứng sau phê duyệt flash riêng; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
+Hướng tiếp theo trước ngày nộp: khôi phục Browser MCP nếu cần Browser acceptance; thu ADC mẫu đất khô/ẩm có kiểm soát; xác minh camera phần cứng sau phê duyệt flash riêng; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
 ## 13. Kết luận
 
 Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Camera software MVP đã có runtime API evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator đã có regression evidence nhưng các command flags hiện tắt. Candidate có source và isolated runtime evidence cho automatic evaluation history ở chế độ dry-run; worker mặc định tắt và Browser proof chưa có. Soil calibration, camera vật lý, automatic irrigation với sensor thật và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.

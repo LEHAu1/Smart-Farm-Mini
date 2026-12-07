@@ -67,16 +67,16 @@
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
 | Camera physical | NOT VERIFIED | board/stream test sau approval flash | Operator xác nhận có ESP32-CAM và programmer; chưa flash/test. |
 | Manual irrigation software | Workflow bounded fail-closed đã tích hợp; focused 26/26 và QA độc lập 97/97 PASS; SQL concurrency 1/1 | test output, SQL disposable fixture, source revision | Không xác minh phần cứng; flags vẫn tắt. |
-| Automatic irrigation | Source candidate `9ce4b73` có migration 11, bounded opt-in worker, owner-scoped history API/UI; isolated runtime có 1 dry-run evaluation. EvaluationEnabled=false, DryRun=true; worker mặc định tắt trong Development. Không có Browser proof hoặc sensor/actuator acceptance. | Backend 315 passed/23 skipped; SQL history fixture 1/1 PASS theo independent QA; isolated runtime evidence có 1 evaluation | Đây là software dry-run, không chứng minh worker chạy liên tục hay tưới tự động vật lý. Soil calibration chưa verified. |
+| Automatic irrigation | Source candidate `da25b4f` có rule CRUD, bounded opt-in worker, owner-scoped paginated history API/UI; isolated Testing runtime có 4 dry-run evaluations. Default EvaluationEnabled=false, DryRun=true; không có Browser proof hoặc sensor/actuator acceptance. | Backend 320 passed/25 skipped; focused QA 38/38; SQL targeted developer 3/3 và independent 2/2; runtime SQL xác nhận 4 rows `IsDryRun=1, CommandCreated=0` và 0 DeviceCommands | Software dry-run, không chứng minh telemetry sensor thật, Browser acceptance, multi-instance fairness hoặc tưới vật lý. Soil calibration chưa verified. |
 | Pump/relay physical | NO-GO | bench evidence và approval riêng | Không thao tác trong demo telemetry-only. |
 
-### Evidence hiện tại trên candidate `9ce4b73`
+### Evidence hiện tại trên candidate `da25b4f`
 
-- Backend automated tests: **315 passed, 23 skipped**; independent QA rerun cùng kết quả.
-- Frontend: **146 passed**, typecheck/build PASS theo kết quả được báo cáo cho candidate. Browser MCP unavailable; không có Browser proof.
-- SQL evaluation-history fixture: **1/1 PASS** trên disposable test DB theo independent QA.
-- Isolated hosted runtime: DB Ready, MQTT Disabled, command creation/dispatch false; 11 migration history rows; test fixture gồm 2 users, 1 device, 1 rule, 1 dry-run evaluation, 0 commands, 0 sensor readings và 1 synthetic camera/snapshot. Đây không phải bằng chứng phần cứng hay broker thật.
-- Regression sau các sửa đổi cuối: pending nếu chưa chạy đúng post-fix HEAD.
+- Backend: **320 passed, 25 skipped, 0 failed**; 25 SQL opt-in tests skipped. Independent focused QA **38/38**; disposable SQL tests developer **3/3**, independent **2/2**.
+- Frontend: **146/146 PASS** with maxWorkers=4, typecheck/build PASS. Browser MCP unavailable; no DOM/browser acceptance evidence.
+- Isolated runtime: DB Ready, MQTT Disabled, command creation/dispatch false, ACK off; 11 migration history rows, no EF model drift. Counts: 4 users, 2 devices, 1 rule, 4 evaluations, 0 commands, 0 sensor readings, 1 synthetic camera and snapshot. All evaluations dry-run with no command.
+- API paths: registration/login/me, device ownership denial, Dashboard, empty Sensors/Alerts, rule create/toggle/history/pagination, manual/pump reject 409, synthetic camera snapshot/JPEG/MJPEG PASS.
+- Vite HTTP smoke: `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` HTTP 200; module config pinned to test Backend 5291. This is not browser-render evidence.
 
 ## 5. Hardware/component inventory
 

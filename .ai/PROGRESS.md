@@ -1,5 +1,20 @@
 # Smart Farm Mini — Tiến độ dự án
 
+## Deadline Delivery Phase 2 — 07/12/2026 (trạng thái mới nhất)
+
+- Nhánh tích hợp local: `integration/deadline-delivery`; safety-fix source `da25b4f`. Chi tiết evidence: [SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md](SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md).
+- Automatic irrigation software có owner-scoped rule CRUD, periodic bounded evaluation, persisted/paginated dry-run history và UI. Evaluation mặc định OFF; khi đánh giá chỉ cho phép DryRun. Không tạo command/publish từ worker.
+- QA fix: manual InProgress/StopPending ưu tiên; keyset round-robin chống starvation; ended-session query gộp MAX; concurrent rule enable trả 409. Concurrent edit vẫn last-write-wins, chưa có concurrency token.
+- Regression integration: Backend **320 passed, 25 skipped, 0 failed**; Frontend **146/146** khi giới hạn 4 workers, typecheck/build PASS. Lượt Frontend mặc định worker đầu có 3 lỗi dưới tải nhưng rerun giới hạn đạt.
+- Independent QA: irrigation focused **38/38**, SQL disposable tests **2/2**; developer SQL targeted **3/3**. EF model drift: không có thay đổi kể từ migration 11.
+- Disposable runtime `SmartFarmPhase2Runtime_20261207_A4B8C2`: 11 migrations; health DB Ready, MQTT Disabled, command create/dispatch false; bốn evaluation đều dry-run/không tạo command; DeviceCommands=0, SensorReadings=0. Không đụng DB dùng chung.
+- API auth/device owner, sensor/alerts empty-state, rule history/pagination, command rejection và synthetic camera snapshot/JPEG/MJPEG đã smoke-test. Browser MCP không trust được nên DOM/login UI còn BLOCKED.
+- ESP32-CAM, soil calibration và pump/relay chưa xác minh vật lý. ACTUATOR_CONTROL **NO-GO**. Push/PR chưa thực hiện; không bypass approval.
+
+**Git handoff:** local branch ref `integration/deadline-delivery` được lưu trong repository gốc; TEMP worktree chỉ là working checkout, khôi phục bằng `git worktree add '<path>' integration/deadline-delivery`.
+
+---
+
 **Cập nhật:** 05/12/2026 (Asia/Saigon)
 **Nhánh:** `feature/camera-monitoring`, baseline `develop` `f746c060fb6959928c0d2f09130ff94d5ac16d57`.
 
