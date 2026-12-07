@@ -1,9 +1,9 @@
 # Smart Farm Mini — Deadline Delivery Phase 4 Checkpoint
 
-**Ngày cập nhật:** 08/12/2026 (Asia/Saigon)  
+**Ngày cập nhật:** 08/12/2026 (Asia/Saigon)
 **Worktree/branch:** `C:\Users\Lenovo\AppData\Local\Temp\SmartFarmDeadlineIntegration_20261207` / `integration/deadline-delivery`
-**Base HEAD:** `adc0c985b3b67e4b3e9f088cc32a974b56b1496d`  
-**Local checkpoint commit:** `fdde11d51d5fc72a9a2e4a1d4a6ea1274d9dc35e`  
+**Base HEAD:** `adc0c985b3b67e4b3e9f088cc32a974b56b1496d`
+**Local checkpoint commit:** `fdde11d51d5fc72a9a2e4a1d4a6ea1274d9dc35e`
 **Mốc:** Feature freeze 09/12 20:00; code freeze 10/12 12:00; deadline 11/12/2026.
 
 ## Checkpoint summary
