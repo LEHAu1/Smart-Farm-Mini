@@ -159,7 +159,7 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 
 - Backend automated regression: **320 passed, 25 skipped, 0 failed** trên source integration. Hai mươi lăm test SQL opt-in bị skip trong full suite này; independent QA chạy **38/38** focused tests và **2/2** SQL tests riêng cho safety fixes.
 - SQL integration: developer **3/3**, independent QA rerun **2/2** cho round-robin/wraparound, 250 ended sessions và concurrent rule enable trên LocalDB disposable. Không dùng `SmartFarmMiniDb`; đây không phải deployment lên database dùng chung.
-- Frontend: lượt full suite với worker giới hạn **146/146 PASS**, typecheck/build PASS. Lượt mặc định concurrency trước đó có 3 lỗi do timeout/assertion dưới tải; rerun giới hạn worker đạt. Browser MCP không khả dụng nên không có Browser proof.
+- Frontend: lượt full suite với worker giới hạn **146/146 PASS**, typecheck/build PASS. Lượt mặc định concurrency trước đó có 3 lỗi do timeout/assertion dưới tải; rerun giới hạn worker đạt. Browser MCP thực tế xác nhận Login/Register render, empty-login validation và unauthenticated Dashboard redirect. Chưa đăng nhập nên không có authenticated Dashboard/realtime proof.
 - Isolated hosted runtime: exact DB `SmartFarmPhase2Runtime_20261207_A4B8C2`, 11 migration records, DB Ready, MQTT Disabled, command creation/dispatch false, ACK filter blank. API acceptance ghi nhận 4 test users, 2 devices, 1 rule, 4 dry-run evaluations, 0 commands, 0 sensor readings, 1 synthetic camera/snapshot. Cả 4 evaluations đều `IsDryRun=1, CommandCreated=0`. Auth/register-login-me, ownership denial, sensors/alerts empty-state, dashboard, rule/history/pagination, manual/pump rejection (409), camera synthetic snapshot/JPEG/MJPEG đều được smoke-test.
 - Worker được bật riêng trong Testing runtime với `DryRun=true`; đây không phải Development default hay real telemetry acceptance. Appsettings mặc định evaluation OFF. Dry-run worker chỉ persist evaluation history, không tạo command.
 
@@ -175,7 +175,7 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 
 ### Phần chưa có bằng chứng runtime/phần cứng
 
-Browser MCP hiện không khả dụng trên candidate; không ghi nhận Browser PASS. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering. Final source regression đã chạy trên candidate `da25b4f`; không còn regression suite nào pending trong phạm vi source.
+Browser MCP có partial UI evidence trên candidate: Login/Register render, form validation và protected-route redirect; chưa có login session để xác minh authenticated Dashboard. Console còn Google OAuth origin 403, THREE.Clock deprecation và scene-font CORS. ESP32-CAM và bộ nạp có sẵn theo operator, nhưng camera vật lý chưa được flash/kiểm chứng. Soil calibration vẫn thiếu mẫu ADC khô/ẩm thực tế. Không có bằng chứng physical pump/relay hoặc automatic watering. Final source regression đã chạy trên candidate `da25b4f`; không còn regression suite nào pending trong phạm vi source.
 
 Các kết quả HIL telemetry, SignalR, Dashboard, alert/aggregation và refresh persistence trong báo cáo Sprint 4 là bằng chứng lịch sử đã nghiệm thu; không phải lượt chạy lại trong Sprint 5. Chỉ các kết quả có report và revision cụ thể mới được dùng làm evidence trước khi nộp.
 ## 12. Hạn chế và hướng phát triển

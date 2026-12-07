@@ -47,7 +47,9 @@ Cả 4 evaluation đều `IsDryRun=1, CommandCreated=0`; không có telemetry/al
 
 Frontend Vite được mở ở `http://127.0.0.1:5292`, API URL ghim vào backend 5291, E2E mode/control-disabled bật. GET `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` đều HTTP 200 SPA; module API config xác nhận backend 5291.
 
-**Browser MCP: BLOCKED.** Chrome bridge báo native pipe unavailable / browser-client untrusted. Không dùng đường vòng; chưa xác minh DOM, login UI, realtime UI hoặc screenshot trong Phase 2. GET SPA không thay thế Browser acceptance.
+**Browser MCP: PARTIAL PASS.** Browser MCP extension đã kết nối Chrome. `/login` và `/register` render thực tế; ảnh chụp login ghi nhận trong phiên MCP. Gửi form login rỗng làm hai trường hiện invalid; không phát request đăng nhập. Truy cập trực tiếp `/dashboard` khi chưa có session chuyển về `/login?returnUrl=...`. Chưa có credential test để thực hiện fresh login/dashboard UI. Vì vậy auth UI và route protection có bằng chứng, nhưng Dashboard, telemetry realtime/refresh và control visibility chưa được Browser-acceptance trong Phase 2.
+
+Console có lỗi độc lập: Google OAuth trả 403 vì origin hiện tại không được cho phép; font của scene 3D bị CORS trong iframe; `THREE.Clock` deprecated và FedCM AbortError. Login page vẫn render, không thấy trang trắng hoặc React render exception trong các trang đã mở.
 
 ## Database, MQTT và phần cứng
 
@@ -72,10 +74,10 @@ Remote push đã bị automatic approval review chặn trước đó; không th�
 
 ## Việc còn lại trước deadline
 
-1. Khôi phục/trust Browser MCP để chạy acceptance qua UI.
+1. Dùng test account được operator biết để hoàn tất đăng nhập, dashboard, control visibility và realtime UI qua Browser MCP.
 2. Lấy ADC khô/ẩm thực nghiệm khi sẵn sàng; sau review mới áp calibration.
 3. Flash ESP32-CAM chỉ sau phê duyệt riêng; kiểm tra auth/JPEG/MJPEG trong LAN cô lập.
 4. Hoàn thiện academic report/screenshots/presentation từ dữ liệu thật, phân biệt synthetic với physical.
 5. Hoàn tất code freeze trước 10/12; nộp ngày 11/12.
 
-**Verdict:** software MVP dry-run/API/runtime trên disposable fixture **PASS**; integrated Browser acceptance **BLOCKED**; camera/soil hardware **NOT VERIFIED**; demo chỉ phù hợp trình bày telemetry/software với simulation được gắn nhãn; **ACTUATOR_CONTROL NO-GO**.
+**Verdict:** software MVP dry-run/API/runtime trên disposable fixture **PASS**; Browser login/register rendering và protected-route smoke **PARTIAL PASS**, full authenticated UI acceptance còn thiếu; camera/soil hardware **NOT VERIFIED**; demo chỉ phù hợp trình bày telemetry/software với simulation được gắn nhãn; **ACTUATOR_CONTROL NO-GO**.

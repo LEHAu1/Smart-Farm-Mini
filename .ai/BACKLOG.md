@@ -158,7 +158,7 @@ Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.
 - [x] Academic draft/checklist and hardware operator guide refreshed.
 
 ## P0 before submission
-- [ ] Restore Browser MCP trust and complete real UI acceptance; HTTP SPA smoke is not Browser proof.
+- [ ] Complete authenticated Browser MCP acceptance using an operator-known test account; login/register render, form validation and protected-route redirect are already verified.
 - [ ] Finish academic report, presentation, screenshots and evidence matrix; fill school/student placeholders from operator-provided facts.
 - [ ] Review final source/docs and produce local code-freeze commit before 10/12.
 

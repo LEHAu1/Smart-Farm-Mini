@@ -56,27 +56,27 @@
 
 | Hạng mục | Trạng thái gần nhất | Evidence cần gắn | Ghi chú |
 |---|---|---|---|
-| Auth/protected routes | Browser acceptance lịch sử PASS; xác nhận acceptance cuối | Browser checkpoint + tests | Không quay password/token. |
+| Auth/protected routes | Phase 2 Browser MCP: Login/Register render, empty-form validation và unauthenticated redirect PASS; fresh login chưa chạy | Browser MCP screenshot/snapshot; cần test-account login để xác nhận Dashboard | Không quay password/token. |
 | DHT11/float telemetry | HIL PASS tại Sprint 4 checkpoint | Serial + broker/backend/SQL/UI timestamps | Không nói đã chạy lại Sprint 5. |
 | Soil calibration | NOT VERIFIED | ADC khô và đất ẩm đo thực tế | Ngâm probe trong nước không thay hiệu chuẩn đất. |
 | WaterTemperature | NOT IMPLEMENTED trong demo hardware | BOM + source | Không trình bày số giả lập là sensor thật. |
 | History/aggregation | PASS theo Sprint 4 evidence | API/SQL comparison + UI | Nêu giới hạn range và UTC semantics. |
 | Alerts | PASS theo Sprint 4 evidence | worker logs + SQL/UI | Ghi rõ source revision. |
-| Camera API/UI | Isolated runtime PASS với synthetic provider; API auth/owner checks và snapshot/JPEG/MJPEG PASS; Browser MCP unavailable | sanitized isolated runtime evidence; không có Browser evidence | Không tương đương camera vật lý; không ghi Browser PASS. |
+| Camera API/UI | Isolated runtime PASS với synthetic provider; API auth/owner checks và snapshot/JPEG/MJPEG PASS; authenticated camera Browser check chưa chạy | sanitized isolated runtime evidence; chưa có camera UI Browser evidence | Không tương đương camera vật lý; không ghi Browser PASS. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
 | Camera physical | NOT VERIFIED | board/stream test sau approval flash | Operator xác nhận có ESP32-CAM và programmer; chưa flash/test. |
 | Manual irrigation software | Workflow bounded fail-closed đã tích hợp; focused 26/26 và QA độc lập 97/97 PASS; SQL concurrency 1/1 | test output, SQL disposable fixture, source revision | Không xác minh phần cứng; flags vẫn tắt. |
-| Automatic irrigation | Source candidate `da25b4f` có rule CRUD, bounded opt-in worker, owner-scoped paginated history API/UI; isolated Testing runtime có 4 dry-run evaluations. Default EvaluationEnabled=false, DryRun=true; không có Browser proof hoặc sensor/actuator acceptance. | Backend 320 passed/25 skipped; focused QA 38/38; SQL targeted developer 3/3 và independent 2/2; runtime SQL xác nhận 4 rows `IsDryRun=1, CommandCreated=0` và 0 DeviceCommands | Software dry-run, không chứng minh telemetry sensor thật, Browser acceptance, multi-instance fairness hoặc tưới vật lý. Soil calibration chưa verified. |
+| Automatic irrigation | Source candidate `da25b4f` có rule CRUD, bounded opt-in worker, owner-scoped paginated history API/UI; isolated Testing runtime có 4 dry-run evaluations. Default EvaluationEnabled=false, DryRun=true; chưa có authenticated Browser hoặc sensor/actuator acceptance. | Backend 320 passed/25 skipped; focused QA 38/38; SQL targeted developer 3/3 và independent 2/2; runtime SQL xác nhận 4 rows `IsDryRun=1, CommandCreated=0` và 0 DeviceCommands | Software dry-run, không chứng minh telemetry sensor thật, authenticated Browser acceptance, multi-instance fairness hoặc tưới vật lý. Soil calibration chưa verified. |
 | Pump/relay physical | NO-GO | bench evidence và approval riêng | Không thao tác trong demo telemetry-only. |
 
 ### Evidence hiện tại trên candidate `da25b4f`
 
 - Backend: **320 passed, 25 skipped, 0 failed**; 25 SQL opt-in tests skipped. Independent focused QA **38/38**; disposable SQL tests developer **3/3**, independent **2/2**.
-- Frontend: **146/146 PASS** with maxWorkers=4, typecheck/build PASS. Browser MCP unavailable; no DOM/browser acceptance evidence.
+- Frontend: **146/146 PASS** with maxWorkers=4, typecheck/build PASS. Browser MCP UI smoke: Login/Register render, empty login invalid, `/dashboard` redirects to login. No authenticated Dashboard proof.
 - Isolated runtime: DB Ready, MQTT Disabled, command creation/dispatch false, ACK off; 11 migration history rows, no EF model drift. Counts: 4 users, 2 devices, 1 rule, 4 evaluations, 0 commands, 0 sensor readings, 1 synthetic camera and snapshot. All evaluations dry-run with no command.
 - API paths: registration/login/me, device ownership denial, Dashboard, empty Sensors/Alerts, rule create/toggle/history/pagination, manual/pump reject 409, synthetic camera snapshot/JPEG/MJPEG PASS.
-- Vite HTTP smoke: `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` HTTP 200; module config pinned to test Backend 5291. This is not browser-render evidence.
+- Vite HTTP smoke: `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` HTTP 200; module config pinned to test Backend 5291. Browser MCP separately captured Login and inspected Register; protected Dashboard redirect verified. Google OAuth origin 403, iframe font CORS and THREE.Clock warnings remain.
 
 ## 5. Hardware/component inventory
 

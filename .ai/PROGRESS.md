@@ -8,7 +8,8 @@
 - Regression integration: Backend **320 passed, 25 skipped, 0 failed**; Frontend **146/146** khi giới hạn 4 workers, typecheck/build PASS. Lượt Frontend mặc định worker đầu có 3 lỗi dưới tải nhưng rerun giới hạn đạt.
 - Independent QA: irrigation focused **38/38**, SQL disposable tests **2/2**; developer SQL targeted **3/3**. EF model drift: không có thay đổi kể từ migration 11.
 - Disposable runtime `SmartFarmPhase2Runtime_20261207_A4B8C2`: 11 migrations; health DB Ready, MQTT Disabled, command create/dispatch false; bốn evaluation đều dry-run/không tạo command; DeviceCommands=0, SensorReadings=0. Không đụng DB dùng chung.
-- API auth/device owner, sensor/alerts empty-state, rule history/pagination, command rejection và synthetic camera snapshot/JPEG/MJPEG đã smoke-test. Browser MCP không trust được nên DOM/login UI còn BLOCKED.
+- API auth/device owner, sensor/alerts empty-state, rule history/pagination, command rejection và synthetic camera snapshot/JPEG/MJPEG đã smoke-test.
+- Browser MCP đã kết nối sau checkpoint: Login/Register render, empty login validation và unauthenticated Dashboard redirect PASS. Fresh login/authenticated dashboard chưa kiểm tra do không có test credential có sẵn. Console có Google OAuth origin 403, font CORS trong scene iframe, THREE.Clock deprecation/FedCM AbortError; không quan sát trang trắng hoặc React render exception.
 - ESP32-CAM, soil calibration và pump/relay chưa xác minh vật lý. ACTUATOR_CONTROL **NO-GO**. Push/PR chưa thực hiện; không bypass approval.
 
 **Git handoff:** local branch ref `integration/deadline-delivery` được lưu trong repository gốc; TEMP worktree chỉ là working checkout, khôi phục bằng `git worktree add '<path>' integration/deadline-delivery`.
