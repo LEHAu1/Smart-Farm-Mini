@@ -116,3 +116,15 @@ Các trạng thái trong snapshot này là lịch sử trước khi hoàn thành
 - **Browser acceptance:** BLOCKED; kết nối Browser MCP trả “browser-client is not trusted”. Không bypass trust boundary.
 
 ACTUATOR_CONTROL remains **NO-GO**. Soil calibration endpoints and telemetry E2E remain unverified until real samples are collected and approved.
+
+## Deadline delivery — open gates (07/12/2026)
+
+- [ ] Camera Browser MCP acceptance after Chrome bridge trust is restored.
+- [ ] Physical ESP32-CAM test only after explicit flash/test authorization and safe board/network configuration.
+- [ ] Review/integrate the isolated manual irrigation branch; keep creation/dispatch disabled.
+- [ ] Review/integrate the automatic evaluator branch; preserve dry-run only until acceptance gates pass.
+- [ ] Full integrated Backend/Frontend regression after all sprint branches are assembled.
+- [ ] Final academic report, presentation, demo evidence and source citations/screenshots.
+- [ ] Resolve remote push approval block through the authorized approval path; do not bypass it.
+
+Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.

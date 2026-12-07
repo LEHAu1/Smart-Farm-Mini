@@ -89,3 +89,35 @@ Không đưa build output, database file, credentials hoặc ảnh camera riêng
 - Commit hiện tại chứa tài liệu, README/API mapping và cập nhật Backlog/Progress.
 
 Working tree sạch. Chưa push, mở PR hoặc merge. Verdict tổng thể: **SOFTWARE MVP IMPLEMENTED; SPRINT 5A CLOSURE BLOCKED BY BROWSER ACCEPTANCE AND INDEPENDENT BACKEND TEST RERUN**.
+
+## Deadline delivery update — 07/12/2026
+
+### Camera API runtime QA on isolated fixture
+
+A separate runtime run used the unique disposable LocalDB SmartFarmMini_CameraRuntime_20261207_757BAD8, ASP.NET environment Testing, dedicated localhost port 5291, MQTT disabled, command creation/dispatch disabled, and only the explicitly labeled SyntheticTest provider. No live camera, MQTT broker, or hardware was contacted.
+
+The first runtime attempt exposed a real API defect: ASP.NET Core 10 rejected record validation metadata attached to generated properties for CameraCreateRequest/CameraUpdateRequest. The runtime returned HTTP 400 with a framework validation-metadata exception before camera creation.
+
+Fixed in e3ebce2 (fix(camera): attach validation to record parameters) by targeting DataAnnotations at positional record constructor parameters. Added CameraRequestValidationMetadataTests; local and independent QA focused tests both passed 2/2.
+
+Independent runtime retest on the fixture then verified:
+- Health database identity exact; state Ready; MQTT Disabled; commandCreationEnabled=false, commandDispatchEnabled=false.
+- Fresh account registration/login PASS (test secrets/tokens remained in process memory).
+- Authenticated synthetic provider listing PASS.
+- Camera creation returned 201 and defaulted disabled.
+- Enabling camera and status check completed; synthetic provider correctly reported Offline.
+- Invalid provider key returned HTTP 400 as validation response.
+- Cross-owner camera read returned 404.
+- Snapshot capture returned 201; gallery contained one snapshot; retrieval returned image/jpeg (476 bytes).
+- Read-only SQL counts in the same fixture: 2 test cameras, 1 snapshot.
+- Test API was stopped gracefully. No database other than the named disposable fixture was queried or modified.
+
+dotnet test emitted NU1900 because NuGet vulnerability metadata was unavailable; tests and builds used already restored packages.
+
+### Remaining camera release checks
+
+Browser MCP remains BLOCKED by its untrusted Chrome/native bridge. Physical ESP32-CAM is NOT VERIFIED. The operator confirmed ESP32-CAM and programmer are available; this is availability only, not authorization to flash. Camera firmware build is existing evidence, not evidence of the board currently operating.
+
+The first dotnet run test launch applied launchSettings.json and selected Development/port 5205. It was stopped without API requests. Retest used the compiled DLL directly in Testing on port 5291 and verified the disposable DB in /health/ready.
+
+**Camera runtime API: PASS on synthetic disposable fixture. Browser acceptance: BLOCKED. Physical camera: NOT VERIFIED.**

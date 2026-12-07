@@ -117,3 +117,14 @@ Pump/relay control vẫn disabled; automatic irrigation chưa hoạt động. Kh
 - Firmware build-only: PASS với ESP32 DevKit; RAM 47,088 bytes (14.4%), Flash 913,885 bytes (69.7%). Firmware helper dùng ADC 12-bit GPIO34, trung bình 8 mẫu, hỗ trợ cả polarity và không publish SoilMoisture khi calibration thiếu/sai. Không flash.
 - Soil calibration vật lý: BLOCKED vì operator chưa thể lấy mẫu; chưa có endpoint thực nghiệm và không có SoilMoisture calibrated telemetry.
 - QA độc lập: Frontend 99/99, typecheck và production build PASS; Vite còn cảnh báo chunk >500 kB. Browser MCP BLOCKED do in-app bridge không được trust. Backend code không thay đổi; test rerun bị môi trường/testhost chặn; evidence suite trước đó 208/208 vẫn là baseline.
+
+## Deadline delivery checkpoint — 07/12/2026
+
+- Camera API runtime retest: PASS against isolated SmartFarmMini_CameraRuntime_20261207_757BAD8; fresh registration/login, authenticated provider listing, camera create/default-disabled, invalid request 400, cross-owner 404, snapshot create/list/JPEG retrieval. Synthetic provider status remains Offline by design; this is not physical-camera proof.
+- Camera DTO runtime defect fixed in local commit e3ebce2; independent focused regression tests: 2/2 PASS. Independent full Backend test rerun at camera baseline: 248 passed, 21 opt-in SQL tests skipped, 0 failed. NuGet vulnerability feed warning NU1900 only.
+- API health in isolated runtime: target DB Ready, MQTT Disabled, command creation/dispatch false. No production or prior E2E database touched.
+- Browser MCP remains BLOCKED by trust bridge. ESP32-CAM and programmer availability confirmed; no flash authorization or physical runtime evidence.
+- Automatic irrigation safety evaluator is dry-run only, 42/42 focused tests PASS on its isolated branch; not registered in DI or wired to command creation/worker.
+- Manual irrigation implementation remains in progress on its isolated branch. ACTUATOR_CONTROL remains NO-GO.
+- Academic report draft and demo checklist are present but require final integration and review.
+- Remote push remains blocked by automatic approval review; no retry/workaround. No PR publication is claimed.
