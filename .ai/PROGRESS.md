@@ -128,3 +128,14 @@ Pump/relay control vẫn disabled; automatic irrigation chưa hoạt động. Kh
 - Manual irrigation implementation remains in progress on its isolated branch. ACTUATOR_CONTROL remains NO-GO.
 - Academic report draft and demo checklist are present but require final integration and review.
 - Remote push remains blocked by automatic approval review; no retry/workaround. No PR publication is claimed.
+
+## Deadline delivery — integrated software checkpoint (07/12/2026 evening)
+
+- Nhánh local `integration/deadline-delivery`, HEAD `fbec1fe`; worktree sạch. Không push/PR. Trạng thái này supersedes dòng open-gates của checkpoint sáng cùng ngày.
+- Camera API runtime trên disposable DB/synthetic provider PASS cho register/login, camera CRUD/default-disabled, validation, owner isolation, snapshot/JPEG. Đây không phải camera hardware evidence. Browser MCP hiện BLOCKED do bridge không kết nối. ESP32-CAM và bộ nạp có sẵn theo operator; chưa flash.
+- Backend full regression **311 passed, 22 skipped, 0 failed**. Irrigation focused **26/26**. Independent QA rerun **97/97 focused PASS**. SQL manual start concurrency **1/1 PASS** ở unique disposable LocalDB; fixture được giữ lại. Không chạm shared DB/broker/hardware.
+- Frontend **142/142 PASS**, typecheck/build PASS; giữ cảnh báo chunks lớn. Manual UI dùng bounded start/stop API, owner/device gating, idempotency key, không dùng generic pump route.
+- Manual workflow fail-closed: hết hạn hoặc ACK thiếu gây reconciliation conflict, không khẳng định bơm đã dừng; command flags vẫn false. Auto evaluator chỉ dry-run, không có đủ worker/rule-evaluation history để đánh dấu automatic irrigation hoàn tất.
+- Camera remote publish bị automatic approval review từ chối; không bypass. Project report còn là draft. Soil calibration, camera physical verification và actuator verification chưa làm.
+- `DEMO_READY=CONDITIONAL` cho telemetry/software; `CAMERA_SOFTWARE_COMPLETE=PASS có giới hạn`; `MANUAL_IRRIGATION_SOFTWARE_COMPLETE=PASS cho workflow fail-closed`; `AUTOMATIC_IRRIGATION_SOFTWARE_COMPLETE=NO`; `FINAL_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
+- Next: phục hồi Browser bridge, hoàn thiện report/evidence, mở approval path cho push/PR, giữ toàn bộ command/actuator flags disabled.

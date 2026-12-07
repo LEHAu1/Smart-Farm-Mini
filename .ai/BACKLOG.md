@@ -128,3 +128,24 @@ ACTUATOR_CONTROL remains **NO-GO**. Soil calibration endpoints and telemetry E2E
 - [ ] Resolve remote push approval block through the authorized approval path; do not bypass it.
 
 Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.
+
+## Deadline delivery backlog — checkpoint 07/12/2026 evening
+
+### P0 — trước feature freeze
+- [ ] Khôi phục Browser MCP bridge; kiểm thử camera/manual page và ghi screenshot/evidence không chứa token.
+- [ ] Hoàn thiện academic report từ `docs/project-report-draft.md`; đối chiếu từng claim với `.ai/PROGRESS.md` và reports, phân biệt simulation với phần cứng.
+- [ ] Chuẩn bị presentation outline, demo walkthrough, screenshot checklist và evidence matrix.
+- [ ] Publish camera/integration PR khi external Git approval được cấp qua luồng hỗ trợ; không bypass.
+
+### P1 — software/hardware nếu đủ thời gian và phê duyệt
+- [ ] Automatic irrigation: owner-scoped rule CRUD, persisted decision history, worker orchestration và UI explainability; giữ dry-run/default-off đến khi safety QA xong.
+- [ ] Camera physical acceptance trên ESP32-CAM chỉ sau phê duyệt flash, xác minh model/camera, token và mạng LAN cô lập.
+- [ ] Soil calibration bằng mẫu ADC khô/ẩm thực tế; không tự đặt calibration.
+- [ ] Edge safety/manual actuator bench acceptance trên simulator hoặc tải an toàn và phê duyệt riêng. Hiện không cho phép bật command creation/dispatch.
+
+### Trạng thái không thay đổi
+- Monitoring runtime theo Sprint 4: PASS theo evidence trước đó.
+- Camera software runtime: PASS giới hạn với synthetic provider; physical camera NOT VERIFIED.
+- Manual irrigation: workflow phần mềm fail-closed đã test; thiết bị/actuator physical NOT VERIFIED.
+- Automatic irrigation: dry-run evaluator; chưa hoàn tất toàn bộ feature.
+- ACTUATOR_CONTROL: NO-GO.
