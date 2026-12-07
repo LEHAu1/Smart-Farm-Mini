@@ -37,6 +37,19 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public Task<SensorReading?> GetLatestByDeviceIdAndSensorTypeAsync(
+            Guid deviceId,
+            SensorType sensorType,
+            CancellationToken cancellationToken = default)
+        {
+            return _context.SensorReadings
+                .AsNoTracking()
+                .Where(reading => reading.DeviceId == deviceId && reading.SensorType == sensorType)
+                .OrderByDescending(reading => reading.RecordedAtUtc)
+                .ThenByDescending(reading => reading.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<SensorReading>> GetLatestByDeviceIdsAsync(
             IReadOnlyCollection<Guid> deviceIds,
             int countPerDevice = 10,

@@ -39,7 +39,7 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
 
             builder.Property(r => r.IsEnabled)
                 .IsRequired()
-                .HasDefaultValue(true);
+                .HasDefaultValue(false);
 
             builder.Property(r => r.CreatedAtUtc)
                 .IsRequired();

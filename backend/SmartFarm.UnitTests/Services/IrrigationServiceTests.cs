@@ -103,7 +103,7 @@ namespace SmartFarm.UnitTests.Services
             Assert.Equal("Auto Water Morning", result.Name);
             Assert.Equal(30.0m, result.MoistureThreshold);
             Assert.Equal(60.0m, result.TargetMoisture);
-            Assert.True(result.IsEnabled);
+            Assert.False(result.IsEnabled);
         }
 
         [Fact]

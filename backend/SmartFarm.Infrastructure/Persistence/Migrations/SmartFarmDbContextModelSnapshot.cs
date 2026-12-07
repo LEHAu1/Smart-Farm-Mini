@@ -347,6 +347,13 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("IrrigationLogId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("ExpiresAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -370,6 +377,16 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                     b.HasIndex("DeviceId", "Status", "DispatchLeaseUntilUtc", "CreatedAtUtc")
                         .HasDatabaseName("IX_DevCmds_DispatchLease");
 
+                    b.HasIndex("DeviceId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DeviceCommands_DeviceId_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("IrrigationLogId", "Action")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DeviceCommands_IrrigationLog_Action")
+                        .HasFilter("[IrrigationLogId] IS NOT NULL");
+
                     b.ToTable("DeviceCommands", null, t =>
                         {
                             t.HasCheckConstraint("CK_DevCmds_Status", "[Status] BETWEEN 1 AND 4");
@@ -387,6 +404,11 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("DeviceReportedCompleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<int?>("DurationSeconds")
                         .HasColumnType("int");
@@ -423,6 +445,11 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_IrrigLogs_OneRunningPerDevice")
                         .HasFilter("[Status] = 1");
 
+                    b.HasIndex("DeviceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_IrrigLogs_OneActiveSessionPerDevice")
+                        .HasFilter("[Status] IN (1, 5, 6)");
+
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_IrrigLogs_InProgress")
                         .HasFilter("[Status] = 1");
@@ -455,7 +482,7 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(false);
 
                     b.Property<DateTimeOffset?>("LastTriggeredAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -873,6 +900,11 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("SmartFarm.Domain.Entities.IrrigationLog", null)
+                        .WithMany()
+                        .HasForeignKey("IrrigationLogId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartFarm.Domain.Entities.IrrigationLog", b =>

@@ -32,6 +32,7 @@ public class BackendEndpointsTests
     private readonly Mock<IDeviceCommandService> _commands = new(MockBehavior.Strict);
     private readonly Mock<IAuthService> _auth = new(MockBehavior.Strict);
     private readonly Mock<IIrrigationService> _irrigation = new(MockBehavior.Strict);
+    private readonly Mock<IManualIrrigationService> _manualIrrigation = new(MockBehavior.Strict);
 
     [Fact]
     public async Task GetAlerts_ForwardsOwnerFiltersAndPagination()
@@ -118,13 +119,13 @@ public class BackendEndpointsTests
         SetDeviceOwner(_userId);
         var command = new DeviceCommandDto { Id = Guid.NewGuid(), DeviceId = _deviceId, Status = CommandStatus.Pending };
         _commands.Setup(service => service.CreateCommandAsync(
-                It.Is<CreateDeviceCommandRequest>(r => r.DeviceId == _deviceId && r.Action == "START_PUMP" && r.Payload == "{\"duration\":5}"),
+                It.Is<CreateDeviceCommandRequest>(r => r.DeviceId == _deviceId && r.Action == "RESET_SYSTEM" && r.Payload == "{}"),
                 CancellationToken.None))
             .ReturnsAsync(command);
         var controller = WithUser(new DeviceCommandsController(_commands.Object, _devices.Object));
 
         var result = await controller.Create(_deviceId,
-            new ManualDeviceCommandRequest { Action = "START_PUMP", Payload = "{\"duration\":5}" }, CancellationToken.None);
+            new ManualDeviceCommandRequest { Action = "RESET_SYSTEM", Payload = "{}" }, CancellationToken.None);
 
         var response = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status201Created, response.StatusCode);
@@ -144,11 +145,13 @@ public class BackendEndpointsTests
             NullLogger<DeviceCommandService>.Instance);
         var controller = WithUser(new DeviceCommandsController(commandService, _devices.Object));
 
-        await Assert.ThrowsAsync<DeviceCommandCreationDisabledException>(() => controller.Create(
+        var result = await controller.Create(
             _deviceId,
             new ManualDeviceCommandRequest { Action = "START_PUMP" },
-            CancellationToken.None));
+            CancellationToken.None);
 
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal("MANUAL_IRRIGATION_ENDPOINT_REQUIRED", conflict.Value!.GetType().GetProperty("code")!.GetValue(conflict.Value));
         commandRepository.VerifyNoOtherCalls();
         deviceRepository.VerifyNoOtherCalls();
     }
@@ -302,7 +305,7 @@ public class BackendEndpointsTests
         var log = new IrrigationLogDto { Id = logId, DeviceId = _deviceId, Mode = IrrigationMode.Automatic };
         _irrigation.Setup(service => service.GetLogByIdAsync(logId, CancellationToken.None)).ReturnsAsync(log);
         SetDeviceOwner(_userId);
-        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object));
+        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object, _manualIrrigation.Object));
 
         var result = await controller.GetLogById(logId, CancellationToken.None);
 
@@ -315,7 +318,7 @@ public class BackendEndpointsTests
     {
         var logId = Guid.NewGuid();
         _irrigation.Setup(service => service.GetLogByIdAsync(logId, CancellationToken.None)).ReturnsAsync((IrrigationLogDto?)null);
-        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object));
+        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object, _manualIrrigation.Object));
 
         var missing = await controller.GetLogById(logId, CancellationToken.None);
         Assert.IsType<NotFoundObjectResult>(missing);

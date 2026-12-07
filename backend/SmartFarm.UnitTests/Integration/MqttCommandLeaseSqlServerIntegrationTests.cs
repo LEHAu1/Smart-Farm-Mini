@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.DTOs.DeviceCommand;
+using SmartFarm.Application.DTOs.Irrigation;
 using SmartFarm.Application.Services;
 using SmartFarm.Domain.Entities;
 using SmartFarm.Domain.Enums;
@@ -92,6 +93,58 @@ public sealed class MqttCommandLeaseSqlServerIntegrationTests : IClassFixture<Sq
         Assert.Equal(0, stored.DispatchAttemptCount);
         Assert.Null(stored.DispatchLeaseOwnerId);
         Assert.Null(stored.DispatchLeaseUntilUtc);
+    }
+
+    [SqlLeaseFact]
+    public async Task ManualStart_ConcurrentRequestsPersistAtMostOneSessionAndCorrelatedCommand()
+    {
+        RequireEnabled();
+        var now = DateTimeOffset.UtcNow;
+        var ownerId = Guid.NewGuid();
+        var device = new Device(ownerId, $"MANUAL-{Guid.NewGuid():N}"[..20], "Manual irrigation SQL test", now.AddSeconds(-1));
+        device.MarkOnline(now);
+        await using (var seed = CreateContext())
+        {
+            seed.Users.Add(new AppUser { Id = ownerId, UserName = $"manual-{Guid.NewGuid():N}", NormalizedUserName = $"MANUAL-{Guid.NewGuid():N}",
+                Email = $"{Guid.NewGuid():N}@example.invalid", NormalizedEmail = $"{Guid.NewGuid():N}@EXAMPLE.INVALID", EmailConfirmed = true,
+                AuthProvider = "Local", CreatedAtUtc = now.AddSeconds(-1) });
+            seed.Devices.Add(device);
+            seed.SensorReadings.Add(new SensorReading(device.Id, SensorType.WaterLevel, 100m, "%", now, now));
+            await seed.SaveChangesAsync();
+        }
+
+        var requestA = new StartManualIrrigationRequest(Guid.NewGuid(), 30);
+        var requestB = new StartManualIrrigationRequest(Guid.NewGuid(), 30);
+        async Task<ManualIrrigationOperationDto?> Start(StartManualIrrigationRequest request)
+        {
+            await using var context = CreateContext();
+            var manual = new ManualIrrigationService(new ManualIrrigationRepository(context),
+                new SensorReadingRepository(context), new IrrigationLogRepository(context),
+                new ManualIrrigationOptions { Enabled = true }, new DeviceCommandQueueOptions { CommandCreationEnabled = true },
+                TimeProvider.System, NullLogger<ManualIrrigationService>.Instance, new AllowManualStartEvaluator());
+            try { return await manual.StartAsync(ownerId, device.Id, request); }
+            catch (ManualIrrigationException ex) when (ex.StatusCode == 409) { return null; }
+        }
+
+        var results = await Task.WhenAll(Start(requestA), Start(requestB));
+        Assert.Single(results, result => result is not null);
+
+        await using var verify = CreateContext();
+        var session = await verify.IrrigationLogs.SingleAsync(log => log.DeviceId == device.Id);
+        var command = await verify.DeviceCommands.SingleAsync(item => item.DeviceId == device.Id);
+        Assert.Equal(IrrigationStatus.StartPending, session.Status);
+        Assert.Equal("START_PUMP", command.Action);
+        Assert.Equal(session.Id, command.IrrigationLogId);
+        Assert.NotNull(command.IdempotencyKey);
+        Assert.Equal(CommandStatus.Pending, command.Status);
+        Assert.Equal(0, command.DispatchAttemptCount);
+    }
+
+    private sealed class AllowManualStartEvaluator : IIrrigationSafetyEvaluator
+    {
+        public IrrigationSafetyDecision Evaluate(IrrigationSafetyInput input) => new(input.DeviceId, input.Operation, input.EvaluatedAtUtc,
+            input.Operation == IrrigationOperationKind.ManualStart ? IrrigationDecisionCode.WouldStart : IrrigationDecisionCode.WouldStop,
+            Array.Empty<string>(), input.RequestedDurationSeconds, true, false);
     }
 
     [SqlLeaseFact]

@@ -23,6 +23,12 @@ namespace SmartFarm.Domain.Enums
         /// <summary>
         /// Gặp sự cố thất bại
         /// </summary>
-        Failed = 4
+        Failed = 4,
+
+        /// <summary>Backend accepted a start request; physical start is unconfirmed.</summary>
+        StartPending = 5,
+
+        /// <summary>Backend accepted a stop request; physical stop is unconfirmed.</summary>
+        StopPending = 6
     }
 }

@@ -17,6 +17,8 @@ namespace SmartFarm.WebAPI.Controllers
         public async Task<ActionResult<DeviceCommandDto>> Create(
             Guid deviceId, [FromBody] ManualDeviceCommandRequest request, CancellationToken cancellationToken)
         {
+            if (request is null)
+                return BadRequest(new { code = "INVALID_REQUEST", error = "Request body is required." });
             if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
                 return Unauthorized();
 
@@ -24,10 +26,18 @@ namespace SmartFarm.WebAPI.Controllers
             if (device is null || (!User.IsInRole("Admin") && device.OwnerId != userId))
                 return NotFound();
 
+            var action = request?.Action?.Trim();
+            if (action is not null && (action.Equals("START_PUMP", StringComparison.OrdinalIgnoreCase)
+                || action.Equals("STOP_PUMP", StringComparison.OrdinalIgnoreCase)
+                || action.Equals("PUMP_ON", StringComparison.OrdinalIgnoreCase)
+                || action.Equals("PUMP_OFF", StringComparison.OrdinalIgnoreCase)
+                || action.Equals("EMERGENCY_STOP", StringComparison.OrdinalIgnoreCase)))
+                return Conflict(new { code = "MANUAL_IRRIGATION_ENDPOINT_REQUIRED", error = "Pump actions must use the bounded irrigation API; generic command creation is not permitted for actuators." });
+
             var command = await commands.CreateCommandAsync(new CreateDeviceCommandRequest
             {
                 DeviceId = deviceId,
-                Action = request.Action,
+                Action = request!.Action,
                 Payload = request.Payload
             }, cancellationToken);
 

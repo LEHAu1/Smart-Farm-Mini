@@ -69,6 +69,9 @@ namespace SmartFarm.Infrastructure
             if (bool.TryParse(commandQueueSection["CommandCreationEnabled"], out var commandCreationEnabled))
                 commandQueueOptions.CommandCreationEnabled = commandCreationEnabled;
             services.AddSingleton(commandQueueOptions);
+            var manualIrrigationOptions = new ManualIrrigationOptions();
+            configuration.GetSection(ManualIrrigationOptions.SectionName).Bind(manualIrrigationOptions);
+            services.AddSingleton(manualIrrigationOptions);
             services.AddSingleton<MqttClientService>();
             services.AddSingleton<IMqttPublisher, MqttPublisher>();
             services.AddSingleton<DeviceStatusSynchronization>();
@@ -119,6 +122,7 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IIrrigationLogRepository, IrrigationLogRepository>();
             services.AddScoped<IAlertRepository, AlertRepository>();
             services.AddScoped<IDeviceCommandRepository, DeviceCommandRepository>();
+            services.AddScoped<IManualIrrigationRepository, ManualIrrigationRepository>();
             services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
             // ── 5. Services ───────────────────────────────────────────────────
@@ -130,6 +134,7 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IGoogleAuthService, GoogleAuthService>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IManualIrrigationService, ManualIrrigationService>();
 
             return services;
         }
