@@ -43,7 +43,7 @@ Read-only SQL hậu kiểm trên đúng fixture:
 | DeviceCommands / SensorReadings | 0 / 0 |
 | Cameras / CameraSnapshots | 1 / 1 |
 
-Cả 4 evaluation đều `IsDryRun=1, CommandCreated=0`; không có telemetry/alert giả lập. Các account/device/rule/camera/snapshot này chỉ thuộc DB test disposable.
+Cả 6 evaluation đều `IsDryRun=1, CommandCreated=0`; không có telemetry/alert giả lập. Các account/device/rule/camera/snapshot này chỉ thuộc DB test disposable.
 
 Frontend Vite được mở ở `http://127.0.0.1:5292`, API URL ghim vào backend 5291, E2E mode/control-disabled bật. GET `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` đều HTTP 200 SPA; module API config xác nhận backend 5291.
 
