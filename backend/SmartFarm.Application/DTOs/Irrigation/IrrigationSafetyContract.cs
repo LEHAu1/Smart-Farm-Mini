@@ -59,3 +59,8 @@ public sealed record IrrigationSafetyDecision(
     int? ApprovedDurationSeconds,
     bool IsDryRun,
     bool CommandCreated);
+
+public interface IIrrigationSafetyEvaluator
+{
+    IrrigationSafetyDecision Evaluate(IrrigationSafetyInput input);
+}
