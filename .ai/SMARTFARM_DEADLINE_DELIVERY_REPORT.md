@@ -1,8 +1,8 @@
 # Smart Farm Mini — Deadline Delivery Checkpoint
 
-**Ngày:** 07/12/2026 (Asia/Saigon)  
-**Nhánh tích hợp local:** `integration/deadline-delivery`  
-**HEAD:** `fbec1fe` (`fix(irrigation): preserve safe ack and stop expiry semantics`)  
+**Ngày:** 07/12/2026 (Asia/Saigon)
+**Nhánh tích hợp local:** `integration/deadline-delivery`
+**HEAD:** `fbec1fe` (`fix(irrigation): preserve safe ack and stop expiry semantics`)
 **Source working tree:** sạch trước các cập nhật tài liệu bên dưới. Không push hoặc tạo PR trong checkpoint này.
 
 ## Tóm tắt
@@ -65,4 +65,3 @@ Còn mở:
 5. Chỉ publish PR khi remote-write approval khả dụng; không bật điều khiển phần cứng.
 
 **Kết luận:** bản tích hợp local có regression software tốt và manual control vẫn fail-closed. Chưa đạt full delivery/PR publication; actuator remains NO-GO.
-
