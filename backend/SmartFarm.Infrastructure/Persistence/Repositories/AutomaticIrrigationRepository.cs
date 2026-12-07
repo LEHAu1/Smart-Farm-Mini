@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SmartFarm.Application.Contracts.Persistence;
+using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.Common;
 using SmartFarm.Domain.Entities;
 using SmartFarm.Domain.Enums;
@@ -14,14 +15,39 @@ public sealed class AutomaticIrrigationRepository : IAutomaticIrrigationReposito
 
     public AutomaticIrrigationRepository(SmartFarmDbContext context) => _context = context;
 
-    public async Task<IReadOnlyList<AutomaticIrrigationRuleSnapshot>> GetEnabledRuleSnapshotsAsync(int limit, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<AutomaticIrrigationRuleSnapshot>> GetEnabledRuleSnapshotsAsync(
+        int limit,
+        AutomaticIrrigationRuleCursorPosition? after,
+        CancellationToken cancellationToken = default)
     {
         limit = Math.Clamp(limit, 1, 100);
-        var rules = await _context.IrrigationRules.AsNoTracking()
-            .Where(rule => rule.IsEnabled)
-            .OrderBy(rule => rule.UpdatedAtUtc).ThenBy(rule => rule.Id)
-            .Take(limit)
-            .ToListAsync(cancellationToken);
+        var enabledRules = _context.IrrigationRules.AsNoTracking().Where(rule => rule.IsEnabled);
+        List<IrrigationRule> rules;
+        if (after is null)
+        {
+            rules = await enabledRules.OrderBy(rule => rule.UpdatedAtUtc).ThenBy(rule => rule.Id)
+                .Take(limit).ToListAsync(cancellationToken);
+        }
+        else
+        {
+            var following = await enabledRules
+                .Where(rule => rule.UpdatedAtUtc > after.UpdatedAtUtc ||
+                    (rule.UpdatedAtUtc == after.UpdatedAtUtc && rule.Id.CompareTo(after.RuleId) > 0))
+                .OrderBy(rule => rule.UpdatedAtUtc).ThenBy(rule => rule.Id)
+                .Take(limit).ToListAsync(cancellationToken);
+            rules = following;
+
+            // Wrap to the beginning so a stable bounded batch eventually visits every enabled rule.
+            if (rules.Count < limit)
+            {
+                var beforeOrAtCursor = await enabledRules
+                    .Where(rule => rule.UpdatedAtUtc < after.UpdatedAtUtc ||
+                        (rule.UpdatedAtUtc == after.UpdatedAtUtc && rule.Id.CompareTo(after.RuleId) <= 0))
+                    .OrderBy(rule => rule.UpdatedAtUtc).ThenBy(rule => rule.Id)
+                    .Take(limit - rules.Count).ToListAsync(cancellationToken);
+                rules.AddRange(beforeOrAtCursor);
+            }
+        }
         if (rules.Count == 0) return [];
 
         var deviceIds = rules.Select(rule => rule.DeviceId).Distinct().ToArray();
@@ -44,12 +70,11 @@ public sealed class AutomaticIrrigationRepository : IAutomaticIrrigationReposito
         var activeByDevice = activeSessions.GroupBy(log => log.DeviceId).ToDictionary(group => group.Key, group => group.First());
 
         var endedAfterUtc = DateTimeOffset.UtcNow.AddDays(-1);
-        var endedSessions = await _context.IrrigationLogs.AsNoTracking()
+        var endedByDevice = await _context.IrrigationLogs.AsNoTracking()
             .Where(log => deviceIds.Contains(log.DeviceId) && log.CompletedAtUtc != null && log.CompletedAtUtc >= endedAfterUtc)
-            .OrderByDescending(log => log.CompletedAtUtc)
-            .ToListAsync(cancellationToken);
-        var endedByDevice = endedSessions.GroupBy(log => log.DeviceId)
-            .ToDictionary(group => group.Key, group => group.First().CompletedAtUtc);
+            .GroupBy(log => log.DeviceId)
+            .Select(group => new { DeviceId = group.Key, LastEndedAtUtc = group.Max(log => log.CompletedAtUtc) })
+            .ToDictionaryAsync(group => group.DeviceId, group => group.LastEndedAtUtc, cancellationToken);
 
         var snapshots = new List<AutomaticIrrigationRuleSnapshot>(rules.Count);
         foreach (var rule in rules)

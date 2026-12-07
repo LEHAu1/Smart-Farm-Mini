@@ -15,6 +15,7 @@ public sealed class AutomaticIrrigationEvaluationService : IAutomaticIrrigationE
     private readonly IAutomaticIrrigationRepository _repository;
     private readonly IIrrigationSafetyEvaluator _evaluator;
     private readonly AutomaticIrrigationOptions _options;
+    private readonly AutomaticIrrigationRuleCursor _ruleCursor;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AutomaticIrrigationEvaluationService> _logger;
 
@@ -22,12 +23,14 @@ public sealed class AutomaticIrrigationEvaluationService : IAutomaticIrrigationE
         IAutomaticIrrigationRepository repository,
         IIrrigationSafetyEvaluator evaluator,
         AutomaticIrrigationOptions options,
+        AutomaticIrrigationRuleCursor ruleCursor,
         TimeProvider timeProvider,
         ILogger<AutomaticIrrigationEvaluationService> logger)
     {
         _repository = repository;
         _evaluator = evaluator;
         _options = options;
+        _ruleCursor = ruleCursor;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -40,7 +43,8 @@ public sealed class AutomaticIrrigationEvaluationService : IAutomaticIrrigationE
             return 0;
         }
 
-        var rules = await _repository.GetEnabledRuleSnapshotsAsync(Math.Clamp(_options.RulesPerCycle, 1, 100), cancellationToken);
+        var rules = await _repository.GetEnabledRuleSnapshotsAsync(
+            Math.Clamp(_options.RulesPerCycle, 1, 100), _ruleCursor.Read(), cancellationToken);
         var now = _timeProvider.GetUtcNow();
         var historyInterval = Math.Clamp(_options.HistoryIntervalSeconds, 60, 3600);
         var bucketSeconds = now.ToUnixTimeSeconds() / historyInterval * historyInterval;
@@ -78,6 +82,22 @@ public sealed class AutomaticIrrigationEvaluationService : IAutomaticIrrigationE
                 MoistureTarget: snapshot.Rule.TargetMoisture,
                 MaxTelemetryAgeSeconds: Math.Clamp(_options.MaximumTelemetryAgeSeconds, 10, 86400)));
 
+            // A manual session owns its own stop decision. Automatic evaluation must
+            // never recommend a competing stop for it; manual STOP remains authoritative.
+            if (active && snapshot.ActiveSession!.Mode == IrrigationMode.Manual &&
+                decision.Decision == IrrigationDecisionCode.WouldStop)
+            {
+                var reason = snapshot.ActiveSession.Status == IrrigationStatus.StopPending
+                    ? "MANUAL_STOP_PENDING_PRIORITY"
+                    : "MANUAL_SESSION_CONTROL_PRIORITY";
+                decision = decision with
+                {
+                    Decision = IrrigationDecisionCode.NoAction,
+                    ReasonCodes = [reason],
+                    ApprovedDurationSeconds = null
+                };
+            }
+
             // This is a hard invariant independent of evaluator implementation.
             if (!decision.IsDryRun || decision.CommandCreated)
                 throw new InvalidOperationException("Automatic irrigation dry-run invariant was violated; evaluation was not persisted.");
@@ -95,6 +115,7 @@ public sealed class AutomaticIrrigationEvaluationService : IAutomaticIrrigationE
                 snapshot.WaterLevel?.RecordedAtUtc);
 
             if (await _repository.TryAddEvaluationAsync(history, cancellationToken)) saved++;
+            _ruleCursor.Advance(new AutomaticIrrigationRuleCursorPosition(snapshot.Rule.UpdatedAtUtc, snapshot.Rule.Id));
         }
 
         return saved;

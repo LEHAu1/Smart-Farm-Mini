@@ -73,4 +73,23 @@ public class GlobalExceptionMiddlewareTests
         Assert.Equal("DEVICE_COMMANDS_DISABLED", response.RootElement.GetProperty("code").GetString());
         Assert.Equal(StatusCodes.Status409Conflict, response.RootElement.GetProperty("status").GetInt32());
     }
+
+    [Fact]
+    public async Task InvokeAsync_WhenAutomaticRuleEnableLosesUniqueIndexRace_ReturnsStructuredConflict()
+    {
+        var logger = Mock.Of<ILogger<GlobalExceptionMiddleware>>();
+        var environment = new Mock<IWebHostEnvironment>();
+        environment.SetupGet(value => value.EnvironmentName).Returns(Environments.Production);
+        var middleware = new GlobalExceptionMiddleware(
+            _ => throw new IrrigationRuleConflictException(), logger, environment.Object);
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(StatusCodes.Status409Conflict, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        using var response = await JsonDocument.ParseAsync(context.Response.Body);
+        Assert.Equal("IRRIGATION_RULE_CONFLICT", response.RootElement.GetProperty("code").GetString());
+    }
 }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.Common;
@@ -51,7 +52,7 @@ namespace SmartFarm.Application.Services
             var existingActive = await _ruleRepository.GetActiveRuleByDeviceIdAsync(request.DeviceId, cancellationToken);
             if (existingActive != null)
             {
-                throw new InvalidOperationException("Thiết bị đã có một quy tắc tưới đang hoạt động. Vui lòng tắt quy tắc hiện tại trước khi tạo mới.");
+                throw new IrrigationRuleConflictException();
             }
 
             var nowUtc = DateTimeOffset.UtcNow;
@@ -129,7 +130,7 @@ namespace SmartFarm.Application.Services
                 var existingActive = await _ruleRepository.GetActiveRuleByDeviceIdAsync(rule.DeviceId, cancellationToken);
                 if (existingActive != null && existingActive.Id != rule.Id)
                 {
-                    throw new InvalidOperationException("Thiết bị đã có quy tắc tưới khác đang bật. Vui lòng tắt quy tắc đó trước.");
+                    throw new IrrigationRuleConflictException();
                 }
 
                 rule.Enable(nowUtc);

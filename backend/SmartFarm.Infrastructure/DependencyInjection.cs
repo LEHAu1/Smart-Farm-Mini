@@ -129,6 +129,7 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IDeviceCommandRepository, DeviceCommandRepository>();
             services.AddScoped<IManualIrrigationRepository, ManualIrrigationRepository>();
             services.AddScoped<IAutomaticIrrigationRepository, AutomaticIrrigationRepository>();
+            services.AddSingleton<AutomaticIrrigationRuleCursor>();
             services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
             // ── 5. Services ───────────────────────────────────────────────────

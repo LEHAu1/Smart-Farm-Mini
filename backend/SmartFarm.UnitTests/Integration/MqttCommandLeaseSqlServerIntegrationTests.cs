@@ -2,7 +2,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartFarm.Application.Common.Configurations;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Application.Contracts.Persistence;
+using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.DeviceCommand;
 using SmartFarm.Application.DTOs.Irrigation;
 using SmartFarm.Application.Services;
@@ -179,6 +181,100 @@ public sealed class MqttCommandLeaseSqlServerIntegrationTests : IClassFixture<Sq
         Assert.Equal("Blocked", Assert.Single(page.Items).Decision);
         Assert.True(page.Items.Single().IsDryRun);
         Assert.False(page.Items.Single().CommandCreated);
+    }
+
+    [SqlLeaseFact]
+    public async Task AutomaticRuleBatchesWrapFairlyAndAggregateLargeEndedSessionSets()
+    {
+        RequireEnabled();
+        var now = DateTimeOffset.UtcNow;
+        var deviceIds = new[]
+        {
+            await SeedDeviceAsync(now.AddDays(-1), "AUTO-ROUND-A"),
+            await SeedDeviceAsync(now.AddDays(-1), "AUTO-ROUND-B"),
+            await SeedDeviceAsync(now.AddDays(-1), "AUTO-ROUND-C")
+        };
+        var rules = deviceIds.Select((deviceId, index) =>
+        {
+            var rule = new IrrigationRule(deviceId, $"Round robin {index}", 30m, 45m, 60, 45, now.AddDays(-1));
+            rule.Enable(now.AddMinutes(-10 + index));
+            return rule;
+        }).ToArray();
+        var lastEnded = now.AddMinutes(-1).AddSeconds(10);
+
+        await using (var seed = CreateContext())
+        {
+            seed.IrrigationRules.AddRange(rules);
+            for (var index = 0; index < 250; index++)
+            {
+                var started = now.AddMinutes(-250 + index);
+                var log = new IrrigationLog(deviceIds[0], IrrigationMode.Manual, started);
+                log.Complete(started.AddSeconds(10), null, null);
+                seed.IrrigationLogs.Add(log);
+            }
+            await seed.SaveChangesAsync();
+        }
+
+        await using var query = CreateContext();
+        var repository = new AutomaticIrrigationRepository(query);
+        var firstBatch = await repository.GetEnabledRuleSnapshotsAsync(2, after: null);
+        Assert.Equal(2, firstBatch.Count);
+        var cursor = new AutomaticIrrigationRuleCursorPosition(
+            firstBatch[^1].Rule.UpdatedAtUtc, firstBatch[^1].Rule.Id);
+        var secondBatch = await repository.GetEnabledRuleSnapshotsAsync(2, cursor);
+
+        Assert.Equal(2, secondBatch.Count); // Last rule plus wrap to the first.
+        var visitedRuleIds = firstBatch.Concat(secondBatch).Select(item => item.Rule.Id).ToHashSet();
+        Assert.All(rules, rule => Assert.Contains(rule.Id, visitedRuleIds));
+        var firstDeviceSnapshot = firstBatch.Concat(secondBatch).First(item => item.Device.Id == deviceIds[0]);
+        Assert.Equal(lastEnded, firstDeviceSnapshot.LastIrrigationEndedAtUtc);
+    }
+
+    [SqlLeaseFact]
+    public async Task ConcurrentRuleEnable_UsesFilteredUniqueIndexAndReturnsDomainConflict()
+    {
+        RequireEnabled();
+        var now = DateTimeOffset.UtcNow;
+        var deviceId = await SeedDeviceAsync(now.AddDays(-1), "AUTO-RULE-RACE");
+        var first = new IrrigationRule(deviceId, "Race one", 30m, 45m, 60, 45, now.AddDays(-1));
+        var second = new IrrigationRule(deviceId, "Race two", 30m, 45m, 60, 45, now.AddDays(-1));
+        await using (var seed = CreateContext())
+        {
+            seed.IrrigationRules.AddRange(first, second);
+            await seed.SaveChangesAsync();
+        }
+
+        await using var contextA = CreateContext();
+        await using var contextB = CreateContext();
+        var repositoryA = new IrrigationRuleRepository(contextA);
+        var repositoryB = new IrrigationRuleRepository(contextB);
+        var ruleA = await repositoryA.GetByIdAsync(first.Id);
+        var ruleB = await repositoryB.GetByIdAsync(second.Id);
+        Assert.NotNull(ruleA);
+        Assert.NotNull(ruleB);
+        ruleA!.Enable(now);
+        ruleB!.Enable(now);
+        await repositoryA.UpdateAsync(ruleA);
+        await repositoryB.UpdateAsync(ruleB);
+
+        async Task<bool> Save(IIrrigationRuleRepository repository)
+        {
+            try
+            {
+                await repository.SaveChangesAsync();
+                return true;
+            }
+            catch (IrrigationRuleConflictException)
+            {
+                return false;
+            }
+        }
+
+        var results = await Task.WhenAll(Save(repositoryA), Save(repositoryB));
+        Assert.Single(results, saved => saved);
+        Assert.Single(results, saved => !saved);
+        await using var verify = CreateContext();
+        Assert.Equal(1, await verify.IrrigationRules.CountAsync(rule => rule.DeviceId == deviceId && rule.IsEnabled));
     }
 
     private sealed class AllowManualStartEvaluator : IIrrigationSafetyEvaluator

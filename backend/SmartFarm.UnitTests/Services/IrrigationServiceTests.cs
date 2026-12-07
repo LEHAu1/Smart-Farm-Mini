@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SmartFarm.Application.Common.Exceptions;
 using Moq;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.DTOs.Irrigation;
@@ -350,7 +351,7 @@ namespace SmartFarm.UnitTests.Services
         }
 
         [Fact]
-        public async Task CreateRuleAsync_WhenActiveRuleExists_ThrowsInvalidOperationException()
+        public async Task CreateRuleAsync_WhenActiveRuleExists_ThrowsStructuredConflict()
         {
             // Arrange
             var device = CreateActiveDevice();
@@ -373,8 +374,22 @@ namespace SmartFarm.UnitTests.Services
             };
 
             // Act & Assert
-            await Assert.ThrowsAsync<InvalidOperationException>(
+            await Assert.ThrowsAsync<IrrigationRuleConflictException>(
                 () => _service.CreateRuleAsync(request));
+        }
+
+        [Fact]
+        public async Task ToggleRuleAsync_WhenAnotherRuleIsEnabled_ThrowsStructuredConflict()
+        {
+            var target = CreateRule();
+            var existingActive = CreateRule();
+            existingActive.Enable(NowUtc.AddMinutes(1));
+            _ruleRepoMock.Setup(repository => repository.GetByIdAsync(target.Id, default)).ReturnsAsync(target);
+            _ruleRepoMock.Setup(repository => repository.GetActiveRuleByDeviceIdAsync(DeviceId, default)).ReturnsAsync(existingActive);
+
+            await Assert.ThrowsAsync<IrrigationRuleConflictException>(
+                () => _service.ToggleRuleAsync(target.Id, isEnabled: true));
+            _ruleRepoMock.Verify(repository => repository.SaveChangesAsync(default), Times.Never);
         }
 
         [Fact]

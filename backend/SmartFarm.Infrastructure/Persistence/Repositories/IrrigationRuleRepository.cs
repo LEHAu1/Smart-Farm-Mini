@@ -1,4 +1,6 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Domain.Entities;
 using SmartFarm.Infrastructure.Persistence.Data;
@@ -57,7 +59,19 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
 
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.SaveChangesAsync(cancellationToken);
+            try
+            {
+                return await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (IsActiveRuleUniqueConflict(exception))
+            {
+                throw new IrrigationRuleConflictException();
+            }
         }
+
+        private static bool IsActiveRuleUniqueConflict(DbUpdateException exception) =>
+            exception.GetBaseException() is SqlException sqlException &&
+            sqlException.Number is 2601 or 2627 &&
+            sqlException.Message.Contains("IX_IrrigRules_OneActivePerDevice", StringComparison.OrdinalIgnoreCase);
     }
 }

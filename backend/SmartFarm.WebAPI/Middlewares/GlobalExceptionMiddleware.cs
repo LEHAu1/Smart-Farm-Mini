@@ -57,6 +57,7 @@ namespace SmartFarm.WebAPI.Middlewares
             var statusCode = exception switch
             {
                 DeviceCommandCreationDisabledException => HttpStatusCode.Conflict,
+                IrrigationRuleConflictException => HttpStatusCode.Conflict,
                 DomainException => HttpStatusCode.BadRequest,
                 ArgumentException => HttpStatusCode.BadRequest,
                 // Existing application and infrastructure services use this type for business conflicts.
@@ -72,7 +73,12 @@ namespace SmartFarm.WebAPI.Middlewares
             var response = new
             {
                 status = (int)statusCode,
-                code = exception is DeviceCommandCreationDisabledException ? "DEVICE_COMMANDS_DISABLED" : null,
+                code = exception switch
+                {
+                    DeviceCommandCreationDisabledException => "DEVICE_COMMANDS_DISABLED",
+                    IrrigationRuleConflictException => "IRRIGATION_RULE_CONFLICT",
+                    _ => null
+                },
                 error = statusCode == HttpStatusCode.InternalServerError ? "Đã có lỗi hệ thống xảy ra." : exception.Message,
                 details = _environment.IsDevelopment() && statusCode == HttpStatusCode.InternalServerError ? exception.ToString() : null,
                 timestampUtc = DateTimeOffset.UtcNow
