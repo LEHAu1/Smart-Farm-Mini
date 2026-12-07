@@ -25,6 +25,7 @@ describe('IrrigationPage telemetry-only mode', () => {
       if (url === '/api/devices?pageSize=50') {
         return Promise.resolve({ data: { items: [{ id: 'device-1', name: 'ESP32 demo', isOnline: true }] } })
       }
+      if (url === '/api/irrigation-logs') return Promise.resolve({ data: { items: [] } })
       if (url.endsWith('/irrigation/status')) return Promise.resolve({ data: { isPumpRunning: false } })
       if (url.endsWith('/irrigation-rules')) return Promise.resolve({ data: [] })
       return Promise.resolve({ data: {} })
@@ -33,11 +34,11 @@ describe('IrrigationPage telemetry-only mode', () => {
     render(<IrrigationPage />)
 
     expect((await screen.findByRole('status')).textContent).toContain('Chế độ demo chỉ xem telemetry')
-    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(4))
     expect(screen.getByText('Bơm nước thủ công')).toBeTruthy()
     expect(screen.getByText('Quy tắc tự động')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Bật máy bơm' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /DỪNG KHẨN CẤP/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Yêu cầu bắt đầu tưới/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Yêu cầu dừng tưới/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Thêm quy tắc' })).toBeNull()
     expect(api.post).not.toHaveBeenCalled()
     expect(api.patch).not.toHaveBeenCalled()

@@ -2,12 +2,20 @@ import { useEffect, useState, useCallback } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useSensorHub } from '../../hooks/useSensorHub';
 import { apiClient } from '../../services/api-client';
+import {
+  canRequestManualIrrigation,
+  createIrrigationIdempotencyKey,
+  requestManualIrrigationStart,
+  requestManualIrrigationStop,
+} from '../../services/manual-irrigation-service';
 import type { DeviceDto } from '../../types/device';
 import type {
   IrrigationRuleDto,
   IrrigationStatusDto,
+  IrrigationLogDto,
   CreateIrrigationRuleRequest,
 } from '../../types/irrigation';
+import { IrrigationMode, IrrigationStatus } from '../../types/irrigation';
 import type { PageResult } from '../../types/common';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
@@ -17,7 +25,6 @@ import {
   AlertTriangle,
   Play,
   Square,
-  ShieldAlert,
   Plus,
   Sliders,
   CheckCircle2,
@@ -35,6 +42,7 @@ export default function IrrigationPage() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const [status, setStatus] = useState<IrrigationStatusDto | null>(null);
   const [rules, setRules] = useState<IrrigationRuleDto[]>([]);
+  const [activeManualSession, setActiveManualSession] = useState<IrrigationLogDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -42,8 +50,8 @@ export default function IrrigationPage() {
   // Manual pump runtime slider in seconds
   const [manualDuration, setManualDuration] = useState<number>(30);
 
-  // Emergency stop confirmation modal state
-  const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState<boolean>(false);
+  // Manual stop confirmation state. This is a queued stop request, not an emergency cutoff.
+  const [isStopModalOpen, setIsStopModalOpen] = useState<boolean>(false);
 
   // Add rule modal state
   const [isAddRuleOpen, setIsAddRuleOpen] = useState<boolean>(false);
@@ -87,12 +95,23 @@ export default function IrrigationPage() {
   const loadDeviceIrrigation = useCallback(async (devId: string) => {
     if (!devId) return;
     try {
-      const [statusRes, rulesRes] = await Promise.all([
+      const [statusRes, rulesRes, logsRes] = await Promise.all([
         apiClient.get<IrrigationStatusDto>(`/api/devices/${devId}/irrigation/status`),
         apiClient.get<IrrigationRuleDto[]>(`/api/devices/${devId}/irrigation-rules`),
+        apiClient.get<PageResult<IrrigationLogDto>>('/api/irrigation-logs', {
+          params: { deviceId: devId, mode: IrrigationMode.Manual, pageNumber: 1, pageSize: 20 },
+        }),
       ]);
       setStatus(statusRes.data);
       setRules(rulesRes.data || []);
+      const activeSession = (logsRes.data?.items ?? []).find((log) =>
+        log.mode === IrrigationMode.Manual && [
+          IrrigationStatus.InProgress,
+          IrrigationStatus.StartPending,
+          IrrigationStatus.StopPending,
+        ].includes(log.status),
+      );
+      setActiveManualSession(activeSession ?? null);
     } catch {
       // Graceful fallback
     }
@@ -120,62 +139,42 @@ export default function IrrigationPage() {
 
   // Handle Manual Pump Action
   const handlePumpControl = async (turnOn: boolean) => {
-    if (controlsDisabled || !selectedDeviceId || !isDeviceOnline) return;
+    if (!canRequestManualIrrigation(controlsDisabled, isDeviceOnline) || !selectedDeviceId) return;
     setIsActionLoading(true);
     setFeedbackMessage(null);
 
-    const action = turnOn ? 'START_PUMP' : 'STOP_PUMP';
-    const payload = turnOn ? JSON.stringify({ durationSeconds: manualDuration }) : undefined;
-
     try {
-      await apiClient.post(`/api/devices/${selectedDeviceId}/commands`, {
-        action,
-        payload,
-      });
+      const result = turnOn
+        ? await requestManualIrrigationStart(selectedDeviceId, {
+            idempotencyKey: createIrrigationIdempotencyKey(),
+            durationSeconds: manualDuration,
+          })
+        : activeManualSession
+          ? await requestManualIrrigationStop(selectedDeviceId, activeManualSession.id, {
+              idempotencyKey: createIrrigationIdempotencyKey(),
+            })
+          : null;
+
+      if (!result) return;
       setFeedbackMessage({
         type: 'success',
-        text: turnOn
-          ? language === 'vi'
-            ? `Backend đã nhận lệnh bật bơm (${manualDuration}s); chưa xác nhận trạng thái bơm vật lý.`
-            : `Backend accepted the pump-on command (${manualDuration}s); physical pump state is not confirmed.`
-          : language === 'vi'
-          ? 'Backend đã nhận lệnh tắt bơm; chưa xác nhận trạng thái bơm vật lý.'
-          : 'Backend accepted the pump-off command; physical pump state is not confirmed.',
+        text: language === 'vi'
+          ? `${result.statusMessage} Trạng thái yêu cầu: ${result.commandStatus}; trạng thái bơm vật lý chưa được xác minh.`
+          : `${result.statusMessage} Request status: ${result.commandStatus}; physical pump state is not verified.`,
       });
-      // Refresh status after dispatch
-      setTimeout(() => loadDeviceIrrigation(selectedDeviceId), 1000);
+      await loadDeviceIrrigation(selectedDeviceId);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể gửi lệnh điều khiển bơm.';
+      const responseError = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      const msg = responseError ?? (err instanceof Error ? err.message : 'Không thể gửi yêu cầu tưới thủ công.');
       setFeedbackMessage({ type: 'error', text: msg });
     } finally {
       setIsActionLoading(false);
     }
   };
 
-  // Handle Emergency Stop Action
-  const handleEmergencyStop = async () => {
-    if (controlsDisabled || !selectedDeviceId) return;
-    setIsActionLoading(true);
-    setIsEmergencyModalOpen(false);
-    setFeedbackMessage(null);
-
-    try {
-      await apiClient.post(`/api/devices/${selectedDeviceId}/commands`, {
-        action: 'EMERGENCY_STOP',
-      });
-      setFeedbackMessage({
-        type: 'success',
-        text:
-          language === 'vi'
-            ? 'Backend đã nhận lệnh EMERGENCY_STOP; trạng thái relay và bơm vật lý chưa được xác nhận.'
-            : 'Backend accepted EMERGENCY_STOP; physical relay and pump state are not confirmed.',
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi gửi lệnh ngắt khẩn cấp.';
-      setFeedbackMessage({ type: 'error', text: msg });
-    } finally {
-      setIsActionLoading(false);
-    }
+  const handleManualStopConfirmed = async () => {
+    setIsStopModalOpen(false);
+    await handlePumpControl(false);
   };
 
   // Toggle Rule Enable/Disable
@@ -265,7 +264,7 @@ export default function IrrigationPage() {
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted">
             {language === 'vi'
-              ? 'Vận hành máy bơm thủ công, quy định ngưỡng ẩm tự động và ngắt khẩn cấp an toàn.'
+              ? 'Tạo yêu cầu tưới thủ công có giới hạn thời gian và quản lý quy tắc tưới.'
               : 'Operate pumps manually, configure soil moisture thresholds, and emergency stop.'}
           </p>
         </div>
@@ -338,8 +337,8 @@ export default function IrrigationPage() {
                   ? 'Chế độ demo chỉ xem; chức năng điều khiển đang tắt kể cả khi thiết bị kết nối lại.'
                   : 'Telemetry-only demo; controls remain disabled even when the device reconnects.'
                 : language === 'vi'
-                ? 'Các thao tác kích hoạt máy bơm đã bị khóa an toàn. Bạn chỉ có thể kích hoạt bơm khi thiết bị kết nối lại thành công.'
-                : 'Pump activation controls are safely locked. You can only dispatch watering commands once the node reconnects.'}
+                  ? 'Yêu cầu tưới bị khóa khi thiết bị ngoại tuyến. Khi trực tuyến, backend vẫn cần được bật rõ ràng; yêu cầu xếp hàng không xác nhận bơm vật lý.'
+                  : 'Irrigation requests are blocked while offline. When online, backend command creation must still be explicitly enabled; queue acceptance does not confirm pump activity.'}
             </p>
           </div>
         </div>
@@ -359,14 +358,20 @@ export default function IrrigationPage() {
                   {language === 'vi' ? 'Bơm nước thủ công' : 'Manual Pump Operation'}
                 </h2>
                 <p className="text-xs text-muted">
-                  {language === 'vi' ? 'Kích hoạt tưới ngay lập tức' : 'Trigger irrigation immediately'}
+                  {language === 'vi' ? 'Yêu cầu tưới có giới hạn thời gian' : 'Request bounded irrigation'}
                 </p>
               </div>
             </div>
 
             <StatusDot
-              status={status?.isPumpRunning ? 'online' : 'offline'}
-              label={status?.isPumpRunning ? (language === 'vi' ? 'Đang chạy' : 'Running') : (language === 'vi' ? 'Đang tắt' : 'Idle')}
+              status={activeManualSession?.status === IrrigationStatus.InProgress ? 'online' : activeManualSession ? 'warning' : 'offline'}
+              label={activeManualSession?.status === IrrigationStatus.StartPending
+                ? (language === 'vi' ? 'Đang chờ xác nhận bắt đầu' : 'Start awaiting device')
+                : activeManualSession?.status === IrrigationStatus.StopPending
+                  ? (language === 'vi' ? 'Đang chờ xác nhận dừng' : 'Stop awaiting device')
+                  : activeManualSession?.status === IrrigationStatus.InProgress
+                    ? (language === 'vi' ? 'Backend ghi nhận phiên tưới' : 'Backend session active')
+                    : (language === 'vi' ? 'Không có phiên tưới đang chờ' : 'No active irrigation session')}
               size="md"
             />
           </div>
@@ -383,7 +388,7 @@ export default function IrrigationPage() {
               max="120"
               step="5"
               value={manualDuration}
-              disabled={!isDeviceOnline || status?.isPumpRunning}
+              disabled={!isDeviceOnline || Boolean(activeManualSession)}
               onChange={(e) => setManualDuration(Number(e.target.value))}
               className="w-full accent-primary disabled:opacity-50"
             />
@@ -397,39 +402,33 @@ export default function IrrigationPage() {
 
           {/* Action Buttons */}
           {!controlsDisabled && <div className="flex items-center gap-3 pt-2">
-            {status?.isPumpRunning ? (
-              <button
-                type="button"
-                disabled={!isDeviceOnline || isActionLoading}
-                onClick={() => handlePumpControl(false)}
-                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold py-3 text-sm shadow-sm transition-colors disabled:opacity-50"
-              >
-                <Square className="size-4 fill-white" />
-                <span>{language === 'vi' ? 'Dừng bơm ngay' : 'Stop Pump'}</span>
-              </button>
+            {activeManualSession ? (
+              activeManualSession.status === IrrigationStatus.StopPending ? (
+                <p className="w-full rounded-xl bg-amber-50 p-3 text-xs text-amber-800" role="status">
+                  {language === 'vi' ? 'Yêu cầu dừng đang chờ thiết bị xác nhận; chưa xác minh trạng thái bơm vật lý.' : 'Stop request is awaiting device acknowledgement; physical pump state is not verified.'}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!canRequestManualIrrigation(controlsDisabled, isDeviceOnline) || isActionLoading}
+                  onClick={() => setIsStopModalOpen(true)}
+                  className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold py-3 text-sm shadow-sm transition-colors disabled:opacity-50"
+                >
+                  <Square className="size-4 fill-white" />
+                  <span>{language === 'vi' ? 'Yêu cầu dừng tưới' : 'Request irrigation stop'}</span>
+                </button>
+              )
             ) : (
               <button
                 type="button"
-                disabled={!isDeviceOnline || isActionLoading}
+                disabled={!canRequestManualIrrigation(controlsDisabled, isDeviceOnline) || isActionLoading}
                 onClick={() => handlePumpControl(true)}
                 className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold py-3 text-sm shadow-sm transition-colors disabled:opacity-50"
               >
                 <Play className="size-4 fill-white" />
-                <span>{language === 'vi' ? 'Bật máy bơm' : 'Start Pump'}</span>
+                <span>{language === 'vi' ? 'Yêu cầu bắt đầu tưới' : 'Request irrigation start'}</span>
               </button>
             )}
-
-            {/* Emergency Stop Button */}
-            <button
-              type="button"
-              onClick={() => setIsEmergencyModalOpen(true)}
-              disabled={isActionLoading}
-              title={language === 'vi' ? 'Ngắt khẩn cấp máy bơm' : 'Emergency Stop'}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 font-semibold px-4 py-3 text-xs sm:text-sm transition-colors"
-            >
-              <ShieldAlert className="size-4 text-rose-600 dark:text-rose-400" />
-              <span>{language === 'vi' ? 'DỪNG KHẨN CẤP' : 'EMERGENCY STOP'}</span>
-            </button>
           </div>}
 
           {/* Last Watering Summary */}
@@ -521,35 +520,36 @@ export default function IrrigationPage() {
         </section>
       </div>
 
-      {/* Emergency Stop Modal */}
-      {!controlsDisabled && isEmergencyModalOpen && (
+      {/* Manual stop confirmation. This queues a request and is not an emergency cutoff. */}
+      {!controlsDisabled && isStopModalOpen && activeManualSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl border border-line">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 mb-4">
-              <ShieldAlert className="size-6" />
+              <AlertTriangle className="size-6" />
             </div>
             <h3 className="text-lg font-bold text-ink">
-              {language === 'vi' ? 'Xác nhận Dừng khẩn cấp?' : 'Confirm Emergency Stop?'}
+              {language === 'vi' ? 'Gửi yêu cầu dừng phiên tưới?' : 'Queue a stop request?'}
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-muted">
               {language === 'vi'
-                ? 'Lệnh sẽ được gửi qua Backend/MQTT. Firmware telemetry ESP32 hiện tại chưa có phần nhận lệnh và điều khiển relay, vì vậy giao diện không thể xác nhận máy bơm đã dừng.'
-                : 'The command will be sent through Backend/MQTT. The current ESP32 telemetry firmware has no command receiver or relay control, so this page cannot confirm that the pump stopped.'}
+                ? 'Backend sẽ xếp hàng yêu cầu dừng cho phiên này. Phản hồi API hoặc ACK không chứng minh bơm vật lý đã dừng; không dùng chức năng này như ngắt khẩn cấp.'
+                : 'The backend will queue a stop request for this session. An API response or ACK does not prove the physical pump stopped; this is not an emergency cutoff.'}
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setIsEmergencyModalOpen(false)}
+                onClick={() => setIsStopModalOpen(false)}
                 className="rounded-xl border border-line px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-hover"
               >
                 {language === 'vi' ? 'Hủy bỏ' : 'Cancel'}
               </button>
               <button
                 type="button"
-                onClick={handleEmergencyStop}
+                disabled={!canRequestManualIrrigation(controlsDisabled, isDeviceOnline) || isActionLoading}
+                onClick={handleManualStopConfirmed}
                 className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 text-xs font-semibold shadow-sm"
               >
-                {language === 'vi' ? 'Xác nhận ngắt' : 'Confirm Stop'}
+                {language === 'vi' ? 'Xác nhận yêu cầu dừng' : 'Confirm stop request'}
               </button>
             </div>
           </div>
