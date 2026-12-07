@@ -1,8 +1,9 @@
 # Smart Farm Mini — Deadline Delivery Phase 4 Checkpoint
 
-**Ngày:** 07/12/2026 (Asia/Saigon)
+**Ngày cập nhật:** 08/12/2026 (Asia/Saigon)  
 **Worktree/branch:** `C:\Users\Lenovo\AppData\Local\Temp\SmartFarmDeadlineIntegration_20261207` / `integration/deadline-delivery`
-**HEAD:** `adc0c985b3b67e4b3e9f088cc32a974b56b1496d`
+**Base HEAD:** `adc0c985b3b67e4b3e9f088cc32a974b56b1496d`  
+**Local checkpoint commit:** `fdde11d51d5fc72a9a2e4a1d4a6ea1274d9dc35e`  
 **Mốc:** Feature freeze 09/12 20:00; code freeze 10/12 12:00; deadline 11/12/2026.
 
 ## Checkpoint summary
@@ -20,9 +21,9 @@
 | Check | Result |
 |---|---|
 | Current branch / HEAD | `integration/deadline-delivery` / `adc0c985b3b67e4b3e9f088cc32a974b56b1496d` |
-| Existing Phase 3 work | Preserved; not committed |
+| Existing Phase 3 and Phase 4 work | Preserved in local commit `fdde11d`; not pushed |
 | New Phase 4 reports | Camera/soil, database source audit, academic closeout, and this checkpoint report |
-| `git diff --check` | PASS at Phase 3 closeout; rerun before any local commit |
+| `git diff --cached --check` and high-confidence staged secret scan | PASS before local commit; 0 matches and 0 forbidden artifact paths |
 | Remote publication | Not performed; prior remote push restriction remains |
 | Services | Build/test tasks only; no hardware, broker, or shared DB sessions started |
 
