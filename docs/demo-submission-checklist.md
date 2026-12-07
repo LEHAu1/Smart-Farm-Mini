@@ -16,30 +16,29 @@
 9. Irrigation: rule/log/command software hiện có; pump controls disabled; physical control NO-GO.
 10. Test results, giới hạn, hướng phát triển và kết luận.
 
-## 2. Demo walkthrough — telemetry-only
+## 2. Demo walkthrough — telemetry-only, 7 phút
+
+| Thời gian | Nội dung | Câu nhấn mạnh |
+|---|---|---|
+| 0:00–0:45 | Giới thiệu bài toán và mục tiêu | Đây là hệ thống giám sát telemetry IoT; không trình bày điều khiển vật lý là đã hoạt động. |
+| 0:45–1:30 | Kiến trúc end-to-end | ESP32 → MQTT → Backend → SQL → REST/SignalR → React. |
+| 1:30–2:30 | Login, Dashboard, device | Chỉ đăng nhập bằng tài khoản demo; che credentials. Nêu DeviceCode, trạng thái và timestamp. |
+| 2:30–3:30 | Sensor readings/history | AirTemperature/AirHumidity và WaterLevel nhị phân; SoilMoisture chưa hiệu chuẩn. |
+| 3:30–4:15 | Realtime và persistence | Chờ một telemetry cycle thật, chỉ nói realtime nếu quan sát được; refresh chứng minh dữ liệu đã lưu. |
+| 4:15–5:00 | Alerts | Mở alerts hiện có; không tạo fake alert. Nêu resolution/recovery theo dữ liệu thật. |
+| 5:00–5:45 | Camera software | Chỉ trình diễn nếu Browser acceptance đã PASS. Synthetic provider phải có nhãn test; nếu không, trình bày sơ đồ/API evidence thay vì giả lập ảnh thật. |
+| 5:45–6:30 | Irrigation software safety | Hiển thị configuration/dry-run/status, không bấm Start/Stop và không tạo command; giải thích dispatch bị tắt. |
+| 6:30–7:00 | Hạn chế và kết luận | Camera vật lý, soil calibration, automatic workflow và actuator chưa được nghiệm thu; ACTUATOR_CONTROL NO-GO. |
 
 ### Trước demo
 
 - [ ] Xác nhận branch/commit và service đúng môi trường.
-- [ ] Kiểm tra Backend health: database identity, MQTT Connected/subscription, command creation/dispatch false, ACK subscription off.
+- [ ] Kiểm tra Backend health: database identity, MQTT/subscription nếu telemetry demo, command creation/dispatch false, ACK subscription off.
 - [ ] Xác nhận Frontend gọi đúng Backend.
 - [ ] Mở Serial Monitor chỉ để quan sát telemetry; không paste secrets.
 - [ ] Không gửi MQTT command; không click Start/Stop; không điều khiển relay/bơm.
-- [ ] Synthetic camera data, nếu có, phải được nhận diện là dữ liệu test.
+- [ ] Synthetic camera/evaluation data, nếu có, phải được nhận diện là dữ liệu test/dry-run.
 - [ ] Chuẩn bị screenshot/log fallback đã rà soát privacy và secrets.
-
-### Các bước trình diễn
-
-1. Đăng nhập tài khoản demo; không quay trường mật khẩu/token.
-2. Mở Dashboard, nêu DeviceCode và timestamp.
-3. Quan sát AirTemperature, AirHumidity, WaterLevel; chỉ gọi realtime khi có telemetry mới.
-4. Mở Sensors và giải thích raw history/hourly aggregates; WaterLevel là trạng thái nhị phân.
-5. Mở Alerts, giải thích trạng thái/recovery dựa trên bản ghi hiện có; không tạo fake live alert.
-6. Reload để chứng minh persistence.
-7. Irrigation: chỉ giải thích workflow software và safety-disabled state; không tạo command.
-8. Camera: chỉ trình diễn nếu browser acceptance đã PASS; gắn nhãn SyntheticTest nếu dùng provider giả lập.
-9. Kết luận với giới hạn: SoilMoisture chưa calibrated, WaterTemperature chưa tích hợp, camera vật lý và pump/relay chưa nghiệm thu.
-
 ## 3. Screenshot/evidence checklist
 
 - [ ] Ảnh wiring thật và pin mapping đã kiểm tra.
@@ -63,12 +62,12 @@
 | WaterTemperature | NOT IMPLEMENTED trong demo hardware | BOM + source | Không trình bày số giả lập là sensor thật. |
 | History/aggregation | PASS theo Sprint 4 evidence | API/SQL comparison + UI | Nêu giới hạn range và UTC semantics. |
 | Alerts | PASS theo Sprint 4 evidence | worker logs + SQL/UI | Ghi rõ source revision. |
-| Camera API/UI | Tests/build PASS; Browser BLOCKED | test output + Browser evidence sau này | Không tương đương camera vật lý. |
+| Camera API/UI | Isolated hosted runtime PASS với synthetic provider; Browser MCP BLOCKED | runtime test output + Browser evidence khi bridge hoạt động | Không tương đương camera vật lý. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
-| Camera physical | NOT VERIFIED | board/stream test được phép | Operator báo có board và programmer; chưa chạy physical test. |
-| Manual irrigation software | Audit/integration trong tiến trình | test suite sau tích hợp | ACTUATOR_CONTROL vẫn NO-GO. |
-| Automatic irrigation | Audit/integration trong tiến trình | dry-run/safety tests | Calibration thiếu thì chặn watering thật. |
+| Camera physical | NOT VERIFIED | board/stream test sau approval flash | Operator xác nhận có ESP32-CAM và programmer; chưa flash/test. |
+| Manual irrigation software | Workflow bounded fail-closed đã tích hợp; focused 26/26 và QA độc lập 97/97 PASS; SQL concurrency 1/1 | test output, SQL disposable fixture, source revision | Không xác minh phần cứng; flags vẫn tắt. |
+| Automatic irrigation | Evaluator dry-run PASS; worker/evaluation history/API chưa hoàn tất tại revision hiện tại | evaluator tests + API/runtime evidence khi có | Calibration chưa verified nên watering thật phải bị chặn. |
 | Pump/relay physical | NO-GO | bench evidence và approval riêng | Không thao tác trong demo telemetry-only. |
 
 ## 5. Hardware/component inventory
@@ -79,7 +78,7 @@
 | DHT11 | Air temperature/RH | HIL response được ghi tại checkpoint trước. |
 | YL-38 + YL-69 | Raw ADC GPIO34 | Chưa calibrated thành soil percentage; điện cực điện trở có nguy cơ ăn mòn. |
 | Float switch | Binary water state GPIO27 theo README | Cần xác nhận cực tính; không đo phần trăm liên tục. |
-| Relay 5V GPIO26 | Pump switching mục tiêu | Physical actuation NO-GO; polarity/driver cần xác nhận. |
+| Relay / pump output | Chưa có relay GPIO/actuator output trong firmware hiện tại | Source audit: command action bị từ chối; chưa có relay pin mapping được hỗ trợ | Không nối relay/pump vào board firmware này. ACTUATOR_CONTROL NO-GO. |
 | Mini pump/tubing | Irrigation hardware mục tiêu | Chưa thao tác trong task này; cần xác nhận dòng khởi động và fail-safe. |
 | Nguồn 5V ổn định | Board/relay/pump theo sơ đồ | Xác minh polarity/current/common ground trước bench test được duyệt. |
 | ESP32-CAM AI Thinker + OV2640 | Camera reference | User báo có board; chưa xác minh board revision/camera stream. |

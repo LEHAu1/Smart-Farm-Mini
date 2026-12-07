@@ -108,7 +108,7 @@ erDiagram
   CAMERAS ||--o{ CAMERA_SNAPSHOTS : metadata
 ~~~
 
-ERD trên là khái quát; trước khi nộp phải đối chiếu cột, PK/FK/index từ migration/snapshot. Migration camera 20261205100738_AddCameraMonitoring đã rehearsal trên LocalDB disposable; chưa áp dụng live database theo báo cáo Sprint 5A.
+ERD trên là khái quát; đối chiếu cuối cần dùng migration và ModelSnapshot. Source hiện có 10 migration theo thứ tự: `20261105051702_InitialCreate_v2`, `20261113150000_SensorReadingCompatibilityFix`, `20261122120000_AddGoogleAuthColumns`, `20261124120256_CanonicalSchemaAlignment`, `20261124120435_IdentityKeyAndSoftDeleteIndex`, `20261124121439_RefreshTokenExpiryInvariant`, `20261125012849_AddDeviceCommandDispatchLeases`, `20261204120000_AddTelemetryAlertResolutionAndActiveIndex`, `20261205100738_AddCameraMonitoring`, `20261207120000_AddManualIrrigationSafety`. SQL test concurrency mới nhất khởi tạo schema hiện tại trên LocalDB fixture disposable; camera migration cũng có rehearsal riêng. Không có migration camera/manual nào được áp dụng vào database dùng chung.
 
 ## 6. API và realtime
 
@@ -177,6 +177,187 @@ Hướng tiếp theo trước ngày nộp: khôi phục Browser MCP để chụp
 ## 13. Kết luận
 
 Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Camera software MVP đã có runtime API evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator đã có regression evidence nhưng các command flags hiện tắt. Soil calibration, camera vật lý, automatic irrigation end-to-end và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.
+## 14. Sơ đồ bổ sung theo source tích hợp
+
+Các sơ đồ dưới đây mô tả software path hiện có. Camera provider có thể synthetic; phần actuator/automatic evaluation chưa được xác minh vật lý. Sơ đồ không hàm ý các cờ điều khiển đang bật.
+
+### 14.1 Use case
+
+~~~mermaid
+flowchart LR
+  User[Người dùng đã xác thực]
+  Node[ESP32 telemetry node]
+  CamProvider[Camera provider riêng tư / synthetic khi Testing]
+  subgraph SF[Smart Farm Mini]
+    Auth((Đăng nhập / quản lý phiên))
+    Devices((Quản lý thiết bị thuộc owner))
+    Monitor((Dashboard và trạng thái realtime))
+    Sensors((Xem readings / lịch sử / tổng hợp))
+    Alerts((Xem / xác nhận alerts))
+    Camera((Quản lý camera / status / snapshot))
+    Rules((Cấu hình irrigation rule))
+    Manual((Yêu cầu tưới thủ công bounded))
+  end
+  User --> Auth
+  User --> Devices
+  User --> Monitor
+  User --> Sensors
+  User --> Alerts
+  User --> Camera
+  User --> Rules
+  User --> Manual
+  Node --> Monitor
+  CamProvider --> Camera
+  Manual -. "đang khóa ở cấu hình demo" .-> Disabled[Command creation/dispatch disabled]
+~~~
+
+### 14.2 Luồng MQTT và telemetry
+
+~~~mermaid
+sequenceDiagram
+  participant ESP as ESP32
+  participant Broker as MQTT broker
+  participant API as SmartFarm.WebAPI
+  participant SQL as SQL Server
+  participant Hub as SignalR
+  participant FE as React Dashboard
+  ESP->>Broker: PUBLISH smartfarm/device/{deviceCode}/telemetry, QoS 1
+  Broker-->>ESP: PUBACK (broker nhận message)
+  Broker->>API: Forward tới telemetry subscription
+  API->>API: Validate topic, device identity và JSON
+  API->>SQL: Persist SensorReading khi hợp lệ
+  API-->>Hub: Emit telemetry/status update
+  Hub-->>FE: Realtime event cho owner
+  Note over ESP,Broker: PUBACK chỉ xác nhận giao nhận tới broker
+  Note over API,FE: Persistence/SignalR phải được xác minh riêng
+~~~
+
+### 14.3 Camera status, stream và snapshot
+
+~~~mermaid
+sequenceDiagram
+  actor User
+  participant FE as React
+  participant API as CamerasController / CameraService
+  participant DB as SQL metadata
+  participant Registry as Provider registry
+  participant Provider as Camera provider (private IP hoặc synthetic)
+  participant Store as Private snapshot storage
+  User->>FE: Request camera/status/stream/snapshot
+  FE->>API: Authenticated request + camera ID
+  API->>DB: Check owner scope / enabled state
+  DB-->>API: Camera metadata/provider key
+  API->>Registry: Resolve allowlisted provider key
+  Registry->>Provider: Bounded private HTTP operation
+  Provider-->>API: Status, JPEG bytes hoặc bounded MJPEG
+  alt Snapshot
+    API->>Store: Save generated JPEG privately
+    API->>DB: Save snapshot metadata
+  end
+  API-->>FE: Status, JPEG or stream
+  Note over Provider,API: No arbitrary browser-supplied provider URL
+~~~
+
+### 14.4 Manual irrigation software sequence
+
+~~~mermaid
+sequenceDiagram
+  actor Owner
+  participant UI as Irrigation UI
+  participant API as Authenticated API
+  participant Safety as Manual safety evaluator
+  participant DB as SQL command/session
+  participant Dispatcher as MQTT dispatcher
+  participant Broker as MQTT broker
+  participant Device as ESP32
+  Owner->>UI: Start/Stop request + idempotency key
+  UI->>API: Owner-scoped bounded request
+  API->>API: Check owner/device and feature flags
+  alt Demo flags disabled (current default)
+    API-->>UI: Reject; no DeviceCommand row
+  else Explicitly enabled and all gates pass
+    API->>Safety: Check online/fresh telemetry/water/duration/session
+    Safety-->>API: Eligible or blocked with reason
+    alt Eligible
+      API->>DB: Persist pending session + correlated command transactionally
+      API-->>UI: Accepted/Pending, physical execution unconfirmed
+      Dispatcher->>DB: Claim command lease only if dispatch is enabled
+      Dispatcher->>Broker: Publish only if dispatch is enabled
+      Broker->>Device: Deliver command
+      Device-->>Broker: Report / ACK
+      Broker-->>API: ACK callback only if configured
+      API->>DB: Persist timely status after expiry validation
+      Note over Dispatcher: Live dispatch is disabled in the current demo
+    else Blocked
+      API-->>UI: Structured safety error
+    end
+  end
+  Note over Owner,DB: ACK/Completed status is not independent physical verification
+~~~
+
+### 14.5 Automatic irrigation dry-run decision flow
+
+~~~mermaid
+flowchart TD
+  Start[Bounded evaluation request] --> Flag{Automatic mode and rule enabled?}
+  Flag -- no --> Disabled[Disabled / no action]
+  Flag -- yes --> Device{Device active, online, heartbeat fresh?}
+  Device -- no --> Blocked[Blocked with reason]
+  Device -- yes --> Water{Fresh WaterLevel is binary 100?}
+  Water -- no --> Blocked
+  Water -- yes --> Soil{Fresh calibrated SoilMoisture after effective time?}
+  Soil -- no --> Blocked
+  Soil -- yes --> Session{No active/manual-stop session and cooldown passed?}
+  Session -- no --> Blocked
+  Session -- yes --> Threshold{Moisture <= start threshold?}
+  Threshold -- no --> NoAction[No action]
+  Threshold -- yes --> Decision[WouldStart with bounded duration]
+  Decision --> Dry[IsDryRun=true; CommandCreated=false]
+  Note[Current implementation is a pure evaluator; worker/history UI remain incomplete at this report revision]:::warn
+  Dry -.-> Note
+  classDef warn fill:#fff3cd,stroke:#b58100,color:#222
+~~~
+
+### 14.6 Irrigation safety state machine
+
+~~~mermaid
+stateDiagram-v2
+  [*] --> Disabled: default / command flags off
+  Disabled --> Rejected: request while disabled
+  Disabled --> StartPending: enabled by explicit configuration + safety gates
+  StartPending --> InProgress: device reports Running before expiry
+  StartPending --> ReconciliationRequired: expiry or ambiguous state
+  InProgress --> StopPending: owner Stop / safety Stop request
+  StopPending --> Stopped: timely device report confirms stop
+  StopPending --> ReconciliationRequired: expiry or missing confirmation
+  ReconciliationRequired --> ReconciliationRequired: block new commands until status is reconciled
+  InProgress --> Completed: timely device-reported Completed
+  InProgress --> Failed: explicit device failure
+  Stopped --> [*]
+  Completed --> [*]
+  Failed --> [*]
+~~~
+
+### 14.7 Deployment view
+
+~~~mermaid
+flowchart TB
+  Browser[Browser on trusted local network]
+  FE[React SPA / Vite or static host]
+  API[ASP.NET Core WebAPI]
+  SQL[(SQL Server / LocalDB)]
+  Broker[MQTT broker / EMQX]
+  ESP[ESP32 telemetry node]
+  CAM[ESP32-CAM or synthetic Testing provider]
+  Browser -->|HTTPS/HTTP per local profile| FE
+  FE -->|REST + SignalR| API
+  API --> SQL
+  ESP -->|MQTT TLS in cloud deployment| Broker
+  Broker -->|Telemetry subscription| API
+  API -->|Owner-scoped private HTTP| CAM
+  Note[No public camera port; actuator dispatch disabled in demo]
+  API -.-> Note
+~~~
 ## Phụ lục — ảnh cần chụp
 
 - [HÌNH 1 — Sơ đồ phần cứng thật và pin mapping đã kiểm tra]
