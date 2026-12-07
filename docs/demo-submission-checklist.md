@@ -10,7 +10,7 @@
 3. Kiến trúc: ESP32 → MQTT broker → ASP.NET Core → SQL Server → REST/SignalR → React.
 4. Hardware demo: ESP32 DevKit, DHT11, phao, YL-69 raw ADC; nêu soil chưa hiệu chuẩn, WaterTemperature chưa có phần cứng.
 5. Backend/database: Clean Architecture, auth/owner scope, telemetry persistence, aggregate/alerts.
-6. Giao diện: Login, Dashboard, Devices, Sensors, Alerts; camera nếu browser/API acceptance được hoàn tất.
+6. Giao diện: Login, Dashboard, Devices, Sensors, Alerts; camera chỉ trình bày software/synthetic nếu có nhãn rõ, Browser proof hiện chưa có.
 7. MQTT/SignalR: topic/payload, QoS 1 và realtime.
 8. Camera software: private provider proxy, snapshots; build evidence không đồng nghĩa camera thật hoạt động.
 9. Irrigation: rule/log/command software hiện có; pump controls disabled; physical control NO-GO.
@@ -26,9 +26,9 @@
 | 2:30–3:30 | Sensor readings/history | AirTemperature/AirHumidity và WaterLevel nhị phân; SoilMoisture chưa hiệu chuẩn. |
 | 3:30–4:15 | Realtime và persistence | Chờ một telemetry cycle thật, chỉ nói realtime nếu quan sát được; refresh chứng minh dữ liệu đã lưu. |
 | 4:15–5:00 | Alerts | Mở alerts hiện có; không tạo fake alert. Nêu resolution/recovery theo dữ liệu thật. |
-| 5:00–5:45 | Camera software | Chỉ trình diễn nếu Browser acceptance đã PASS. Synthetic provider phải có nhãn test; nếu không, trình bày sơ đồ/API evidence thay vì giả lập ảnh thật. |
-| 5:45–6:30 | Irrigation software safety | Hiển thị configuration/dry-run/status, không bấm Start/Stop và không tạo command; giải thích dispatch bị tắt. |
-| 6:30–7:00 | Hạn chế và kết luận | Camera vật lý, soil calibration, automatic workflow và actuator chưa được nghiệm thu; ACTUATOR_CONTROL NO-GO. |
+| 5:00–5:45 | Camera software | Browser MCP proof hiện chưa có. Chỉ trình bày sanitized isolated runtime/API evidence; synthetic provider/JPEG/MJPEG phải được gắn nhãn test, không trình bày là camera vật lý. |
+| 5:45–6:30 | Irrigation software safety | Có thể trình bày dry-run evaluation/history bằng dữ liệu test có nhãn; worker/control mặc định tắt, không bấm Start/Stop và không tạo command. Giải thích physical watering chưa xác minh. |
+| 6:30–7:00 | Hạn chế và kết luận | Soil calibration, camera vật lý, automatic evaluation trên sensor thật và actuator chưa được nghiệm thu; ACTUATOR_CONTROL NO-GO. |
 
 ### Trước demo
 
@@ -62,13 +62,21 @@
 | WaterTemperature | NOT IMPLEMENTED trong demo hardware | BOM + source | Không trình bày số giả lập là sensor thật. |
 | History/aggregation | PASS theo Sprint 4 evidence | API/SQL comparison + UI | Nêu giới hạn range và UTC semantics. |
 | Alerts | PASS theo Sprint 4 evidence | worker logs + SQL/UI | Ghi rõ source revision. |
-| Camera API/UI | Isolated hosted runtime PASS với synthetic provider; Browser MCP BLOCKED | runtime test output + Browser evidence khi bridge hoạt động | Không tương đương camera vật lý. |
+| Camera API/UI | Isolated runtime PASS với synthetic provider; API auth/owner checks và snapshot/JPEG/MJPEG PASS; Browser MCP unavailable | sanitized isolated runtime evidence; không có Browser evidence | Không tương đương camera vật lý; không ghi Browser PASS. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
 | Camera physical | NOT VERIFIED | board/stream test sau approval flash | Operator xác nhận có ESP32-CAM và programmer; chưa flash/test. |
 | Manual irrigation software | Workflow bounded fail-closed đã tích hợp; focused 26/26 và QA độc lập 97/97 PASS; SQL concurrency 1/1 | test output, SQL disposable fixture, source revision | Không xác minh phần cứng; flags vẫn tắt. |
-| Automatic irrigation | Evaluator dry-run PASS; worker/evaluation history/API chưa hoàn tất tại revision hiện tại | evaluator tests + API/runtime evidence khi có | Calibration chưa verified nên watering thật phải bị chặn. |
+| Automatic irrigation | Source candidate `9ce4b73` có migration 11, bounded opt-in worker, owner-scoped history API/UI; isolated runtime có 1 dry-run evaluation. EvaluationEnabled=false, DryRun=true; worker mặc định tắt trong Development. Không có Browser proof hoặc sensor/actuator acceptance. | Backend 315 passed/23 skipped; SQL history fixture 1/1 PASS theo independent QA; isolated runtime evidence có 1 evaluation | Đây là software dry-run, không chứng minh worker chạy liên tục hay tưới tự động vật lý. Soil calibration chưa verified. |
 | Pump/relay physical | NO-GO | bench evidence và approval riêng | Không thao tác trong demo telemetry-only. |
+
+### Evidence hiện tại trên candidate `9ce4b73`
+
+- Backend automated tests: **315 passed, 23 skipped**; independent QA rerun cùng kết quả.
+- Frontend: **146 passed**, typecheck/build PASS theo kết quả được báo cáo cho candidate. Browser MCP unavailable; không có Browser proof.
+- SQL evaluation-history fixture: **1/1 PASS** trên disposable test DB theo independent QA.
+- Isolated hosted runtime: DB Ready, MQTT Disabled, command creation/dispatch false; 11 migration history rows; test fixture gồm 2 users, 1 device, 1 rule, 1 dry-run evaluation, 0 commands, 0 sensor readings và 1 synthetic camera/snapshot. Đây không phải bằng chứng phần cứng hay broker thật.
+- Regression sau các sửa đổi cuối: pending nếu chưa chạy đúng post-fix HEAD.
 
 ## 5. Hardware/component inventory
 
@@ -92,7 +100,7 @@
 - [ ] Phân biệt source review, unit tests, SQL fixture, synthetic provider, Browser runtime và physical HIL.
 - [ ] Đối chiếu ERD với migration/schema hiện hành.
 - [ ] Chỉ chèn screenshot đã được phép và redact dữ liệu cá nhân.
-- [ ] Cập nhật manual/automatic irrigation status sau tích hợp.
+- [ ] Cập nhật manual/automatic irrigation status sau tích hợp; ghi riêng source, automated tests, isolated runtime và physical evidence.
 - [ ] Cập nhật Browser/camera/hardware status bằng evidence mới.
 - [ ] Ghi limitations, test skipped và blockers.
 - [ ] Chạy regression cuối phù hợp source revision.
@@ -106,5 +114,5 @@
 - Software feature freeze: 09/12 buổi tối.
 - Code freeze target: 10/12 12:00 Asia/Saigon.
 - Submission deadline: 11/12.
-- Hardware blockers: soil ADC samples cho khô/ẩm; camera runtime; edge-safe pump/relay acceptance.
+- Hardware blockers: soil ADC samples cho khô/ẩm; camera vật lý/stream; edge-safe pump/relay acceptance. Không có Browser proof trên candidate hiện tại.
 - Chính sách demo: ưu tiên monitoring software ổn định và nêu hạn chế trung thực; không vượt safety gate hoặc tạo kết quả giả.
