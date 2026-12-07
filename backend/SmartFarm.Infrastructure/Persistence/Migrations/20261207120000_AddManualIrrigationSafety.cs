@@ -16,8 +16,11 @@ public sealed class AddManualIrrigationSafety : Migration
         migrationBuilder.AddColumn<Guid>(name: "IrrigationLogId", table: "DeviceCommands", type: "uniqueidentifier", nullable: true);
         migrationBuilder.AddColumn<bool>(name: "DeviceReportedCompleted", table: "IrrigationLogs", type: "bit", nullable: false, defaultValue: false);
 
+        migrationBuilder.DropIndex(name: "IX_IrrigRules_OneActivePerDevice", table: "IrrigationRules");
         migrationBuilder.AlterColumn<bool>(name: "IsEnabled", table: "IrrigationRules", type: "bit", nullable: false,
             defaultValue: false, oldClrType: typeof(bool), oldType: "bit", oldDefaultValue: true);
+        migrationBuilder.CreateIndex(name: "IX_IrrigRules_OneActivePerDevice", table: "IrrigationRules",
+            column: "DeviceId", unique: true, filter: "[IsEnabled] = 1");
 
         migrationBuilder.CreateIndex(name: "IX_DeviceCommands_DeviceId_IdempotencyKey", table: "DeviceCommands",
             columns: new[] { "DeviceId", "IdempotencyKey" }, unique: true, filter: "[IdempotencyKey] IS NOT NULL");
@@ -38,7 +41,10 @@ public sealed class AddManualIrrigationSafety : Migration
         migrationBuilder.DropColumn(name: "IdempotencyKey", table: "DeviceCommands");
         migrationBuilder.DropColumn(name: "IrrigationLogId", table: "DeviceCommands");
         migrationBuilder.DropColumn(name: "DeviceReportedCompleted", table: "IrrigationLogs");
+        migrationBuilder.DropIndex(name: "IX_IrrigRules_OneActivePerDevice", table: "IrrigationRules");
         migrationBuilder.AlterColumn<bool>(name: "IsEnabled", table: "IrrigationRules", type: "bit", nullable: false,
             defaultValue: true, oldClrType: typeof(bool), oldType: "bit", oldDefaultValue: false);
+        migrationBuilder.CreateIndex(name: "IX_IrrigRules_OneActivePerDevice", table: "IrrigationRules",
+            column: "DeviceId", unique: true, filter: "[IsEnabled] = 1");
     }
 }

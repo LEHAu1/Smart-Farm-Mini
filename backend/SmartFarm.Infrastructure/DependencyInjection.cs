@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
+using SmartFarm.Application.DTOs.Irrigation;
 using SmartFarm.Infrastructure.Identity;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.Infrastructure.Persistence.Repositories;
@@ -72,6 +73,7 @@ namespace SmartFarm.Infrastructure
             var manualIrrigationOptions = new ManualIrrigationOptions();
             configuration.GetSection(ManualIrrigationOptions.SectionName).Bind(manualIrrigationOptions);
             services.AddSingleton(manualIrrigationOptions);
+            services.AddSingleton<IIrrigationSafetyEvaluator, IrrigationSafetyEvaluator>();
             services.AddSingleton<MqttClientService>();
             services.AddSingleton<IMqttPublisher, MqttPublisher>();
             services.AddSingleton<DeviceStatusSynchronization>();
