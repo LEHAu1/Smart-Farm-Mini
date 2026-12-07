@@ -49,6 +49,22 @@ export interface IrrigationRuleDto {
   lastTriggeredAtUtc?: string | null;
 }
 
+/** A persisted automatic-rule evaluation. Dry-run records never represent actuator execution. */
+export interface IrrigationEvaluationDto {
+  id: string;
+  ruleId: string;
+  deviceId: string;
+  evaluatedAtUtc: string;
+  decision: string;
+  reasonCodes: string[];
+  isDryRun: boolean;
+  soilMoisture?: number | null;
+  soilMoistureAtUtc?: string | null;
+  waterLevel?: number | null;
+  waterLevelAtUtc?: string | null;
+  commandCreated: boolean;
+}
+
 export interface CreateIrrigationRuleRequest {
   deviceId: string;
   name: string;

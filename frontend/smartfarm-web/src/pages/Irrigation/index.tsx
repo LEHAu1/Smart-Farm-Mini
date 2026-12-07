@@ -13,6 +13,7 @@ import type {
   IrrigationRuleDto,
   IrrigationStatusDto,
   IrrigationLogDto,
+  IrrigationEvaluationDto,
   CreateIrrigationRuleRequest,
 } from '../../types/irrigation';
 import { IrrigationMode, IrrigationStatus } from '../../types/irrigation';
@@ -31,6 +32,7 @@ import {
   Clock,
   Power,
   X,
+  Trash2,
 } from 'lucide-react';
 
 export default function IrrigationPage() {
@@ -42,6 +44,9 @@ export default function IrrigationPage() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const [status, setStatus] = useState<IrrigationStatusDto | null>(null);
   const [rules, setRules] = useState<IrrigationRuleDto[]>([]);
+  const [evaluationHistory, setEvaluationHistory] = useState<PageResult<IrrigationEvaluationDto> | null>(null);
+  const [evaluationPage, setEvaluationPage] = useState<number>(1);
+  const [evaluationHistoryError, setEvaluationHistoryError] = useState<boolean>(false);
   const [activeManualSession, setActiveManualSession] = useState<IrrigationLogDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
@@ -55,6 +60,7 @@ export default function IrrigationPage() {
 
   // Add rule modal state
   const [isAddRuleOpen, setIsAddRuleOpen] = useState<boolean>(false);
+  const [editingRule, setEditingRule] = useState<IrrigationRuleDto | null>(null);
   const [newRule, setNewRule] = useState<CreateIrrigationRuleRequest>({
     deviceId: '',
     name: '',
@@ -92,7 +98,7 @@ export default function IrrigationPage() {
   }, []);
 
   // 2. Fetch irrigation status and rules when device changes
-  const loadDeviceIrrigation = useCallback(async (devId: string) => {
+  const loadDeviceIrrigation = useCallback(async (devId: string, historyPage = 1) => {
     if (!devId) return;
     try {
       const [statusRes, rulesRes, logsRes] = await Promise.all([
@@ -115,13 +121,26 @@ export default function IrrigationPage() {
     } catch {
       // Graceful fallback
     }
+    try {
+      const { data } = await apiClient.get<PageResult<IrrigationEvaluationDto>>(
+        `/api/devices/${devId}/irrigation-evaluations`,
+        { params: { pageNumber: historyPage, pageSize: 10 } },
+      );
+      if (!Array.isArray(data?.items)) throw new Error('Invalid evaluation history response');
+      setEvaluationHistory(data);
+      setEvaluationHistoryError(false);
+    } catch {
+      // Evaluation history is additive; keep the rest of the irrigation page usable.
+      setEvaluationHistory(null);
+      setEvaluationHistoryError(true);
+    }
   }, []);
 
   useEffect(() => {
     if (selectedDeviceId) {
-      loadDeviceIrrigation(selectedDeviceId);
+      loadDeviceIrrigation(selectedDeviceId, evaluationPage);
     }
-  }, [selectedDeviceId, loadDeviceIrrigation]);
+  }, [selectedDeviceId, evaluationPage, loadDeviceIrrigation]);
 
   // 3. Device connectivity is updated in real time. Command delivery is not
   // treated as proof that a physical actuator changed state.
@@ -179,7 +198,6 @@ export default function IrrigationPage() {
 
   // Toggle Rule Enable/Disable
   const handleToggleRule = async (ruleId: string, currentEnabled: boolean) => {
-    if (controlsDisabled) return;
     try {
       await apiClient.patch(`/api/irrigation-rules/${ruleId}/toggle`, {
         isEnabled: !currentEnabled,
@@ -193,22 +211,49 @@ export default function IrrigationPage() {
     }
   };
 
+  const handleDeleteRule = async (rule: IrrigationRuleDto) => {
+    const confirmed = window.confirm(language === 'vi'
+      ? `Xóa cấu hình mô phỏng “${rule.name}”? Thao tác này không tác động thiết bị.`
+      : `Delete simulation rule “${rule.name}”? This does not operate the device.`);
+    if (!confirmed) return;
+    try {
+      await apiClient.delete(`/api/irrigation-rules/${rule.id}`);
+      setRules((prev) => prev.filter((item) => item.id !== rule.id));
+      setFeedbackMessage({ type: 'success', text: language === 'vi' ? 'Đã xóa cấu hình mô phỏng.' : 'Simulation rule deleted.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Lỗi khi xóa cấu hình mô phỏng.';
+      setFeedbackMessage({ type: 'error', text: msg });
+    }
+  };
+
   // Create New Rule
   const handleCreateRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (controlsDisabled || !selectedDeviceId) return;
+    if (!selectedDeviceId) return;
     setIsActionLoading(true);
 
     try {
-      const { data } = await apiClient.post<IrrigationRuleDto>(
-        `/api/devices/${selectedDeviceId}/irrigation-rules`,
-        { ...newRule, deviceId: selectedDeviceId }
-      );
-      setRules((prev) => [...prev, data]);
+      if (editingRule) {
+        const { data } = await apiClient.put<IrrigationRuleDto>(
+          `/api/irrigation-rules/${editingRule.id}`,
+          { name: newRule.name, moistureThreshold: newRule.moistureThreshold, targetMoisture: newRule.targetMoisture,
+            minIntervalMinutes: newRule.minIntervalMinutes, maxDurationSeconds: newRule.maxDurationSeconds },
+        );
+        setRules((prev) => prev.map((rule) => rule.id === editingRule.id ? data : rule));
+      } else {
+        const { data } = await apiClient.post<IrrigationRuleDto>(
+          `/api/devices/${selectedDeviceId}/irrigation-rules`,
+          { ...newRule, deviceId: selectedDeviceId }
+        );
+        setRules((prev) => [...prev, data]);
+      }
       setIsAddRuleOpen(false);
+      setEditingRule(null);
       setFeedbackMessage({
         type: 'success',
-        text: language === 'vi' ? 'Đã tạo quy tắc tưới thành công!' : 'Rule created successfully!',
+        text: language === 'vi'
+          ? (editingRule ? 'Đã cập nhật cấu hình mô phỏng.' : 'Đã tạo cấu hình quy tắc mô phỏng.')
+          : (editingRule ? 'Simulation rule updated.' : 'Simulation rule created.'),
       });
       setNewRule({
         deviceId: '',
@@ -224,6 +269,26 @@ export default function IrrigationPage() {
     } finally {
       setIsActionLoading(false);
     }
+  };
+
+  const openRuleEditor = (rule?: IrrigationRuleDto) => {
+    setEditingRule(rule ?? null);
+    setNewRule(rule ? {
+      deviceId: selectedDeviceId,
+      name: rule.name,
+      moistureThreshold: rule.moistureThreshold,
+      targetMoisture: rule.targetMoisture,
+      minIntervalMinutes: rule.minIntervalMinutes,
+      maxDurationSeconds: rule.maxDurationSeconds,
+    } : {
+      deviceId: selectedDeviceId,
+      name: '',
+      moistureThreshold: 50,
+      targetMoisture: 75,
+      minIntervalMinutes: 60,
+      maxDurationSeconds: 45,
+    });
+    setIsAddRuleOpen(true);
   };
 
   if (isLoading) {
@@ -292,10 +357,16 @@ export default function IrrigationPage() {
       {controlsDisabled && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
           {language === 'vi'
-            ? 'Chế độ demo chỉ xem telemetry. Điều khiển bơm và thay đổi quy tắc tưới đã tắt.'
-            : 'Telemetry-only demo: pump controls and irrigation rule changes are disabled.'}
+            ? 'Chế độ monitoring: yêu cầu bật/tắt bơm đã khóa. Có thể chỉnh cấu hình mô phỏng; việc này không bật tưới thật.'
+            : 'Monitoring mode: pump requests are disabled. Simulation rules can be configured without enabling physical irrigation.'}
         </div>
       )}
+
+      <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status" data-testid="irrigation-dry-run-notice">
+        {language === 'vi'
+          ? 'Mô phỏng dry-run: hệ thống chỉ đánh giá điều kiện và ghi lý do. Không tạo lệnh thiết bị, không gửi MQTT và không xác nhận bơm đã chạy.'
+          : 'Dry-run simulation: the system evaluates conditions and records reasons only. It creates no device command, sends no MQTT message and does not confirm pump operation.'}
+      </div>
 
       {/* Feedback Banner */}
       {feedbackMessage && (
@@ -457,19 +528,19 @@ export default function IrrigationPage() {
                   {language === 'vi' ? 'Quy tắc tự động' : 'Automatic Rules'}
                 </h2>
                 <p className="text-xs text-muted">
-                  {language === 'vi' ? 'Tưới khi độ ẩm đất dưới ngưỡng' : 'Trigger when soil moisture drops'}
+                  {language === 'vi' ? 'Cấu hình quy tắc cho đánh giá mô phỏng' : 'Configure rules for simulated evaluation'}
                 </p>
               </div>
             </div>
 
-            {!controlsDisabled && <button
+            <button
               type="button"
-              onClick={() => setIsAddRuleOpen(true)}
+              onClick={() => openRuleEditor()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold px-3 py-2 transition-colors"
             >
               <Plus className="size-3.5" />
-              <span>{language === 'vi' ? 'Thêm quy tắc' : 'Add Rule'}</span>
-            </button>}
+              <span>{language === 'vi' ? 'Thêm quy tắc mô phỏng' : 'Add simulation rule'}</span>
+            </button>
           </div>
 
           {rules.length === 0 ? (
@@ -489,36 +560,111 @@ export default function IrrigationPage() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-ink">{rule.name}</span>
                       <Badge variant={rule.isEnabled ? 'success' : 'default'}>
-                        {rule.isEnabled ? (language === 'vi' ? 'Đang bật' : 'Active') : (language === 'vi' ? 'Tắt' : 'Disabled')}
+                        {rule.isEnabled ? (language === 'vi' ? 'Đánh giá mô phỏng: bật' : 'Simulation evaluation: on') : (language === 'vi' ? 'Tắt' : 'Disabled')}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted mt-1">
                       {language === 'vi'
-                        ? `Bơm khi độ ẩm < ${rule.moistureThreshold}% (đạt ${rule.targetMoisture}%), tối đa ${rule.maxDurationSeconds}s`
-                        : `Water below ${rule.moistureThreshold}% (target ${rule.targetMoisture}%), max ${rule.maxDurationSeconds}s`}
+                        ? `Dry-run xem xét tưới khi độ ẩm < ${rule.moistureThreshold}% (mục tiêu ${rule.targetMoisture}%), giới hạn giả lập ${rule.maxDurationSeconds}s`
+                        : `Dry-run considers watering below ${rule.moistureThreshold}% (target ${rule.targetMoisture}%), simulated limit ${rule.maxDurationSeconds}s`}
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted">
+                      {language === 'vi' ? `Nghỉ tối thiểu ${rule.minIntervalMinutes} phút. Cấu hình này chỉ áp dụng đánh giá dry-run.` : `Minimum cooldown ${rule.minIntervalMinutes} minutes. This setting is evaluated in dry-run only.`}
                     </p>
                   </div>
 
-                  {/* Toggle Button */}
-                  {!controlsDisabled && <button
-                    type="button"
-                    onClick={() => handleToggleRule(rule.id, rule.isEnabled)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      rule.isEnabled ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                        rule.isEnabled ? 'translate-x-5' : 'translate-x-0'
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => openRuleEditor(rule)} className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-surface-hover">
+                      {language === 'vi' ? 'Sửa' : 'Edit'}
+                    </button>
+                    <button type="button" aria-label={`Delete simulation ${rule.name}`} onClick={() => handleDeleteRule(rule)} className="rounded-lg border border-line p-1.5 text-muted hover:text-rose-600" title={language === 'vi' ? 'Xóa cấu hình mô phỏng' : 'Delete simulation rule'}>
+                      <Trash2 className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${rule.isEnabled ? 'Disable' : 'Enable'} dry-run ${rule.name}`}
+                      onClick={() => handleToggleRule(rule.id, rule.isEnabled)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        rule.isEnabled ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'
                       }`}
-                    />
-                  </button>}
+                    >
+                      <span className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${rule.isEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           )}
+          <p className="text-[11px] text-muted" role="note">
+            {language === 'vi'
+              ? 'Trạng thái bật/tắt chỉ lưu cấu hình rule; không chứng minh evaluator worker đang chạy. Chế độ hiện tại không điều khiển thiết bị.'
+              : 'The enabled flag stores rule configuration only; it does not prove an evaluator worker is running. This mode cannot control the device.'}
+          </p>
         </section>
       </div>
+
+      <section className="panel space-y-4" aria-labelledby="irrigation-evaluation-history-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+          <div>
+            <h2 id="irrigation-evaluation-history-heading" className="text-base font-bold text-ink">
+              {language === 'vi' ? 'Lịch sử đánh giá mô phỏng' : 'Dry-run evaluation history'}
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              {language === 'vi' ? 'Các quyết định và lý do của evaluator; không phải lịch sử bật bơm.' : 'Evaluator decisions and reasons; this is not a pump-operation history.'}
+            </p>
+          </div>
+          <Badge variant="default">DRY-RUN</Badge>
+        </div>
+
+        {evaluationHistoryError ? (
+          <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+            {language === 'vi' ? 'Chưa tải được lịch sử đánh giá. Phần cấu hình quy tắc vẫn khả dụng.' : 'Evaluation history could not be loaded. Rule configuration remains available.'}
+          </p>
+        ) : !evaluationHistory?.items.length ? (
+          <p className="py-5 text-center text-xs text-muted">
+            {language === 'vi' ? 'Chưa có bản ghi đánh giá mô phỏng.' : 'No dry-run evaluation records yet.'}
+          </p>
+        ) : (
+          <>
+            <ul className="space-y-3">
+              {evaluationHistory.items.map((evaluation) => (
+                <li key={evaluation.id} className="rounded-xl border border-line bg-canvas p-3.5" data-testid="irrigation-evaluation-row">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={evaluation.decision === 'Blocked' ? 'warning' : 'default'}>{evaluation.decision}</Badge>
+                      <Badge variant={evaluation.isDryRun ? 'default' : 'danger'}>{evaluation.isDryRun ? 'DRY-RUN' : (language === 'vi' ? 'Ngoài dry-run' : 'Not dry-run')}</Badge>
+                      <span className="text-[11px] text-muted">{new Date(evaluation.evaluatedAtUtc).toLocaleString()}</span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-muted">
+                      {evaluation.commandCreated
+                        ? (language === 'vi' ? 'Cảnh báo: bản ghi báo đã tạo command' : 'Warning: record reports a command')
+                        : (language === 'vi' ? 'Không tạo command' : 'No command created')}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted">
+                    <span>{language === 'vi' ? 'Độ ẩm đất:' : 'Soil:'} {evaluation.soilMoisture == null ? (language === 'vi' ? 'Chưa có dữ liệu' : 'No data') : `${evaluation.soilMoisture}%`}</span>
+                    <span>{language === 'vi' ? 'Nước:' : 'Water:'} {evaluation.waterLevel == null ? (language === 'vi' ? 'Chưa có dữ liệu' : 'No data') : evaluation.waterLevel >= 100 ? (language === 'vi' ? 'Đủ nước' : 'Sufficient') : (language === 'vi' ? 'Thiếu nước' : 'Low')}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-ink">
+                    {language === 'vi' ? 'Lý do:' : 'Reasons:'} {evaluation.reasonCodes?.length ? evaluation.reasonCodes.join(', ') : (language === 'vi' ? 'Không có mã lý do' : 'No reason codes')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center justify-between text-xs text-muted">
+              <span>{evaluationHistory.totalCount} {language === 'vi' ? 'lần đánh giá' : 'evaluations'} · {evaluationHistory.pageIndex}/{Math.max(evaluationHistory.totalPages, 1)}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={!evaluationHistory.hasPreviousPage} onClick={() => setEvaluationPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-line px-3 py-1.5 disabled:opacity-40">
+                  {language === 'vi' ? 'Trước' : 'Previous'}
+                </button>
+                <button type="button" disabled={!evaluationHistory.hasNextPage} onClick={() => setEvaluationPage((page) => page + 1)} className="rounded-lg border border-line px-3 py-1.5 disabled:opacity-40">
+                  {language === 'vi' ? 'Sau' : 'Next'}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
 
       {/* Manual stop confirmation. This queues a request and is not an emergency cutoff. */}
       {!controlsDisabled && isStopModalOpen && activeManualSession && (
@@ -557,12 +703,12 @@ export default function IrrigationPage() {
       )}
 
       {/* Add Rule Modal */}
-      {!controlsDisabled && isAddRuleOpen && (
+      {isAddRuleOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-2xl border border-line">
             <div className="flex items-center justify-between border-b border-line pb-4">
               <h3 className="text-base font-bold text-ink">
-                {language === 'vi' ? 'Tạo quy tắc tưới tự động' : 'Create Automatic Rule'}
+                {language === 'vi' ? (editingRule ? 'Sửa cấu hình mô phỏng' : 'Tạo cấu hình mô phỏng') : (editingRule ? 'Edit simulation rule' : 'Create simulation rule')}
               </h3>
               <button onClick={() => setIsAddRuleOpen(false)} className="text-muted hover:text-ink">
                 <X className="size-5" />
@@ -659,7 +805,7 @@ export default function IrrigationPage() {
                   disabled={isActionLoading}
                   className="rounded-xl bg-primary hover:bg-primary-hover text-white px-5 py-2.5 text-xs font-semibold shadow-sm"
                 >
-                  {language === 'vi' ? 'Tạo quy tắc' : 'Save Rule'}
+                  {language === 'vi' ? 'Lưu cấu hình' : 'Save configuration'}
                 </button>
               </div>
             </form>
