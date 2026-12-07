@@ -22,12 +22,12 @@ public sealed record CameraSnapshotDto(Guid Id, Guid CameraId, long ByteLength, 
 public sealed record CameraStatusDto(Guid CameraId, string ConnectionStatus, DateTimeOffset? LastSuccessfulContactUtc, DateTimeOffset CheckedAtUtc);
 
 public sealed record CameraCreateRequest(
-    [property: Required, StringLength(120, MinimumLength = 1)] string DisplayName,
-    [property: Required, StringLength(80, MinimumLength = 1), RegularExpression("^[a-zA-Z0-9_-]+$")] string ProviderKey,
+    [param: Required, StringLength(120, MinimumLength = 1)] string DisplayName,
+    [param: Required, StringLength(80, MinimumLength = 1), RegularExpression("^[a-zA-Z0-9_-]+$")] string ProviderKey,
     Guid? AssociatedDeviceId);
 
 public sealed record CameraUpdateRequest(
-    [property: Required, StringLength(120, MinimumLength = 1)] string DisplayName,
-    [property: Required, StringLength(80, MinimumLength = 1), RegularExpression("^[a-zA-Z0-9_-]+$")] string ProviderKey,
+    [param: Required, StringLength(120, MinimumLength = 1)] string DisplayName,
+    [param: Required, StringLength(80, MinimumLength = 1), RegularExpression("^[a-zA-Z0-9_-]+$")] string ProviderKey,
     Guid? AssociatedDeviceId,
     bool IsEnabled);
