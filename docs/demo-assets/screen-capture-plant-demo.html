@@ -3,55 +3,87 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Smart Farm — Local Screen Capture Demo Content</title>
+  <meta name="color-scheme" content="dark">
+  <title>Smart Farm | Local Plant Photo Demo</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    :root { color-scheme: dark; font-family: system-ui, "Segoe UI", sans-serif; }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; color: #ecfdf5; background: radial-gradient(ellipse at 50% 82%, #1c4735 0, #10291f 38%, #07120e 78%); }
-    main { width: min(92vw, 900px); padding: 2rem; text-align: center; }
-    .label { display: inline-block; padding: .5rem .85rem; border: 1px solid #fbbf24; border-radius: 999px; color: #fde68a; background: #451a03aa; font-size: .8rem; font-weight: 800; letter-spacing: .08em; }
-    h1 { margin: 1rem 0 .35rem; font-size: clamp(1.5rem, 4vw, 2.5rem); }
-    p { margin: .35rem 0; color: #bbd7c8; }
-    .plant { width: min(58vw, 420px); height: min(58vw, 420px); margin: 1.25rem auto 0; overflow: visible; }
-    .leaf { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 3.4s ease-in-out infinite alternate; }
-    .leaf:nth-of-type(2n) { animation-delay: -.9s; animation-duration: 4.1s; }
-    .leaf:nth-of-type(3n) { animation-delay: -1.7s; animation-duration: 3.8s; }
-    .glow { animation: breathe 5s ease-in-out infinite alternate; }
-    @keyframes sway { from { rotate: -3deg; } to { rotate: 4deg; } }
-    @keyframes breathe { from { opacity: .45; } to { opacity: .9; } }
-    footer { margin-top: 1rem; color: #86a895; font-size: .85rem; }
+    body { margin: 0; min-height: 100vh; color: #f0f7ef; background: radial-gradient(ellipse at 50% 78%, #28553c 0, #122d21 43%, #07120e 82%); }
+    main { width: min(100%, 1040px); min-height: 100vh; margin: auto; padding: clamp(1rem, 4vw, 3rem); display: grid; grid-template-rows: auto 1fr auto; justify-items: center; text-align: center; }
+    header { width: 100%; }
+    .warning { display: inline-block; border: 2px solid #fbbf24; border-radius: 999px; padding: .55rem .95rem; color: #fff1b8; background: #451a03c9; font-size: .85rem; font-weight: 850; letter-spacing: .055em; }
+    h1 { margin: 1rem 0 .35rem; font-size: clamp(1.55rem, 4vw, 2.6rem); }
+    .intro { max-width: 62ch; margin: .35rem auto; color: #c2d7c8; }
+    .demo-note { margin: .8rem auto 0; max-width: 68ch; padding: .65rem .9rem; border-left: 3px solid #87d6a1; background: #0c1d16b8; color: #d5e6d8; font-size: .92rem; }
+    .visual-wrap { width: 100%; align-self: center; display: grid; justify-items: center; }
+    .plant-window { width: min(42vw, 470px); min-width: 240px; aspect-ratio: .594; overflow: hidden; border: 1px solid #73927b; border-radius: 18px; background: #16251d; box-shadow: 0 24px 80px #0008; }
+    .plant-photo { display: block; width: 300%; max-width: none; height: 100%; object-fit: fill; transition: transform 380ms ease; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .7rem; }
+    select, button { min-height: 44px; border: 1px solid #7da58b; border-radius: 10px; padding: .65rem .9rem; color: #f0f7ef; background: #14291f; font: inherit; }
+    button { cursor: pointer; font-weight: 700; }
+    button:hover, select:hover { background: #20402e; }
+    button:focus-visible, select:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
+    .clock { margin: 1rem 0 0; color: #bdd0c3; font-variant-numeric: tabular-nums; }
+    .clock span { display: inline-block; min-width: 11ch; }
+    footer { padding-top: 1rem; color: #9ab3a2; font-size: .82rem; }
+    @media (max-width: 520px) { main { padding: 1rem; } .plant-window { width: min(70vw, 360px); } .warning { font-size: .72rem; } }
   </style>
 </head>
 <body>
   <main>
-    <div class="label">LOCAL DEMO CONTENT · NOT ESP32-CAM FOOTAGE</div>
-    <h1>Smart Farm plant scene</h1>
-    <p>This animated illustration is a local screen-share source for the camera demonstration.</p>
-    <svg class="plant" viewBox="0 0 420 420" role="img" aria-label="Animated illustrative potted plant">
-      <defs>
-        <radialGradient id="halo"><stop stop-color="#86efac" stop-opacity=".55"/><stop offset="1" stop-color="#86efac" stop-opacity="0"/></radialGradient>
-        <linearGradient id="pot" x2="0" y2="1"><stop stop-color="#d99364"/><stop offset="1" stop-color="#8a4b35"/></linearGradient>
-      </defs>
-      <ellipse class="glow" cx="210" cy="188" rx="155" ry="155" fill="url(#halo)"/>
-      <path d="M210 287 C208 238 211 181 211 90" fill="none" stroke="#65a86e" stroke-width="13" stroke-linecap="round"/>
-      <g fill="#53b879" stroke="#a7f3b4" stroke-width="2">
-        <path class="leaf" d="M207 224 C130 238 104 197 112 157 C157 158 198 180 207 224Z"/>
-        <path class="leaf" d="M214 205 C290 210 321 172 315 133 C268 129 226 158 214 205Z"/>
-        <path class="leaf" d="M209 167 C143 158 127 116 143 82 C182 91 209 122 209 167Z"/>
-        <path class="leaf" d="M215 145 C269 125 275 84 253 57 C221 74 204 109 215 145Z"/>
-        <path class="leaf" d="M211 119 C177 88 186 53 208 34 C231 54 236 88 211 119Z"/>
-      </g>
-      <path d="M147 284 H274 L256 375 Q210 397 164 375Z" fill="url(#pot)" stroke="#f2bf8c" stroke-width="4"/>
-      <path d="M142 277 Q210 267 279 277 L274 300 Q210 311 147 300Z" fill="#50351f" stroke="#f2bf8c" stroke-width="4"/>
-      <path d="M171 372 Q210 384 250 372" fill="none" stroke="#f4c69e" stroke-width="3" opacity=".65"/>
-    </svg>
-    <footer id="clock"></footer>
+    <header>
+      <div class="warning">LOCAL DEMO CONTENT — NOT ESP32-CAM FOOTAGE</div>
+      <h1>Smart Farm plant demo source</h1>
+      <p class="intro">Locally generated botanical demo images for a browser screen-share demonstration.</p>
+      <p class="demo-note">The image is generated demo content. It is not a camera photograph, ESP32-CAM footage, or sensor output. This page makes no network requests.</p>
+    </header>
+    <section class="visual-wrap" aria-label="Selectable locally stored botanical demo images">
+      <div class="plant-window" aria-label="Selected local plant demo image">
+        <img class="plant-photo" id="plant-photo" src="./plant-demo-panels.png" alt="AI-generated demo image of a basil plant; not camera footage">
+      </div>
+      <div class="controls">
+        <label for="plant-choice">Plant image</label>
+        <select id="plant-choice" aria-label="Choose a local plant demo image">
+          <option value="0">Basil</option><option value="1">Tomato</option><option value="2">Fern</option>
+        </select>
+        <button id="fullscreen" type="button">Enter fullscreen</button>
+      </div>
+      <p class="clock" aria-live="off"><span id="local-time">Local time: --:--:--</span> · <span id="elapsed">Open for: 00:00</span></p>
+    </section>
+    <footer>AI-generated local image set. It is not photographic evidence, ESP32-CAM footage, sensor readings, or physical device status. Asset: <code>plant-demo-panels.png</code> (generated for this demo on 2026-12-08; no external source).</footer>
   </main>
   <script>
-    const clock = document.getElementById('clock');
-    const renderClock = () => { clock.textContent = `Demo scene · ${new Date().toLocaleTimeString()}`; };
-    renderClock();
-    setInterval(renderClock, 1000);
+    const choice = document.getElementById('plant-choice');
+    const photo = document.getElementById('plant-photo');
+    const imageAlt = ['basil', 'tomato', 'fern'];
+    const timeNode = document.getElementById('local-time');
+    const elapsedNode = document.getElementById('elapsed');
+    const fullscreenButton = document.getElementById('fullscreen');
+    const startedAt = performance.now();
+
+    choice.addEventListener('change', () => {
+      const index = Number(choice.value);
+      photo.style.transform = `translateX(-${index * 33.333333}%)`;
+      photo.alt = `AI-generated demo image of a ${imageAlt[index]} plant; not camera footage`;
+    });
+    function updateClock() {
+      timeNode.textContent = `Local time: ${new Date().toLocaleTimeString()}`;
+      const seconds = Math.floor((performance.now() - startedAt) / 1000);
+      elapsedNode.textContent = `Open for: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+    updateClock();
+    window.setInterval(updateClock, 1000);
+    fullscreenButton.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        fullscreenButton.textContent = 'Fullscreen unavailable';
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenButton.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen';
+    });
   </script>
 </body>
 </html>

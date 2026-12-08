@@ -47,7 +47,7 @@
 
 - Alert synthetic được resolve trong giao diện; không phát sinh từ cảm biến thật.
 - Camera UI/backend và snapshot synthetic đã được kiểm tra với **TEST PROVIDER** ở Phase 3.
-- Screen Capture demo là implementation software-only mới trong working tree; independent QA/Browser acceptance còn pending. Người dùng tự chọn nguồn trình duyệt; JPEG upload không phải footage ESP32-CAM và không đổi camera status.
+- Screen Capture demo là implementation software-only mới trong working tree; independent QA/Browser acceptance còn pending. Có thể mở `docs/demo-assets/screen-capture-plant-demo.html`: trang dùng SVG nội tuyến, không gọi mạng, cho chọn hình minh họa, xem đồng hồ/elapsed local và fullscreen; đây không phải telemetry. Người dùng tự chọn tab trong Chrome; JPEG upload không phải footage ESP32-CAM và không đổi camera status.
 - Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không có serial boot confirmation, không flash, không xác nhận stream vật lý.
 
 **Lời thoại:** “Lifecycle cảnh báo được kiểm tra bằng bản ghi test. Camera snapshot lịch sử dùng provider synthetic. Screen Capture là một đường demo riêng do người dùng chọn nguồn trong trình duyệt; nó chỉ tải JPEG demo, không phải ảnh từ ESP32-CAM, và acceptance trên Chrome vẫn chờ QA. Camera vật lý được hoãn: COM4 không có boot confirmation, không flash và không khẳng định có stream.”
@@ -66,10 +66,10 @@
 - Phase 3 baseline: Backend/SQL fixture 346/346; Frontend 146/146, typecheck/build PASS.
 - Phase 4 focused tests: MQTT publisher 6/6; host 16 safety routines và 31 protocol assertions; PlatformIO telemetry/camera build-only PASS. Screen Capture mới chưa được tính là Browser PASS.
 - Phase 5 dirty delta (HEAD `1b02a5b` + 5 firmware paths): Backend SQL opt-in 347/347; host 17 safety routines + 31 protocol assertions; final PlatformIO build PASS. Independent QA rerun đang chờ.
-- Clone rehearsal có 11 migration records; `SmartFarmMiniDb` còn 8, không chạy migration live.
+- Current source contains 12 EF migrations; #12 adds `CameraSnapshots.CaptureSource`. Clone rehearsal evidence is historical at 11/11 before migration #12; `SmartFarmMiniDb` had 8 records at the old preflight. No current test proves #12 applied or rehearsed, and no migration ran in this task.
 - Các số liệu được scope theo revision; Phase 5 independent QA chưa hoàn tất.
 
-**Lời thoại:** “Các kết quả được tách theo phạm vi và revision. Phase 3 có regression backend/frontend và Browser fixture. Phase 4 có publisher tests, host fake tests và hai firmware build không upload. Trên delta firmware Phase 5, Backend SQL opt-in suite đạt 347 trên 347, host assertions và PlatformIO build cũng đạt; QA độc lập đang rerun. Migration #9 đến #11 chỉ rehearsal trên clone; live database vẫn ở tám history records.”
+**Lời thoại:** “Các kết quả được tách theo phạm vi và revision. Phase 3 có regression backend/frontend và Browser fixture. Phase 4 có publisher tests, host fake tests và hai firmware build không upload. Trên delta firmware Phase 5, Backend SQL opt-in suite đạt 347 trên 347, host assertions và PlatformIO build cũng đạt; QA độc lập đang rerun. Source hiện có 12 migration, trong đó migration mới nhất bổ sung nguồn chụp snapshot. Bằng chứng clone cũ dừng ở 11; không lấy nó làm bằng chứng cho migration thứ 12, và không tuyên bố đã áp migration live.”
 
 ## Slide 9 — Kết luận, giới hạn, demo dự phòng (1:10)
 
@@ -85,12 +85,14 @@
 1. Trước demo, kiểm tra branch/build/runtime đúng revision và health chỉ trên môi trường đã được phép; command creation/dispatch phải false.
 2. Nếu thiết bị online, chỉ quan sát telemetry tự nhiên; đối chiếu Serial, backend, SQL và Dashboard trong môi trường được phép.
 3. Nếu broker/ESP32 offline, dùng dashboard, sensors, camera synthetic hoặc Screen Capture software-only (chỉ sau khi QA xác nhận), cùng irrigation dry-run screenshots; đọc nguyên nhãn synthetic/test/dry-run và nói rõ Screen Capture không phải camera phần cứng.
-4. Trình bày test results theo scope và nêu giới hạn. Không seed shared/live DB, publish command, flash board hoặc điều khiển relay/bơm.
+4. Nếu browser/Screen Capture acceptance chưa PASS, chỉ giới thiệu trang plant như local illustration source, không upload/không gọi là camera evidence. Khi được phép demo Screen Capture sau QA, chọn tab local plant page; không có network call từ trang đó, không có telemetry.
+5. Trình bày test results theo scope và nêu giới hạn. Không seed shared/live DB, publish command, flash board hoặc điều khiển relay/bơm.
 
 ## Tài liệu trình bày đã có
 
 - Slide HTML có điều hướng và speaker notes: `docs/phase4-presentation.html`.
 - PDF 9 trang đã render: `output/pdf/SmartFarmMini_Phase4_Presentation_FINAL.pdf`.
+- Local Screen Capture source page: `docs/demo-assets/screen-capture-plant-demo.html` (editable, self-contained; browser acceptance pending).
 - SVG diagrams: `docs/phase4-diagrams/`; requirement/evidence matrix: `docs/phase4-evidence-traceability.md`.
 - Source bản nháp: `docs/project-report-draft.md`; checklist: `docs/demo-submission-checklist.md`.
 - Không sửa HTML/PDF đã xác minh trong lần đồng bộ này. Cập nhật PDF chỉ sau khi có evidence mới và cần giữ file cũ làm bản archive.

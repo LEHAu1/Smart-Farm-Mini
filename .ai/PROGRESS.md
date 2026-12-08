@@ -1,11 +1,22 @@
 # Smart Farm Mini — Tiến độ dự án
 
-## Cập nhật camera demo — Screen Capture fallback (08/12/2026)
+## Phase 5 final acceptance checkpoint — 08/12/2026
 
-- Screen Capture demo được bổ sung trong working tree: người dùng chủ động chọn nguồn trình duyệt qua `getDisplayMedia`, xem preview không có audio và tải một JPEG demo; đây là đường software-only, không phải footage từ ESP32-CAM và không cập nhật trạng thái online của camera.
-- Trạng thái implementation: source/component/test đang chờ independent QA và Browser MCP acceptance. Chưa có screenshot/runtime evidence cho Screen Capture; không báo tính năng đã nghiệm thu.
-- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**. Không boot confirmation, không flash, không xác minh snapshot/stream thật. Screen Capture chỉ là phương án thay thế cho demo phần mềm sau khi Browser QA đạt.
-- Không thay đổi API/database/migration/hardware trong cập nhật tài liệu này; ACTUATOR_CONTROL vẫn **NO-GO**.
+- Nhánh `integration/deadline-delivery`, baseline code commit `c0c5552` (`docs: finalize camera fallback verification status`). Source Screen Capture đã được commit trước đó tại `f045428`; academic artifacts và cập nhật dưới đây hiện là local, chưa commit/push.
+- Backend regression tại source revision trước docs-only delta: **332 passed, 27 skipped, 0 failed**; snapshot store **5/5**. Frontend **157/157** (28 files), typecheck/build PASS. Camera upload migration fixture **1/1 PASS**. Native firmware test runner chưa sẵn có; không áp dụng kết quả host test khi chưa chạy.
+- Isolated authenticated HTTP E2E trên `SmartFarmDeadlineHttpE2E_4d14d5ad6b0244328ba217c6dd4a8ded`: valid JPEG 201, gallery/image retrieval 200, invalid 400, oversized 413, unauthenticated 401, cross-owner 404, disabled/non-monitoring camera 409; DB insert failure được bù trừ, không để file/row mồ côi. Fixture có đúng 12 migration records, 5 users, 4 cameras, 1 snapshot, 0 DeviceCommands; MQTT disabled, command creation/dispatch/ACK disabled, automatic irrigation dry-run.
+- Browser MCP **BLOCKED**: lần đầu đăng ký từ port 5292 bị CORS do API chỉ cho phép 5173; lần sau dùng origin 5173 nhưng Browser bridge bị treo/timeout và không trả được tab ổn định. Native screen picker, live preview, capture click, gallery persistence trong Chrome và media track release chưa được xác minh bằng trình duyệt thật. Không vượt trust boundary.
+- Migration #8→#12 rehearsal **PASS chỉ trên clone disposable** `SmartFarmPhase5Migration12_5c7571a458bc415eaf6c86a0bb1281b2`: 12 history rows, EF no-drift, repeat update no-op, DBCC CHECKDB PASS, business counts/checksums giữ nguyên. Không áp dụng migration lên `SmartFarmMiniDb`; vẫn cần phê duyệt riêng. Independent QA source review PASS, nhưng độc lập chạy lại LocalDB/DBCC **BLOCKED**.
+- Local plant demo dùng ảnh AI-generated ghi rõ không phải ảnh/footage ESP32-CAM, không phải telemetry; trang chỉ dùng asset cục bộ và không gọi mạng. ESP32-CAM vật lý DEFERRED/NOT VERIFIED; actuator control NO-GO.
+- Academic source, speaker script, HTML presentation, DOCX text, Phase 5 acceptance report PDF và presentation PDF đã được cập nhật. DOCX chưa render qua Word/LibreOffice nên bố cục chưa được xác minh; academic-report PDF cũ không phải bản nộp cuối. Placeholder trường/sinh viên cần người dùng điền.
+
+
+## Phase 5 camera status — supersedes earlier checkpoint (08/12/2026)
+
+- Authenticated HTTP snapshot upload/gallery/image/ownership/error-cleanup E2E: **PASS** on a disposable fixture. Browser native picker, live preview, capture UI, gallery reload and media-track release: **BLOCKED** by Browser MCP timeouts.
+- Screen Capture remains a software demo path; the user chooses the browser source, audio is disabled, and only an explicit JPEG capture is uploaded. No claim of ESP32-CAM footage or camera-online state.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; no flash or boot/stream evidence. Migration #8–#12 rehearsal passed only on a disposable clone. `SmartFarmMiniDb` was not changed in this Phase 5 task.
+- `ACTUATOR_CONTROL: NO-GO`; MQTT command creation/dispatch/ACK remain disabled.
 
 ## Deadline Delivery Phase 2 — 07/12/2026 (trạng thái mới nhất)
 

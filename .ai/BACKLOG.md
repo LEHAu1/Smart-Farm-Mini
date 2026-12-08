@@ -1,11 +1,26 @@
 # Smart Farm Mini — Backlog hiện tại
 
-## Cập nhật camera demo — 08/12/2026
+## Phase 5 final acceptance — 08/12/2026
 
-- Screen Capture demo component/test có trong working tree: nguồn browser được người dùng chọn tường minh; preview và một JPEG upload chỉ là demo software-only. Không gọi đây là camera stream, ESP32-CAM footage, sensor capture hoặc online-status signal.
-- Independent QA và Browser MCP acceptance: **PENDING**. Cần kiểm tra permission accept/cancel, preview, capture/upload, stop/track cleanup, lỗi upload và label trước khi dùng trong buổi demo.
-- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không boot confirmation, không flash, không xác nhận physical snapshot/stream. Screen Capture có thể thay thế phần demo UI software sau khi QA PASS, không đóng gate hardware.
-- ACTUATOR_CONTROL: **NO-GO**.
+- [x] Screen Capture upload software implementation, owner-scoped HTTP checks, JPEG validation/cleanup and automated regressions.
+- [x] Disposable migration clone rehearsal through migration 12; no live database changes.
+- [x] Isolated HTTP E2E for valid/invalid/oversized/unauthorized/cross-owner/disabled-camera paths.
+- [ ] Browser MCP acceptance: native picker, live preview, manual capture, gallery/reload persistence and track cleanup remain unverified. Current attempt blocked by bridge timeouts; an earlier attempt from 5292 failed CORS, then correct origin 5173 was tried.
+- [ ] Independent QA execution of migration 8→12 clone/DBCC remains blocked; source review is complete.
+- [ ] Render updated academic DOCX and regenerate its PDF with Word/LibreOffice; DOCX text is updated but page layout is unverified. Fill school/student placeholders from official details. Current Phase 5 acceptance report PDF and presentation PDF are refreshed.
+- [ ] Obtain separate approval before any migration on SmartFarmMiniDb.
+- [ ] Physical ESP32-CAM remains deferred; no flash/boot/snapshot evidence. Soil calibration still requires measured dry/wet samples.
+- ACTUATOR_CONTROL: **NO-GO**. MQTT command/dispatch/ACK remain disabled.
+
+---
+
+
+## Cập nhật camera demo — Phase 5 final status (08/12/2026)
+
+- Screen Capture HTTP E2E PASS trên runtime disposable: upload, gallery/image retrieval, owner isolation, validation và cleanup sau lỗi DB. Browser native picker/preview/capture UI/gallery reload/track cleanup vẫn **BLOCKED** do Browser MCP timeout.
+- Migration #8–#12 rehearsal **PASS** trên restored disposable clone; independent LocalDB/DBCC rerun **BLOCKED**; không áp dụng migration lên `SmartFarmMiniDb`.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không flash, không boot/stream evidence. Soil calibration vẫn cần mẫu ADC đất khô/ẩm thật.
+- ACTUATOR_CONTROL: **NO-GO**; command creation/dispatch/ACK vẫn disabled.
 
 **Cập nhật:** 05/12/2026
 **Nhánh làm việc:** `feature/camera-monitoring`

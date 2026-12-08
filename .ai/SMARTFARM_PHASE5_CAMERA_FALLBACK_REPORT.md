@@ -78,3 +78,8 @@
 **Không được mô tả Screen Capture là footage từ ESP32-CAM.**
 
 **ACTUATOR_CONTROL: NO-GO.**
+
+
+## Phase 5 final acceptance addendum — 08/12/2026
+
+The latest integrated evidence and final statuses are consolidated in `.ai/SMARTFARM_PHASE5_FINAL_ACCEPTANCE_REPORT.md`. The authenticated HTTP snapshot matrix passed against the isolated disposable runtime, including ownership denial and orphan-file compensation. Migration #8→#12 rehearsal passed on a restored disposable clone only; SmartFarmMiniDb was not accessed or changed. Browser MCP still could not complete native picker/preview/gallery acceptance after a bounded retry (first attempt from port 5292 was CORS-blocked; the correct 5173 origin then encountered bridge timeouts). Independent QA source review passed, but independent LocalDB/DBCC execution remains blocked.

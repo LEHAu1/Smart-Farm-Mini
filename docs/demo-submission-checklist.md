@@ -9,9 +9,9 @@
 
 - Báo cáo học thuật Markdown: `docs/project-report-draft.md` (đầy đủ nội dung draft; còn placeholder thông tin sinh viên/trường và cần rà theo rubric).
 - Slide Phase 4 đã xác minh, được giữ nguyên: `docs/phase4-presentation.html` và `output/pdf/SmartFarmMini_Phase4_Presentation_FINAL.pdf`.
-- Slide HTML cập nhật Phase 5 evidence và Screen Capture fallback: `docs/phase5-presentation.html`. `output/pdf/SmartFarmMini_Phase5_Presentation_DRAFT.pdf` là bản 9 trang cũ **trước Screen Capture fallback**, không dùng để trình chiếu/submit cho đến khi render lại từ HTML mới và kiểm tra trực quan. Không thay thế PDF Phase 4 đã xác minh.
-- Speaker script đồng bộ với evidence Phase 4: `docs/phase4-presentation-outline.md`.
-- Báo cáo Word editable: `output/docx/SmartFarmMini_Academic_Report_DRAFT.docx`; đây là bản draft trước Screen Capture fallback, chưa đồng bộ với Markdown hiện tại. Giữ các trường học thuật là placeholder. Package/structure cũ đã kiểm tra, nhưng chưa render từng trang vì máy không có Word/LibreOffice; cần regenerate/review trước submission.
+- Slide HTML 9 trang: `docs/phase5-presentation.html`; kịch bản 7 phút: `docs/phase5-speaker-script.md`; outline/evidence notes: `docs/phase4-presentation-outline.md`. Plant source local: `docs/demo-assets/screen-capture-plant-demo.html`; HTTP E2E PASS, Browser picker/preview/gallery acceptance BLOCKED.
+- PDF trình chiếu 9 slide và PDF Phase 5 final acceptance report đã render/kiểm tra trực quan. DOCX học thuật được cập nhật nội dung nhưng chưa render; academic-report PDF review cũ chưa đồng bộ và không dùng làm bản nộp cuối. PDF Phase 4 giữ nguyên; Phase 5 DRAFT PDF cũ không dùng.
+- DOCX học thuật đã được cập nhật trạng thái migration #8–#12 và Browser E2E nhưng chưa thể render từng trang do không có Word/LibreOffice. Bản PDF riêng của Phase 5 acceptance và slide deck đã được render từ HTML và kiểm tra bằng ảnh trang. Kiểm tra DOCX qua Word theo mẫu trước khi nộp.
 - Không có `python-pptx`, PowerPoint, Pandoc hoặc LibreOffice; HTML là nguồn slide có thể chỉnh sửa, PDF là bản trình chiếu đã render. Không tạo PPTX.
 - Sáu sơ đồ SVG: `docs/phase4-diagrams/`; requirement/evidence matrix: `docs/phase4-evidence-traceability.md`.
 - Không có wiring diagram vì chưa xác minh pinout/relay wiring. Không mô tả camera vật lý, soil calibration hoặc actuator như đã nghiệm thu.
@@ -23,13 +23,13 @@
 5. Backend/database: Clean Architecture, auth/owner scope, telemetry persistence, aggregate/alerts.
 6. Giao diện: Login, Dashboard, Devices, Sensors, Alerts và camera synthetic đã có authenticated Browser MCP evidence trên fixture; gắn nhãn rõ, không trình bày là hardware.
 7. MQTT/SignalR: topic/payload, QoS 1 và realtime.
-8. Camera software: private provider proxy, synthetic snapshots và Browser Screen Capture do người dùng chọn; Screen Capture chỉ là demo software-only, không phải ESP32 footage. Acceptance của Screen Capture đang chờ independent QA/Browser.
+8. Camera software: private provider proxy, synthetic snapshots và Browser Screen Capture do người dùng chọn; Screen Capture chỉ là demo software-only, không phải ESP32 footage. HTTP upload E2E PASS trên disposable runtime; Browser native-picker acceptance còn BLOCKED.
 9. Irrigation: rule/log/command software hiện có; pump controls disabled; physical control NO-GO.
 10. Test results, giới hạn, hướng phát triển và kết luận.
 
 ## 2. Demo walkthrough — telemetry-only, 7 phút
 
-Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `docs/phase4-presentation-outline.md` và được đồng bộ với HTML/PDF Phase 4.
+Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `docs/phase4-presentation-outline.md` và đồng bộ với HTML Phase 5. PDF Phase 5 phải được render lại từ HTML sau thay đổi; không thay PDF Phase 4 đã lưu.
 
 | Thời gian | Nội dung | Câu nhấn mạnh |
 |---|---|---|
@@ -61,7 +61,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 - [ ] Sensors history/aggregate chart.
 - [ ] Alerts list/summary/filter.
 - [x] Camera list/detail đã được kiểm tra bằng Browser MCP với nhãn synthetic/test rõ; physical ESP32-CAM DEFERRED / NOT VERIFIED.
-- [ ] Screen Capture demo: implementation trong working tree; chạy Browser acceptance sau independent QA, xác nhận permission/cancel/preview/capture/upload/stop và nhãn “không phải camera ESP32”. Chưa có bằng chứng runtime.
+- [ ] Screen Capture demo: HTTP upload/validation/ownership/gallery/image endpoints đã E2E PASS trên disposable runtime. Browser MCP chưa hoàn tất native picker/preview/capture UI/reload gallery/track cleanup; status BLOCKED, không báo Browser PASS. Plant page dùng ảnh AI-generated local, no network/no telemetry.
 - [ ] Test summary/CI và SQL fixture evidence, không kèm dữ liệu cá nhân.
 - [ ] Mỗi ảnh ghi ngày giờ, source revision, test environment và người xác nhận.
 - [ ] Không đưa JWT, refresh token, credentials, private camera image hay database backup vào Git/report.
@@ -77,7 +77,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 | History/aggregation | PASS theo Sprint 4 evidence | API/SQL comparison + UI | Nêu giới hạn range và UTC semantics. |
 | Alerts | PASS theo Sprint 4 evidence | worker logs + SQL/UI | Ghi rõ source revision. |
 | Camera API/UI | Phase 3 Browser MCP PASS cho UI và synthetic provider; snapshot/preview và stream một frame đã quan sát | `.ai/SMARTFARM_DEADLINE_DELIVERY_PHASE3_REPORT.md`; camera screenshot | Không tương đương camera vật lý hay continuous stream. |
-| Browser Screen Capture demo | Implementation có trong working tree; independent QA/Browser acceptance PENDING | `ScreenCaptureDemo.tsx` và test tương ứng sau khi QA chạy; cần screenshot không chứa dữ liệu nhạy cảm | Người dùng chủ động chọn nguồn browser qua `getDisplayMedia`; preview và JPEG upload là demo software-only, không được gọi là ESP32-CAM footage/status. |
+| Browser Screen Capture demo | HTTP E2E PASS trên disposable runtime; native Browser MCP acceptance BLOCKED | `ScreenCaptureDemo.tsx`, `docs/demo-assets/screen-capture-plant-demo.html` và test tương ứng sau khi QA chạy; cần screenshot không chứa dữ liệu nhạy cảm | Plant page dùng ảnh AI-generated lưu cục bộ, local clock/elapsed, không gọi mạng/không có telemetry. Người dùng chủ động chọn tab qua `getDisplayMedia`; preview và JPEG upload là demo software-only, không được gọi là ESP32-CAM footage/status. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
 | Physical ESP32-CAM | DEFERRED / NOT VERIFIED | Xác minh model/board, serial boot, endpoint và snapshot/stream sau phê duyệt riêng | Operator từng báo thiết bị trên COM4; Windows từ chối mở cổng và không có boot confirmation. Chưa flash. Screen Capture không thay thế bằng chứng này. |
@@ -89,7 +89,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 
 - Backend: **320 passed, 25 skipped, 0 failed**; 25 SQL opt-in tests skipped. Independent focused QA **38/38**; disposable SQL tests developer **3/3**, independent **2/2**.
 - Frontend: **146/146 PASS** with maxWorkers=4, typecheck/build PASS. Browser MCP khi đó mới xác nhận login/register render, empty login invalid và unauthenticated redirect. Phase 3 authenticated acceptance được báo cáo riêng, trên branch/runtime fixture khác.
-- Isolated runtime: DB Ready, MQTT Disabled, command creation/dispatch false, ACK off; 11 migration history rows, no EF model drift. Counts: 4 users, 2 devices, 1 rule, 6 evaluations, 0 commands, 0 sensor readings, 1 synthetic camera and snapshot. All evaluations dry-run with no command.
+- Historical isolated runtime: DB Ready, MQTT Disabled, command creation/dispatch false, ACK off; 11 migration history rows, no EF model drift at that checkpoint. Current source has 12 migrations; migration #12 (CaptureSource) was later rehearsal-tested on a disposable clone; independent LocalDB/DBCC rerun remains blocked and live application is not claimed. Counts at the old run: 4 users, 2 devices, 1 rule, 6 evaluations, 0 commands, 0 sensor readings, 1 synthetic camera and snapshot. All evaluations dry-run with no command.
 - API paths: registration/login/me, device ownership denial, Dashboard, empty Sensors/Alerts, rule create/toggle/history/pagination, manual/pump reject 409, synthetic camera snapshot/JPEG/MJPEG PASS.
 - Vite HTTP smoke: `/`, `/login`, `/dashboard`, `/cameras`, `/irrigation` HTTP 200; module config pinned to test Backend 5291. Google OAuth origin 403, iframe font CORS and THREE.Clock warnings were noted then. Phase 3 recorded OAuth-origin 403 and font CORS; no white-screen crash in inspected pages.
 
@@ -97,7 +97,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 
 - Source baseline: HEAD `1b02a5b` trên `integration/deadline-delivery`. Working tree hiện có thay đổi firmware/tests sau baseline; không gán kết quả test cho dirty delta nếu chưa rerun.
 - Backend focused MQTT publisher tests: 6/6 PASS. Native host test evidence: 16 actuator-safety routines và 31 command-protocol assertions, có independent rerun. ESP32 telemetry và ESP32-CAM PlatformIO build-only PASS. Không flash và không publish MQTT.
-- Live preflight chỉ đọc: `SmartFarmMiniDb` có 8 migration records, 3 users, 3 devices, 25,531 readings và 5 `START_PUMP` Pending. Backup COPY_ONLY/CHECKSUM qua `RESTORE VERIFYONLY`; clone riêng đạt 11 migrations và dữ liệu nghiệp vụ được đối chiếu. Live DB không migration/ghi.
+- Live preflight lịch sử chỉ đọc: `SmartFarmMiniDb` có 8 migration records tại thời điểm đó; clone rehearsal lịch sử đạt 11 migrations; Phase 5 đã áp dụng đủ 12 migrations trên clone disposable mới. Đây không phải bằng chứng migration đã được áp dụng lên live DB. Không migration/ghi live trong task này.
 - Camera COM4 được nhận diện là USB-serial, nhưng sau RESET cổng không mở được; không có serial boot confirmation và không flash. Camera vật lý vẫn NOT VERIFIED.
 - Chi tiết: `.ai/SMARTFARM_DEADLINE_DELIVERY_PHASE4_REPORT.md`, `.ai/PHASE4_HOST_CPP_TEST_REPORT.md`, `.ai/PHASE4_LIVE_DB_REHEARSAL_REPORT.md`. Không gộp synthetic Browser fixture hoặc build-only với hardware acceptance.
 
