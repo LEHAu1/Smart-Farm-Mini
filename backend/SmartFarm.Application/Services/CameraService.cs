@@ -135,6 +135,10 @@ public sealed class CameraService : ICameraService
         {
             throw new CameraServiceException("CAMERA_INVALID_IMAGE", "Camera returned invalid or oversized image content.", 502);
         }
+        catch (CameraImageRejectedException)
+        {
+            throw new CameraServiceException("CAMERA_INVALID_IMAGE", "Camera returned invalid or oversized image content.", 502);
+        }
         catch (CameraStorageException)
         {
             throw new CameraServiceException("CAMERA_STORAGE_LIMIT", "Snapshot storage is unavailable or full.", 507);
@@ -143,6 +147,54 @@ public sealed class CameraService : ICameraService
         {
             var now = DateTimeOffset.UtcNow;
             var metadata = new CameraSnapshot(camera.Id, stored.FileName, stored.ByteLength, now);
+            camera.RecordSnapshot(now);
+            await _repository.AddSnapshotAsync(metadata, cancellationToken);
+            await _repository.SaveChangesAsync(cancellationToken);
+            return Map(metadata);
+        }
+        catch
+        {
+            await _snapshots.DeleteAsync(stored.FileName, CancellationToken.None);
+            throw;
+        }
+    }
+
+    public async Task<CameraSnapshotDto?> UploadSnapshotAsync(Guid id, Guid ownerId, Stream image, long contentLength,
+        string contentType, CancellationToken cancellationToken = default)
+    {
+        ValidateOwner(ownerId);
+        ArgumentNullException.ThrowIfNull(image);
+        var camera = await _repository.GetOwnedAsync(id, ownerId, cancellationToken);
+        if (camera is null) return null;
+        EnsureFeatureEnabled();
+        if (!camera.IsEnabled) throw new CameraServiceException("CAMERA_DISABLED", "Camera is disabled.", 409);
+
+        if (!string.Equals(contentType, "image/jpeg", StringComparison.OrdinalIgnoreCase))
+            throw new CameraServiceException("CAMERA_INVALID_IMAGE", "Upload must be a JPEG image.", 400);
+        if (contentLength <= 0)
+            throw new CameraServiceException("CAMERA_INVALID_IMAGE", "Upload must contain a non-empty JPEG image.", 400);
+        var maxBytes = Math.Clamp(_options.MaxImageBytes, 1024, 5_242_880);
+        if (contentLength > maxBytes)
+            throw new CameraServiceException("CAMERA_IMAGE_TOO_LARGE", "Image exceeds the configured size limit.", 413);
+
+        StoredCameraImage stored;
+        try
+        {
+            stored = await _snapshots.StoreJpegAsync(image, cancellationToken);
+        }
+        catch (CameraImageRejectedException exception)
+        {
+            throw new CameraServiceException(exception.Code, exception.Message, exception.StatusCode);
+        }
+        catch (CameraStorageException)
+        {
+            throw new CameraServiceException("CAMERA_STORAGE_LIMIT", "Snapshot storage is unavailable or full.", 507);
+        }
+
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var metadata = new CameraSnapshot(camera.Id, stored.FileName, stored.ByteLength, now, CameraSnapshotCaptureSource.ScreenCapture);
             camera.RecordSnapshot(now);
             await _repository.AddSnapshotAsync(metadata, cancellationToken);
             await _repository.SaveChangesAsync(cancellationToken);
@@ -230,7 +282,8 @@ public sealed class CameraService : ICameraService
         return camera.ConnectionStatus.ToString();
     }
 
-    private static CameraSnapshotDto Map(CameraSnapshot snapshot) => new(snapshot.Id, snapshot.CameraId, snapshot.ByteLength, snapshot.CreatedAtUtc);
+    private static CameraSnapshotDto Map(CameraSnapshot snapshot) => new(snapshot.Id, snapshot.CameraId, snapshot.ByteLength,
+        snapshot.CreatedAtUtc, snapshot.CaptureSource == CameraSnapshotCaptureSource.ScreenCapture ? "SCREEN_CAPTURE" : "PROVIDER_CAPTURE");
     private static void ValidateOwner(Guid ownerId) { if (ownerId == Guid.Empty) throw new CameraServiceException("UNAUTHENTICATED", "Authentication is required.", 401); }
     private static void ValidateDisplayName(string value)
     {

@@ -29,6 +29,8 @@ export interface CameraSnapshotDto {
   contentType: 'image/jpeg';
   byteLength: number;
   createdAtUtc: string;
+  /** Present for manually uploaded demo screen captures; never implies a physical camera feed. */
+  captureSource?: 'SCREEN_CAPTURE' | string | null;
 }
 
 export interface CameraStatusDto {

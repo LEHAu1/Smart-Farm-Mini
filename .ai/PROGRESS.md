@@ -1,5 +1,12 @@
 # Smart Farm Mini — Tiến độ dự án
 
+## Cập nhật camera demo — Screen Capture fallback (08/12/2026)
+
+- Screen Capture demo được bổ sung trong working tree: người dùng chủ động chọn nguồn trình duyệt qua `getDisplayMedia`, xem preview không có audio và tải một JPEG demo; đây là đường software-only, không phải footage từ ESP32-CAM và không cập nhật trạng thái online của camera.
+- Trạng thái implementation: source/component/test đang chờ independent QA và Browser MCP acceptance. Chưa có screenshot/runtime evidence cho Screen Capture; không báo tính năng đã nghiệm thu.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**. Không boot confirmation, không flash, không xác minh snapshot/stream thật. Screen Capture chỉ là phương án thay thế cho demo phần mềm sau khi Browser QA đạt.
+- Không thay đổi API/database/migration/hardware trong cập nhật tài liệu này; ACTUATOR_CONTROL vẫn **NO-GO**.
+
 ## Deadline Delivery Phase 2 — 07/12/2026 (trạng thái mới nhất)
 
 - Nhánh tích hợp local: `integration/deadline-delivery`; safety-fix source `da25b4f`. Chi tiết evidence: [SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md](SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md).

@@ -50,6 +50,17 @@ export const cameraService = {
     return response.data;
   },
 
+  async uploadScreenCapture(id: string, image: Blob) {
+    const form = new FormData();
+    form.append('image', image, 'screen-capture.jpg');
+    const response = await apiClient.post<CameraSnapshotDto>(
+      `/api/cameras/${encodeURIComponent(id)}/snapshots/upload`,
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return response.data;
+  },
+
   async listSnapshots(id: string, pageNumber = 1, pageSize = 20) {
     const response = await apiClient.get<PageResult<CameraSnapshotDto>>(
       `/api/cameras/${encodeURIComponent(id)}/snapshots`,

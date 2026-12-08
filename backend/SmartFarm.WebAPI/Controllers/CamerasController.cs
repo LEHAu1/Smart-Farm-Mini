@@ -129,6 +129,25 @@ public sealed class CamerasController(ICameraService cameras) : ControllerBase
         catch (CameraServiceException exception) { return Error(exception); }
     }
 
+    [HttpPost("{id:guid}/snapshots/upload")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(5_500_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000, ValueLengthLimit = 1024)]
+    public async Task<IActionResult> UploadSnapshot(Guid id, [FromForm(Name = "image")] IFormFile? image,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetOwner(out var ownerId)) return Unauthorized();
+        if (image is null || image.Length <= 0)
+            return Error(new CameraServiceException("CAMERA_IMAGE_REQUIRED", "Multipart field 'image' is required.", 400));
+        try
+        {
+            await using var stream = image.OpenReadStream();
+            var result = await cameras.UploadSnapshotAsync(id, ownerId, stream, image.Length, image.ContentType, cancellationToken);
+            return result is null ? NotFound() : CreatedAtAction(nameof(GetSnapshot), new { id, snapshotId = result.Id }, result);
+        }
+        catch (CameraServiceException exception) { return Error(exception); }
+    }
+
     [HttpGet("{id:guid}/snapshots")]
     public async Task<ActionResult<PageResult<CameraSnapshotDto>>> GetSnapshots(
         Guid id,

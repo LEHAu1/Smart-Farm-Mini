@@ -1,6 +1,6 @@
 # BÁO CÁO ĐỒ ÁN — SMART FARM MINI
 
-> **Bản nháp học thuật — cập nhật 08/12/2026.** Tổng hợp từ source ở nhánh `integration/deadline-delivery` (baseline `febbf657`, kèm các thay đổi Phase 4 chưa commit tại thời điểm soạn) và bằng chứng được ghi riêng theo phạm vi. Thay các trường [ ... ] theo mẫu trường và bổ sung ảnh thật trước khi nộp. Chức năng thiết kế nhưng chưa được kiểm chứng phần cứng được ghi rõ là chưa xác minh.
+> **Bản nháp học thuật — cập nhật 08/12/2026.** Baseline là nhánh `integration/deadline-delivery`, HEAD `1b02a5b`; Phase 5 verification áp dụng thêm đúng năm file firmware thay đổi trong working tree. Trên delta đó, host tests 17 routines + 31 protocol assertions, backend opt-in suite 347/347 và PlatformIO build đã PASS; independent QA rerun đang chờ hoàn tất. Các con số không bao gồm và không xác nhận phần cứng/NVS thật. Phase 4 đã read-only preflight, backup/restore verify và clone rehearsal; live DB vẫn migration #8, không có migration live. Thay các trường [ ... ] theo mẫu trường. Chức năng chưa kiểm chứng phần cứng được ghi rõ là chưa xác minh.
 
 **Trường/Khoa:** [Tên trường/khoa]
 **Học phần:** [Tên học phần]
@@ -12,7 +12,7 @@
 
 Smart Farm Mini là hệ thống IoT quy mô nhỏ để thu thập dữ liệu cảm biến, lưu lịch sử, theo dõi cảnh báo và hiển thị số liệu trên Dashboard. ESP32 gửi telemetry qua MQTT đến ASP.NET Core Web API. Backend xác thực dữ liệu, lưu SensorReading bằng Entity Framework Core/SQL Server, rồi phát cập nhật tới trình duyệt qua SignalR. Frontend React/TypeScript cung cấp xác thực, quản lý thiết bị, Dashboard, Sensors, Alerts, Irrigation và camera monitoring.
 
-Các checkpoint HIL trước đây đã xác nhận telemetry từ ESP32, broker, backend, SQL và Dashboard đối với nhiệt độ/độ ẩm không khí cùng trạng thái phao. Tổng hợp lịch sử theo giờ và cảnh báo telemetry có kiểm thử tự động và bằng chứng vận hành. Candidate hiện tại có migration thứ 11 cho lịch sử đánh giá tưới tự động, bounded dry-run worker, history API và giao diện lịch sử. Phase 3 bổ sung Browser MCP acceptance đã đăng nhập trên runtime cô lập với dữ liệu synthetic, gồm dashboard, sensors, alerts, camera test provider và irrigation dry-run; đây không phải xác nhận telemetry mới từ ESP32, camera vật lý hoặc tưới vật lý. Worker và control vẫn tắt mặc định. Sprint 5A bổ sung camera software MVP và firmware tham chiếu; camera vật lý chưa xác minh. YL-69 hiện chỉ cung cấp ADC thô, chưa hiệu chuẩn theo đất. ACTUATOR_CONTROL vẫn NO-GO.
+Các checkpoint HIL trước đây đã xác nhận telemetry từ ESP32, broker, backend, SQL và Dashboard đối với nhiệt độ/độ ẩm không khí cùng trạng thái phao. Tổng hợp lịch sử theo giờ và cảnh báo telemetry có kiểm thử tự động và bằng chứng vận hành. Candidate có migration thứ 11 cho lịch sử đánh giá tưới tự động, bounded dry-run worker, history API và giao diện lịch sử. Phase 3 Browser MCP acceptance dùng dữ liệu synthetic. Phase 4 rehearsal clone đã áp dụng migration #9–#11 và kiểm tra dữ liệu; `SmartFarmMiniDb` giữ 8 migration records, không bị migrate. Trên working-tree delta Phase 5 tính từ HEAD `1b02a5b` (năm file firmware), host tests 17 routines +31 protocol assertions, Backend SQL opt-in 347/347 và PlatformIO build PASS; độc lập QA đang rerun. Kết quả này chưa chứng minh NVS write-failure/reboot thật hoặc output phần cứng. Camera vật lý chưa xác minh; YL-69 chưa hiệu chuẩn theo đất. ACTUATOR_CONTROL vẫn NO-GO.
 
 **Từ khóa:** IoT, ESP32, MQTT, ASP.NET Core, SQL Server, SignalR, telemetry, cảnh báo, camera.
 
@@ -33,9 +33,9 @@ Theo dõi cây trồng thủ công khó phát hiện biến động môi trườ
 
 ### 1.3 Phạm vi
 
-**Có bằng chứng:** auth, device management, telemetry MQTT, SQL persistence, SignalR, Dashboard, sensor history/aggregates, alerts; camera API/UI/software và firmware reference đã build.
+**Có bằng chứng:** auth, device management, telemetry MQTT, SQL persistence, SignalR, Dashboard, sensor history/aggregates, alerts; camera API/UI/software và firmware reference đã build. Browser Screen Capture là nguồn ảnh demo do người dùng chọn trong trình duyệt, tách biệt với camera ESP32.
 
-**Chưa nghiệm thu:** SoilMoisture đã hiệu chuẩn; WaterTemperature vật lý; camera stream vật lý; telemetry mới từ thiết bị trong Phase 3; automatic irrigation trên telemetry/calibration thật; bơm/relay thật. Browser software acceptance trên dữ liệu synthetic đã PASS riêng tại Phase 3.
+**Chưa nghiệm thu:** SoilMoisture đã hiệu chuẩn; WaterTemperature vật lý; ESP32-CAM vật lý/stream (DEFERRED, NOT VERIFIED); Browser Screen Capture acceptance (đang chờ independent QA/browser); telemetry mới từ thiết bị trong Phase 3; automatic irrigation trên telemetry/calibration thật; bơm/relay thật. Browser software acceptance trên dữ liệu synthetic đã PASS riêng tại Phase 3.
 
 **Ngoài phạm vi:** nhận diện bệnh cây bằng AI, time-lapse, continuous video recording, triển khai camera công khai.
 
@@ -51,7 +51,7 @@ Theo dõi cây trồng thủ công khó phát hiện biến động môi trườ
 | FR-04 | Cập nhật Dashboard realtime, giữ dữ liệu sau reload | HIL/Browser checkpoint trước đây PASS. |
 | FR-05 | Sensor history và hourly aggregates | Raw history tối đa 7 ngày; aggregate API tối đa 90 ngày. |
 | FR-06 | Alert list/filter/ack/recovery | Sprint 4 reports ghi nhận source, test và runtime evidence. |
-| FR-07 | Camera list/detail/status/stream/snapshot | Software source/tests/build PASS; browser và camera thật chưa xác minh. |
+| FR-07 | Camera list/detail/status/stream/snapshot | Browser MCP Phase 3 đã kiểm tra UI/test provider/snapshot tổng hợp. Screen Capture demo software dùng `getDisplayMedia` để người dùng chọn nguồn, xem preview và upload JPEG; implementation hiện có nhưng independent QA/Browser acceptance đang chờ. ESP32-CAM vật lý DEFERRED/NOT VERIFIED; build-only/COM4 diagnosis không xác nhận boot, snapshot hay stream thật. |
 | FR-08 | Quản lý irrigation rules/logs | CRUD/UI có; không có nghĩa automatic physical control đã hoàn tất. |
 | FR-09 | Manual pump request | Command queue/API có trong source; Development demo giữ creation/dispatch tắt, không xác nhận bơm hoạt động. |
 | FR-10 | Automatic evaluation history | Source có migration, worker opt-in, owner-scoped paginated history API và UI; isolated runtime dùng dry-run; không phải điều khiển vật lý. |
@@ -137,7 +137,7 @@ Theo firmware/esp32-controller/README.md, demo gồm ESP32 DevKit V1, DHT11, YL-
 | SoilMoisture (YL-69) | Raw ADC trên GPIO34 (ADC1); chưa có mốc đất khô/ẩm để xác minh calibration. GPIO34 thuộc nhóm chỉ-input trên ESP32 [4]. |
 | WaterTemperature | Chưa có DS18B20 trong sơ đồ demo hiện tại. |
 
-ESP32-CAM reference hướng tới AI Thinker/OV2640, health, authenticated JPEG snapshot và bounded MJPEG. PlatformIO build PASS không chứng minh board/stream thật. Bearer token đi qua HTTP nên chỉ dùng LAN cô lập tin cậy; không mở port ra Internet.
+ESP32-CAM reference hướng tới AI Thinker/OV2640, health, authenticated JPEG snapshot và bounded MJPEG. PlatformIO build PASS không chứng minh board/stream thật. Physical ESP32-CAM hiện DEFERRED/NOT VERIFIED. Browser Screen Capture là luồng phần mềm riêng: người dùng chủ động chọn một nguồn màn hình qua `getDisplayMedia`, xem preview không có audio và có thể tải một JPEG demo lên API; ảnh đó không phải footage ESP32-CAM, không cập nhật trạng thái online của camera và chưa có Browser acceptance độc lập trong checkpoint này. Bearer token đi qua HTTP nên chỉ dùng LAN cô lập tin cậy; không mở port ra Internet.
 
 ## 9. Irrigation workflow và safety
 
@@ -152,7 +152,7 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 - MQTT/provider secrets lấy từ secret store/environment; không đưa vào Git/report.
 - Camera outbound destination là IP private operator-allowlisted, redirect disabled, kích thước/thời gian/concurrency/storage có giới hạn.
 - Command flags fail-closed; worker có opt-in và schema guard.
-- Migration chạy kiểm soát; không suy ra database dùng chung đã áp dụng migration 11 từ source hoặc isolated fixture.
+- Phase 4 clone rehearsal đã áp dụng migrations #9–#11; live `SmartFarmMiniDb` vẫn ở migration #8. Kết quả clone không phải migration live.
 - Camera không public; MQTT ACK không được diễn giải thành pump completion.
 
 ## 11. Kiểm thử và kết quả
@@ -173,6 +173,13 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 - Live `SmartFarmMiniDb` chỉ được đọc: vẫn có 8 migration records, 3 users, 3 devices, 25.531 readings, 5 `START_PUMP` Pending. Backup COPY_ONLY/CHECKSUM đã `RESTORE VERIFYONLY`; bản clone riêng được rehearsal đến 11/11 migrations, đối chiếu dữ liệu nghiệp vụ không khác. Không chạy migration hoặc ghi dữ liệu lên live DB.
 - Camera COM4 được operator nhận diện là ESP32-CAM; sau thao tác RESET, mở COM4 bị Windows từ chối quyền truy cập. Không có serial boot line được xác minh, không flash. Browser MCP không được sử dụng trong Phase 4; các kết quả Browser ở phần trên là evidence của Phase 3.
 - Báo cáo chi tiết: `.ai/PHASE4_HOST_CPP_TEST_REPORT.md` và `.ai/PHASE4_LIVE_DB_REHEARSAL_REPORT.md`. Cả hai database rehearsal artifacts được giữ lại; live migration cần phê duyệt riêng.
+- Các kết quả Phase 4 ở trên là evidence có phạm vi/revision theo báo cáo test. HEAD hiện tại là `1b02a5b`; kết quả riêng cho working-tree delta được ghi tại mục Phase 5 bên dưới và không áp ngược cho revision Phase 4.
+
+### Phase 5 — xác minh firmware working-tree delta (08/12/2026)
+
+- Phạm vi source: baseline commit `1b02a5b` cộng đúng năm file firmware thay đổi trong working tree; không bao gồm tuyên bố về các file khác.
+- Native host tests trên delta hiện tại: **17 actuator-safety routines** và **31 command-protocol assertions**, tất cả hoàn tất thành công. Full Backend SQL opt-in suite: **347/347 PASS**. PlatformIO firmware build cuối: **PASS**. Independent QA đang chạy lại test host; không đánh dấu independent PASS trước khi kết quả nhận được.
+- Đây là kiểm tra source/fake host và build, không phải test board. NVS write-failure/reboot thật chưa xác minh; GPIO/command output vẫn hard-disabled; không relay/pump. `ACTUATOR_CONTROL: NO-GO`.
 
 ### Bằng chứng nền trước candidate hiện tại (không phải regression trên `9ce4b73`)
 
@@ -191,12 +198,12 @@ Phase 3 Browser MCP có authenticated UI evidence trên runtime cô lập, với
 Các kết quả HIL telemetry, SignalR, Dashboard, alert/aggregation và refresh persistence trong báo cáo Sprint 4 là bằng chứng lịch sử đã nghiệm thu; không phải lượt chạy lại trong Sprint 5. Chỉ các kết quả có report và revision cụ thể mới được dùng làm evidence trước khi nộp.
 ## 12. Hạn chế và hướng phát triển
 
-Camera software API và authenticated Browser UI đã chạy trong môi trường cô lập với synthetic provider, nhưng camera vật lý chưa được xác minh. Soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp. Manual irrigation workflow là phần mềm fail-closed nhưng chưa được chấp thuận vận hành thật; trạng thái mơ hồ cần được đối soát thủ công. Automatic irrigation có migration, evaluator, opt-in worker, history API/UI ở chế độ dry-run; mặc định worker tắt, và không có bằng chứng evaluation trên dữ liệu vật lý hoặc actuator. Không hạng mục nào trong số này chứng minh actuator vật lý hoạt động.
+Camera software API và authenticated Browser UI đã chạy trong môi trường cô lập với synthetic provider. Screen Capture demo software được triển khai trong working tree nhưng independent QA/Browser acceptance còn pending; nguồn do người dùng chọn chỉ tạo JPEG demo, không phải ESP32 footage. Physical ESP32-CAM DEFERRED/NOT VERIFIED; serial qua COM4 không có boot confirmation. Soil calibration chưa có ADC samples; WaterTemperature chưa tích hợp. Manual irrigation workflow là phần mềm fail-closed nhưng chưa được chấp thuận vận hành thật; trạng thái mơ hồ cần được đối soát thủ công. Automatic irrigation có migration, evaluator, opt-in worker, history API/UI ở chế độ dry-run; mặc định worker tắt, và không có bằng chứng evaluation trên dữ liệu vật lý hoặc actuator. Phase 5 host tests là fake-based; NVS write failure/reboot và output GPIO thực chưa xác minh. Không hạng mục nào trong số này chứng minh actuator vật lý hoạt động.
 
-Hướng tiếp theo trước ngày nộp: thu ADC mẫu đất khô/ẩm có kiểm soát; xác minh camera phần cứng sau phê duyệt flash riêng; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
+Hướng tiếp theo trước ngày nộp: thu ADC mẫu đất khô/ẩm có kiểm soát; independent QA/Browser acceptance cho Screen Capture demo; xác minh camera phần cứng chỉ nếu được mở lại và có phê duyệt flash riêng; hoàn thiện báo cáo, slide, demo walkthrough và evidence matrix. Chỉ sau review an toàn và phê duyệt riêng mới kiểm thử ESP32-CAM hoặc bench pump/relay. Không áp dụng live migrations không được duyệt.
 ## 13. Kết luận
 
-Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Phase 3 bổ sung authenticated Browser runtime evidence cho phần mềm trên dữ liệu synthetic; không thay thế kiểm thử sensor realtime. Camera software MVP có API và UI evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator có regression evidence nhưng các command flags hiện tắt. Candidate có source và isolated runtime evidence cho automatic evaluation history ở chế độ dry-run; worker mặc định tắt. Soil calibration, camera vật lý, automatic irrigation với sensor thật và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.
+Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Phase 3 bổ sung authenticated Browser runtime evidence cho phần mềm trên dữ liệu synthetic; không thay thế kiểm thử sensor realtime. Camera software MVP có API và UI evidence bằng synthetic provider; Screen Capture là nguồn demo software-only riêng, implementation có trong working tree nhưng independent QA/Browser acceptance đang chờ. Physical ESP32-CAM DEFERRED/NOT VERIFIED. Manual irrigation workflow và safety evaluator có regression evidence nhưng các command flags hiện tắt. Candidate có source và isolated runtime evidence cho automatic evaluation history ở chế độ dry-run; worker mặc định tắt. Soil calibration, camera vật lý, automatic irrigation với sensor thật và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không mô tả Screen Capture là footage ESP32 hoặc pump/relay/automatic watering là chức năng vật lý đã hoàn tất.
 ## 14. Sơ đồ bổ sung theo source tích hợp
 
 ### Bộ sơ đồ SVG đã render
@@ -276,6 +283,7 @@ sequenceDiagram
   participant Registry as Provider registry
   participant Provider as Camera provider (private IP hoặc synthetic)
   participant Store as Private snapshot storage
+  participant Screen as Browser Screen Capture (user-selected)
   User->>FE: Request camera/status/stream/snapshot
   FE->>API: Authenticated request + camera ID
   API->>DB: Check owner scope / enabled state
@@ -288,6 +296,14 @@ sequenceDiagram
     API->>DB: Save snapshot metadata
   end
   API-->>FE: Status, JPEG or stream
+  opt Screen Capture demo — independent software-only path
+    User->>FE: Explicitly select a screen source (getDisplayMedia, no audio)
+    FE->>FE: Preview selected source; capture one JPEG
+    FE->>API: Authenticated JPEG upload for demo snapshot
+    API->>Store: Save uploaded JPEG privately
+    API->>DB: Save snapshot metadata and capture source
+    Note over Screen,API: Not ESP32 footage; does not set camera online status
+  end
   Note over Provider,API: No arbitrary browser-supplied provider URL
 ~~~
 
@@ -397,9 +413,9 @@ flowchart TB
 - [HÌNH 2 — Dashboard telemetry thật; che dữ liệu cá nhân cần thiết]
 - [HÌNH 3 — Sensors history/aggregate]
 - [HÌNH 4 — Alerts list/summary]
-- [HÌNH 5 — Camera UI; gắn nhãn synthetic nếu test provider]
+- [HÌNH 5 — Camera UI; synthetic provider hoặc Browser Screen Capture phải gắn nhãn rõ; không gọi ảnh là ESP32 footage]
 - [HÌNH 6 — Test/CI results]
-- [HÌNH 7 — Camera board/stream thật; chỉ sau hardware verification]
+- [HÌNH 7 — ESP32-CAM board/stream thật; DEFERRED/NOT VERIFIED, chỉ bổ sung sau hardware verification]
 
 ## Tài liệu tham khảo
 

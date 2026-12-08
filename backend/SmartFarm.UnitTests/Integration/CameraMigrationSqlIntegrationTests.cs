@@ -45,7 +45,7 @@ public sealed class CameraMigrationSqlIntegrationTests
 
         Assert.Equal(databaseName, await context.Database.SqlQueryRaw<string>("SELECT DB_NAME() AS [Value]").SingleAsync());
         var applied = await context.Database.GetAppliedMigrationsAsync();
-        Assert.Equal(11, applied.Count());
+        Assert.Equal(12, applied.Count());
         Assert.Contains(applied, migration => migration == CameraMigration);
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.CameraSnapshots', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_Cameras_Devices_AssociatedDeviceId_OwnerId') THEN 1 ELSE 0 END AS bit)"));
@@ -136,8 +136,8 @@ public sealed class CameraMigrationSqlIntegrationTests
         await migrator.MigrateAsync();
 
         var appliedAfterUpgrade = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
-        Assert.Equal(11, appliedAfterUpgrade.Length);
-        Assert.Equal("20261207142449_AddAutomaticIrrigationEvaluationHistory", appliedAfterUpgrade[^1]);
+        Assert.Equal(12, appliedAfterUpgrade.Length);
+        Assert.Equal("20261208082437_AddCameraSnapshotCaptureSource", appliedAfterUpgrade[^1]);
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.IrrigationEvaluationHistory', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN COL_LENGTH(N'dbo.DeviceCommands', N'DispatchAttemptCount') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'DispatchLeaseOwnerId') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'DispatchLeaseUntilUtc') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'ExpiresAtUtc') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'IdempotencyKey') IS NOT NULL AND COL_LENGTH(N'dbo.DeviceCommands', N'IrrigationLogId') IS NOT NULL AND COL_LENGTH(N'dbo.IrrigationLogs', N'DeviceReportedCompleted') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         Assert.Equal(device.DeviceCode, await context.Devices.AsNoTracking().Where(x => x.Id == device.Id).Select(x => x.DeviceCode).SingleAsync());

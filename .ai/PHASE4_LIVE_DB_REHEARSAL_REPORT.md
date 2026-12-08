@@ -92,3 +92,79 @@ Clone sau migration có Users 3, Devices 3, SensorReadings 25,531, DeviceCommand
 | Independent QA do agent khác chạy lại | Chưa được xác nhận trong báo cáo này |
 
 **Kết luận:** `CLONE_REHEARSAL_PASS / LIVE_DB_UNCHANGED`. Backup và clone phải tiếp tục được giữ nguyên. Báo cáo này không xác nhận hoặc cấp phép migration trên `SmartFarmMiniDb`.
+
+# Phase 5 — fresh clone rehearsal from verified backup
+
+**Phase 5 verdict:** `FRESH_CLONE_REHEARSAL_PASS / LIVE_DB_UNCHANGED`
+**Exact source revision:** `1b02a5bc51457c8402d99513e32e46f6ecf044a6` on `integration/deadline-delivery`.
+**Scope:** Restore the previously verified backup to one new clone, apply EF migrations #9–#11 to that clone only, then verify. No source/live DB write.
+
+## Current LocalDB and backup revalidation
+
+The approved named instance remains `(localdb)\MSSQLLocalDB` (LocalDB 17.0.4025.3). Current runtime server identity is `LAPTOP-UKV16E8V\LOCALDB#A799EB4B`; the earlier report recorded another `LOCALDB#...` suffix after a previous instance restart. This is a LocalDB runtime identity change, not a named-instance/database/path mismatch. Exact live source checks passed: `SmartFarmMiniDb` ONLINE, MDF/LDF paths unchanged, 8 history rows through #8, 3 users, 3 devices, 25,531 readings, 5 commands, no open transactions or active source requests.
+
+Existing backup rechecked without creating a new one:
+
+- Path: `C:\Users\Lenovo\SmartFarmMiniDb_Phase4_20261208_a5c59b2c12a84d08a76d070b9cdcd57c.bak`.
+- SHA-256 remains `F68BF7D92FDF682104CE7E29C7AF3ABD2594F2448CED0037700691A9393C93B1`.
+- `RESTORE VERIFYONLY ... WITH CHECKSUM` returned `The backup set on file 1 is valid.` `FILELISTONLY` showed the expected logical names `SmartFarmMiniDb` and `SmartFarmMiniDb_log`.
+
+## Fresh clone restore and baseline guards
+
+Created the unique clone `SmartFarmMiniDb_Phase5Clone_20261208_7c8a4d5392d54d78b9d843a9c8af04d4` with separate files:
+
+- `C:\Users\Lenovo\SmartFarmMiniDb_Phase5Clone_20261208_7c8a4d5392d54d78b9d843a9c8af04d4.mdf`
+- `C:\Users\Lenovo\SmartFarmMiniDb_Phase5Clone_20261208_7c8a4d5392d54d78b9d843a9c8af04d4_log.ldf`
+
+Before restore, terminating PowerShell guards checked the backup hash, disk free space, database-name collision, MDF/LDF path collisions, exact named instance/runtime identity, source DB identity/files/state, source eight-row history and no active source requests/transactions. Restore used the existing backup and explicit `MOVE` targets, with `CHECKSUM, RECOVERY`; it did not use `WITH REPLACE`. SQLCMD returned exit code 0 and `RESTORE DATABASE successfully processed 1818 pages`.
+
+Immediately after restore the clone was ONLINE, had exactly eight history records through #8, and had no `Cameras`, `CameraSnapshots`, or `IrrigationEvaluationHistory` objects or #10 columns. Full bidirectional common-column comparisons between live and fresh clone returned zero differences for `AspNetUsers`, `Devices`, `SensorReadings`, `DeviceCommands`, `RefreshTokens`, `IrrigationRules`, and `IrrigationLogs`. Counts matched: 3 users, 3 devices, 25,531 readings, 5 commands; all five commands remained `START_PUMP`/Pending.
+
+## Source hashes and exact EF update
+
+Migration source hashes from the recorded Phase 4 readiness manifest were rechecked in this worktree and matched:
+
+- #9 `20261205100738_AddCameraMonitoring.cs`: `90602E345EE36E48FFE5A6CD6CE8F9D5644B905804729AD8E92528D948FA3E67`.
+- #10 `20261207120000_AddManualIrrigationSafety.cs`: `187C75574B4245D1A5A57E13B93632493009E0729DFADFADBB7AF86E77EABAC5`.
+- #11 `20261207142449_AddAutomaticIrrigationEvaluationHistory.cs`: `B768BC94A742705AA0CF71B922F0766771102885BA438A8B5FCF94E5985A3CE9`.
+- Existing generated #8→#11 SQL hash remains `2B0C95C46BA4E2731430C920CCE3C0E5EDEF1329E2658855B829DE87912480BB`; it was not used for this run. EF Core used per-operation SQL execution, avoiding the batch-compilation issue documented in the earlier incident chronology.
+
+Immediately before the EF command, a terminating SQL guard rechecked the exact fresh clone name, current LocalDB runtime identity, ONLINE state, MDF/LDF targets, exactly eight history rows ending at #8, absence of #9–#11 artifacts, and no clone writer/transaction. It also checked preconditions for the unique irrigation-rule/session indexes. Guard returned `PHASE5_EF_PREFLIGHT_PASS`.
+
+The command was run from the approved worktree root with an explicit Integrated Security connection override; it did not rely on appsettings or User Secrets:
+
+```powershell
+dotnet ef database update 20261207142449_AddAutomaticIrrigationEvaluationHistory `
+  --project backend/SmartFarm.Infrastructure/SmartFarm.Infrastructure.csproj `
+  --startup-project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj `
+  --context SmartFarmDbContext `
+  --connection "Server=(localdb)\MSSQLLocalDB;Database=SmartFarmMiniDb_Phase5Clone_20261208_7c8a4d5392d54d78b9d843a9c8af04d4;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
+```
+
+EF output applied exactly #9, #10, and #11 and ended with `Done.`; the PowerShell wrapper checks `$LASTEXITCODE` and would throw on a nonzero result. A subsequent explicitly pinned no-op update to #11 printed `No migrations were applied. The database is already up to date.` and `EF_NOOP_EXITCODE=0`.
+
+## Phase 5 post-verification
+
+- Clone history: exactly 11 records, all ProductVersion `10.0.13`; latest is `20261207142449_AddAutomaticIrrigationEvaluationHistory`.
+- EF `migrations list` with the clone-only connection returned all 11 applied migrations. `migrations has-pending-model-changes` returned `No changes have been made to the model since the last migration.`
+- Schema verified: lease and expiry fields/index from #7; Camera/Snapshot tables and owner-scoped constraints from #9; idempotency/manual irrigation columns, defaults, filtered unique indexes and FK from #10; evaluation history, dry-run-only CHECK constraint, restrictive FKs and indexes from #11.
+- Data counts: Users 3, Devices 3, SensorReadings 25,531, DeviceCommands 5, RefreshTokens 50, IrrigationLogs 0, IrrigationEvaluationHistory 0.
+- Full bidirectional common-column `EXCEPT` comparisons for the seven source tables above returned **0 differences** in both directions. Existing five commands remain Pending `START_PUMP`; no lease, idempotency or irrigation-log references were assigned.
+- `DBCC CHECKDB` completed through bounded .NET SqlClient. `DBCC CHECKCONSTRAINTS` returned no violations. No other clone DB locks remained.
+- A first shell-based DBCC invocation did not return through the command-session bridge; the agent stopped only its own read-only session, verified there was no active clone request, then reran bounded DBCC through SqlClient. No migration or database transaction remained active.
+- Final live-only readback still showed 8 history rows, unchanged business counts, the same original MDF/LDF paths, and no #9–#11 objects. The earlier Phase 4 rehearsal clone and all backups were preserved.
+
+## Phase 5 verdict and next approval
+
+| Check | Result |
+|---|---|
+| Existing backup hash/verify | PASS |
+| Strict fresh clone restore/baseline | PASS |
+| EF migrations #9–#11, clone only | PASS |
+| 11 history records/schema/model drift | PASS |
+| DBCC/integrity and no active clone lock | PASS |
+| Business data/command preservation | PASS |
+| Live `SmartFarmMiniDb` modified | NO — unchanged at #8 |
+| Independent QA rerun by another agent | Not claimed by this database agent |
+
+**Final Phase 5 status:** `FRESH_CLONE_REHEARSAL_PASS / LIVE_DB_UNCHANGED`. The existing backup and both rehearsal clones remain preserved. A separate explicit authorization and maintenance window are still required before any migration or history adoption on live `SmartFarmMiniDb`.

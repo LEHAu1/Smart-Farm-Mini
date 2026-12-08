@@ -12,6 +12,7 @@ public interface ICameraService
     Task<bool> DeleteAsync(Guid id, Guid ownerId, CancellationToken cancellationToken = default);
     Task<CameraStatusDto?> CheckStatusAsync(Guid id, Guid ownerId, CancellationToken cancellationToken = default);
     Task<CameraSnapshotDto?> CaptureSnapshotAsync(Guid id, Guid ownerId, CancellationToken cancellationToken = default);
+    Task<CameraSnapshotDto?> UploadSnapshotAsync(Guid id, Guid ownerId, Stream image, long contentLength, string contentType, CancellationToken cancellationToken = default);
     Task<PageResult<CameraSnapshotDto>?> GetSnapshotsAsync(Guid id, Guid ownerId, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
     Task<(CameraSnapshotDto Metadata, string StorageFileName)?> GetSnapshotAsync(Guid id, Guid snapshotId, Guid ownerId, CancellationToken cancellationToken = default);
     Task<Stream> OpenSnapshotAsync(string storageFileName, CancellationToken cancellationToken = default);

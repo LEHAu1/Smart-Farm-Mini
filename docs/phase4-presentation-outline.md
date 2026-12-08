@@ -1,99 +1,96 @@
-# Smart Farm Mini — Dàn ý thuyết trình học thuật
+# Smart Farm Mini — Kịch bản thuyết trình học thuật Phase 4
 
-> Thời lượng mục tiêu: 7 phút. Dàn ý dựa trên `docs/project-report-draft.md`, `docs/demo-submission-checklist.md` và bằng chứng Phase 3. Không điền danh tính sinh viên/trường khi chưa được cung cấp. Không trình bày ảnh synthetic hoặc dry-run như kết quả phần cứng.
+> Bản speaker notes đồng bộ với slide HTML/PDF Phase 4. Tổng thời lượng 7:00. Báo cáo này không có thông tin trường, môn học, giảng viên hoặc sinh viên do chưa được cung cấp. Chỉ dùng kết quả và ảnh theo đúng nhãn evidence bên dưới.
 
-## Slide 1 — Đề tài và mục tiêu (0:30)
+## Slide 1 — Đề tài, mục tiêu (0:30)
 
-- Smart Farm Mini: nền tảng giám sát IoT cho vườn quy mô nhỏ.
-- Mục tiêu: thu thập telemetry, lưu lịch sử, hiển thị realtime, phân quyền người dùng và theo dõi cảnh báo.
-- Điền tên trường, học phần, giảng viên, sinh viên theo mẫu chính thức trước buổi bảo vệ.
+**Hiển thị:** Tên đề tài; các trường `[Trường/Khoa]`, `[Học phần]`, `[Giảng viên]`, `[Sinh viên/MSSV]` để trống đến khi có thông tin chính thức.
 
-**Lời thoại:** “Đề tài tập trung vào một đường giám sát có thể kiểm chứng: thiết bị gửi dữ liệu, backend kiểm tra và lưu dữ liệu, giao diện hiển thị trạng thái cùng lịch sử. Phần điều khiển bơm và relay chưa được nghiệm thu nên không nằm trong kết quả demo.”
+**Lời thoại:** “Smart Farm Mini là hệ thống IoT theo dõi điều kiện môi trường vườn. Đồ án tập trung vào thu thập telemetry, lưu lịch sử, cập nhật giao diện và cảnh báo. Phần bơm và relay vẫn bị khóa, chưa được nghiệm thu vật lý.”
 
-## Slide 2 — Bài toán và phạm vi (0:35)
+## Slide 2 — Vấn đề và phạm vi (0:35)
 
-- Theo dõi nhiệt độ, độ ẩm không khí và trạng thái phao.
-- Phát hiện dữ liệu cũ/thiết bị offline; xem lịch sử, tổng hợp và cảnh báo.
-- SoilMoisture hiện là ADC thô, chưa hiệu chuẩn theo mẫu đất; WaterTemperature chưa tích hợp.
+- Quan sát nhiệt độ, độ ẩm không khí và trạng thái phao.
+- Theo dõi lịch sử, dữ liệu cũ, trạng thái offline và cảnh báo.
+- SoilMoisture chưa hiệu chuẩn bằng mẫu đất; WaterTemperature chưa tích hợp.
 
-**Lời thoại:** “Hệ thống giải quyết việc quan sát điều kiện môi trường và tình trạng kết nối. Phạm vi đã xác minh gồm các cảm biến có bằng chứng HIL trước đây. Độ ẩm đất mới ở mức ADC thô, vì chưa có bộ mẫu khô và ẩm đại diện để xác lập hiệu chuẩn.”
+**Lời thoại:** “Mục tiêu là giúp người dùng quan sát thay đổi môi trường và phát hiện khi thiết bị mất kết nối. Các số liệu HIL của DHT11 và phao có từ checkpoint trước. YL-69 hiện chỉ là số ADC thô; không trình bày thành phần trăm độ ẩm đất.”
 
-## Slide 3 — Kiến trúc hệ thống (0:45)
+## Slide 3 — Kiến trúc (0:45)
 
 - ESP32 → MQTT broker → ASP.NET Core Web API → SQL Server.
-- REST phục vụ truy vấn; SignalR cập nhật client.
-- React/TypeScript cung cấp Dashboard, Sensors, Alerts và các màn hình quản trị.
-- Hiển thị sơ đồ kiến trúc từ draft; phân biệt camera synthetic provider với thiết bị thật.
+- REST truy vấn và SignalR cập nhật client; React/TypeScript hiển thị.
+- Các SVG kiến trúc và ERD ở `docs/phase4-diagrams/`.
 
-**Lời thoại:** “Firmware gửi telemetry lên broker. Web API kiểm tra contract, lưu bản ghi bằng EF Core và cung cấp dữ liệu qua REST; SignalR đẩy các thay đổi tới trình duyệt. Giao diện được triển khai bằng React. Đây là sơ đồ luồng phần mềm; nó không khẳng định toàn bộ thiết bị ngoại vi đã được nghiệm thu.”
+**Lời thoại:** “Thiết bị gửi telemetry qua MQTT. Backend xác thực payload, lưu bản ghi bằng EF Core và cung cấp REST/SignalR cho ứng dụng React. Các sơ đồ mô tả software architecture, không phải sơ đồ wiring. Camera test provider và tưới dry-run cũng không phải bằng chứng phần cứng.”
 
-## Slide 4 — Thiết bị, MQTT và dữ liệu (0:50)
+## Slide 4 — MQTT, sensors và dữ liệu (0:50)
 
 - Topic telemetry: `smartfarm/device/{deviceCode}/telemetry`.
-- Các trường chính gồm message ID, loại cảm biến, giá trị, đơn vị và thời gian UTC.
-- Backend lưu SensorReadings, lọc trùng theo contract và quản lý trạng thái online/offline.
-- MQTT QoS/PUBACK chỉ chứng minh giao nhận ở tầng broker, không chứng minh hoạt động phần cứng.
+- Payload có message ID, sensor type, value, unit và timestamp UTC.
+- QoS 1/PUBACK là xác nhận protocol; không chứng minh UI đã nhận event hoặc bơm đã hoạt động.
+- HIL trước đây ghi nhận DHT11 và chuyển trạng thái phao; Phase 3 browser dùng dữ liệu seed.
 
-**Lời thoại:** “Mỗi thông điệp gắn với mã thiết bị, loại cảm biến và thời gian UTC. Backend chịu trách nhiệm xác thực và lưu dữ liệu. Các checkpoint HIL trước đây đã xác nhận đường telemetry của nhiệt độ, độ ẩm và phao; Phase 3 không kết nối MQTT và không tạo telemetry phần cứng mới.”
+**Lời thoại:** “Mỗi reading có định danh và thời điểm để backend xác thực, chống trùng và lưu lịch sử. HIL trước đó đã kiểm tra telemetry thật của nhiệt độ, độ ẩm và phao. Ảnh dashboard trong Phase 3 được tạo từ fixture; nó chỉ chứng minh cách UI hiển thị dữ liệu tổng hợp, không chứng minh một lượt truyền MQTT mới.”
 
-## Slide 5 — Giao diện và kiểm thử trình duyệt (0:55)
+## Slide 5 — Dashboard, sensors và owner scope (0:55)
 
-- Dashboard: trạng thái thiết bị, reading gần nhất và thời điểm cập nhật.
-- Sensors: lịch sử, biểu đồ và thống kê; WaterLevel trình bày dạng nhị phân.
-- Phase 3 Browser MCP đã kiểm tra đăng ký/đăng nhập, refresh, logout, protected route và owner isolation trên DB disposable.
-- Dữ liệu trong ảnh Phase 3 là **synthetic fixture**, thiết bị hiển thị offline/stale.
+- Phase 3 Browser MCP đã xác nhận register/login, refresh session, logout, protected route.
+- Dashboard, sensor history/chart và owner isolation chạy trên database disposable.
+- Screenshot mang nhãn **SYNTHETIC FIXTURE**; thiết bị hiển thị offline/stale.
 
-**Lời thoại:** “Trong Phase 3, Browser MCP kiểm tra luồng tài khoản, phân quyền và cách giao diện trình bày dữ liệu. Các reading được seed vào database disposable để kiểm tra biểu đồ và persistence, không đi từ cảm biến. Vì vậy ảnh minh họa được ghi nhãn synthetic, còn realtime sensor acceptance dựa trên checkpoint HIL trước đó.”
+**Lời thoại:** “Trong runtime test cô lập, hai tài khoản xác minh phân quyền sở hữu. Dashboard và trang Sensors hiển thị readings được seed để kiểm tra card, biểu đồ, summary và timestamp. Các ảnh có nhãn synthetic và trạng thái offline. Chúng không được dùng như kết quả sensor realtime.”
 
-**Ảnh gợi ý:** [Dashboard synthetic](phase3-evidence/dashboard-synthetic-fixture.jpg), [Sensors synthetic](phase3-evidence/sensors-synthetic-fixture.jpg).
+**Ảnh:** [Dashboard synthetic](phase3-evidence/dashboard-synthetic-fixture.jpg), [Sensors synthetic](phase3-evidence/sensors-synthetic-fixture.jpg).
 
-## Slide 6 — Cảnh báo và phân quyền (0:40)
+## Slide 6 — Alerts và camera (0:40)
 
-- Alerts có trạng thái unresolved/resolved và thao tác xử lý qua giao diện.
-- Phase 3 dùng một cảnh báo synthetic trong fixture, sau đó resolve bằng UI.
-- Kiểm tra truy cập giữa hai tài khoản; dữ liệu của tài khoản khác không được trả về.
+- Alert synthetic được resolve trong giao diện; không phát sinh từ cảm biến thật.
+- Camera UI/backend và snapshot synthetic đã được kiểm tra với **TEST PROVIDER** ở Phase 3.
+- Screen Capture demo là implementation software-only mới trong working tree; independent QA/Browser acceptance còn pending. Người dùng tự chọn nguồn trình duyệt; JPEG upload không phải footage ESP32-CAM và không đổi camera status.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không có serial boot confirmation, không flash, không xác nhận stream vật lý.
 
-**Lời thoại:** “Phần cảnh báo được kiểm tra cả hiển thị và thao tác resolve trong môi trường cô lập. Cảnh báo này được đánh dấu synthetic. Hai tài khoản test cũng được dùng để xác minh giới hạn quyền sở hữu thiết bị và tài nguyên.”
+**Lời thoại:** “Lifecycle cảnh báo được kiểm tra bằng bản ghi test. Camera snapshot lịch sử dùng provider synthetic. Screen Capture là một đường demo riêng do người dùng chọn nguồn trong trình duyệt; nó chỉ tải JPEG demo, không phải ảnh từ ESP32-CAM, và acceptance trên Chrome vẫn chờ QA. Camera vật lý được hoãn: COM4 không có boot confirmation, không flash và không khẳng định có stream.”
 
-## Slide 7 — Camera software và tưới an toàn (0:45)
+## Slide 7 — Irrigation và firmware safety (0:45)
 
-- Camera UI/backend hỗ trợ snapshot/preview với test provider; ảnh và stream một frame là **synthetic**, không phải camera vật lý hay luồng liên tục.
-- Irrigation chỉ trình bày dry-run; không tạo DeviceCommand.
-- `CommandCreationEnabled=false`, `CommandDispatchEnabled=false`; không có thao tác relay/bơm.
-
-**Lời thoại:** “Camera trong ảnh này dùng provider kiểm thử và phải được hiểu là synthetic. Phần tưới chỉ đánh giá rule ở chế độ dry-run; giao diện báo không tạo command. Các cờ tạo và dispatch lệnh vẫn tắt, vì vậy không có yêu cầu nào tới máy bơm.”
-
-**Ảnh gợi ý:** [Camera test provider](phase3-evidence/camera-synthetic-test-provider.jpg), [Irrigation dry-run](phase3-evidence/irrigation-dry-run-only.jpg).
-
-## Slide 8 — Kiểm thử và kết quả (0:50)
-
-- Backend/SQL disposable: 346/346 PASS; kiểm tra upgrade migration #8→#11 trên fixture.
-- Frontend: 146/146 PASS; typecheck/build PASS.
-- Firmware telemetry: PlatformIO build-only PASS; không flash.
-- Live database không được kiểm tra/di trú trong Phase 3.
-
-**Lời thoại:** “Bộ regression backend cùng SQL fixture đạt 346 trên 346; frontend đạt 146 trên 146, typecheck và build cũng đạt. Upgrade migration được chạy trong fixture disposable có dữ liệu kiểm tra bảo toàn. Không dùng kết quả này để kết luận database dùng chung đã được di trú. Firmware chỉ được build, không nạp lên board.”
-
-## Slide 9 — Giới hạn, demo dự phòng và hướng tiếp theo (1:10)
-
-- Camera vật lý chưa xác minh; soil calibration còn thiếu tối thiểu 30 mẫu khô và 30 mẫu đất ẩm ổn định.
-- WaterTemperature chưa tích hợp; host executable test cho actuator safety core chưa chạy; GPIO adapter/command integration còn thiếu.
-- Live DB activation chưa kiểm tra trong Phase 3.
+- Automatic irrigation được trình bày ở chế độ dry-run; không tạo command.
+- Firmware command intake/GPIO output còn compile-time disabled.
+- Host test dùng fake output/storage; chưa chứng minh NVS power-loss, relay polarity hoặc nước chảy.
 - `ACTUATOR_CONTROL: NO-GO`.
-- Nếu broker/ESP32 không sẵn sàng: dùng ảnh Phase 3 có nhãn synthetic/dry-run; trình bày kiến trúc, API/test results và HIL lịch sử như các checkpoint riêng. Không gọi fixture là dữ liệu live.
 
-**Lời thoại:** “Các giới hạn chính là camera vật lý chưa thử, YL-69 chưa hiệu chuẩn, và phần điều khiển vật lý chưa đủ adapter cùng kiểm thử an toàn. Nếu kết nối tại buổi demo gặp sự cố, tôi sẽ dùng screenshot fixture đã ghi nhãn, giải thích đây là bằng chứng UI/software, rồi trình bày riêng kết quả HIL trước đây. Không tạo dữ liệu giả làm telemetry live và không bật bơm hoặc relay. Kết luận là hệ thống có thể trình diễn monitoring phần mềm có điều kiện; actuator vẫn NO-GO.”
+**Lời thoại:** “Irrigation evaluation chỉ tạo history dry-run, không đưa command tới thiết bị. Firmware safety tests dùng fake output và storage để kiểm tra logic, kể cả trạng thái STOP sau mô phỏng reboot. Điều đó chưa xác minh NVS trên board hoặc relay thật. Vì vậy không nối bơm và không bật điều khiển.”
 
-## Lộ trình demo trực tiếp — dự phòng
+## Slide 8 — Kiểm thử và migration rehearsal (0:50)
 
-1. Kiểm tra health/backend identity và các cờ điều khiển trước khi mở giao diện.
-2. Nếu ESP32 online, quan sát một chu kỳ telemetry tự nhiên và đối chiếu timestamp qua UI/API/SQL chỉ trong môi trường đã được phép.
-3. Nếu broker hoặc thiết bị offline, chuyển sang slide 5–7 và dùng bốn ảnh synthetic/dry-run ở trên; giữ nguyên nhãn trong khung hình và lời nói.
-4. Trình bày test summary và giới hạn. Không publish MQTT command, không flash thiết bị trong lúc demo, không thao tác relay/bơm.
+- Phase 3 baseline: Backend/SQL fixture 346/346; Frontend 146/146, typecheck/build PASS.
+- Phase 4 focused tests: MQTT publisher 6/6; host 16 safety routines và 31 protocol assertions; PlatformIO telemetry/camera build-only PASS. Screen Capture mới chưa được tính là Browser PASS.
+- Phase 5 dirty delta (HEAD `1b02a5b` + 5 firmware paths): Backend SQL opt-in 347/347; host 17 safety routines + 31 protocol assertions; final PlatformIO build PASS. Independent QA rerun đang chờ.
+- Clone rehearsal có 11 migration records; `SmartFarmMiniDb` còn 8, không chạy migration live.
+- Các số liệu được scope theo revision; Phase 5 independent QA chưa hoàn tất.
 
-## Ghi chú trước khi nộp
+**Lời thoại:** “Các kết quả được tách theo phạm vi và revision. Phase 3 có regression backend/frontend và Browser fixture. Phase 4 có publisher tests, host fake tests và hai firmware build không upload. Trên delta firmware Phase 5, Backend SQL opt-in suite đạt 347 trên 347, host assertions và PlatformIO build cũng đạt; QA độc lập đang rerun. Migration #9 đến #11 chỉ rehearsal trên clone; live database vẫn ở tám history records.”
 
-- Điền thông tin học thuật và trích dẫn theo yêu cầu trường; hiện chưa có dữ liệu để điền.
-- Render Mermaid và kiểm tra slide/PDF trên template chính thức.
-- Gắn revision, môi trường và ngày cho từng evidence; không gộp kết quả Phase 3 synthetic với HIL lịch sử.
-- Chỉ thêm sơ đồ dây thực tế sau khi pinout/wiring được xác minh; không vẽ relay/pump như đã tích hợp.
+## Slide 9 — Kết luận, giới hạn, demo dự phòng (1:10)
+
+- Soil calibration: cần tối thiểu 30 mẫu đất khô và 30 mẫu đất ẩm ổn định.
+- Physical ESP32-CAM/continuous stream: DEFERRED / NOT VERIFIED. Screen Capture có thể là demo thay thế software-only sau Browser QA, nhưng không phải ESP32 footage/status. Live migration chưa áp dụng.
+- NVS write-failure/reboot thật, relay/wiring/polarity chưa được xác minh trên board; firmware outputs vẫn disabled, actuator NO-GO.
+- Nếu broker hoặc board offline: dùng ảnh Phase 3 đã ghi rõ synthetic/dry-run hoặc Screen Capture software demo chỉ sau Browser QA; không gọi nguồn browser là ESP32 footage và trình bày HIL lịch sử riêng, không gọi fixture là live.
+
+**Lời thoại:** “Kết quả đạt được là nền tảng monitoring, kiểm thử software và rehearsal trên database clone. Những phần còn thiếu gồm mẫu hiệu chuẩn soil, xác minh camera vật lý và acceptance an toàn cho actuator. Nếu thiết bị hoặc broker không sẵn sàng, tôi chuyển sang ảnh synthetic đã gắn nhãn, giải thích đây là UI evidence và trình bày HIL ở checkpoint trước như một bằng chứng riêng. Không gửi MQTT command, không flash hoặc bật bơm trong buổi trình bày.”
+
+## Backup demo checklist
+
+1. Trước demo, kiểm tra branch/build/runtime đúng revision và health chỉ trên môi trường đã được phép; command creation/dispatch phải false.
+2. Nếu thiết bị online, chỉ quan sát telemetry tự nhiên; đối chiếu Serial, backend, SQL và Dashboard trong môi trường được phép.
+3. Nếu broker/ESP32 offline, dùng dashboard, sensors, camera synthetic hoặc Screen Capture software-only (chỉ sau khi QA xác nhận), cùng irrigation dry-run screenshots; đọc nguyên nhãn synthetic/test/dry-run và nói rõ Screen Capture không phải camera phần cứng.
+4. Trình bày test results theo scope và nêu giới hạn. Không seed shared/live DB, publish command, flash board hoặc điều khiển relay/bơm.
+
+## Tài liệu trình bày đã có
+
+- Slide HTML có điều hướng và speaker notes: `docs/phase4-presentation.html`.
+- PDF 9 trang đã render: `output/pdf/SmartFarmMini_Phase4_Presentation_FINAL.pdf`.
+- SVG diagrams: `docs/phase4-diagrams/`; requirement/evidence matrix: `docs/phase4-evidence-traceability.md`.
+- Source bản nháp: `docs/project-report-draft.md`; checklist: `docs/demo-submission-checklist.md`.
+- Không sửa HTML/PDF đã xác minh trong lần đồng bộ này. Cập nhật PDF chỉ sau khi có evidence mới và cần giữ file cũ làm bản archive.

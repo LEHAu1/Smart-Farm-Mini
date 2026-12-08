@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
+using StbImageNext;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.Services;
 
@@ -38,16 +39,18 @@ public sealed class PrivateCameraSnapshotStore : ICameraSnapshotStore
         {
             var count = await content.ReadAsync(chunk, cancellationToken);
             if (count == 0) break;
-            if (buffer.Length + count > _maxImageBytes) throw new CameraProviderException("Camera image exceeds the configured size limit.");
+            if (buffer.Length + count > _maxImageBytes)
+                throw new CameraImageRejectedException("CAMERA_IMAGE_TOO_LARGE", "Image exceeds the configured size limit.", 413);
             await buffer.WriteAsync(chunk.AsMemory(0, count), cancellationToken);
         }
         var bytes = buffer.ToArray();
-        if (bytes.Length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 || bytes[^2] != 0xFF || bytes[^1] != 0xD9)
-            throw new CameraProviderException("Camera returned invalid JPEG content.");
 
         await _writeGate.WaitAsync(cancellationToken);
         try
         {
+            // Keep the full pixel decode under the singleton store gate so concurrent
+            // authenticated uploads cannot multiply peak decoder memory without bound.
+            JpegImageValidator.ValidateAndDecode(bytes);
             Directory.CreateDirectory(_root);
             var currentBytes = Directory.EnumerateFiles(_root, "*.jpg", SearchOption.TopDirectoryOnly)
                 .Sum(path => new FileInfo(path).Length);
@@ -93,4 +96,76 @@ public sealed class PrivateCameraSnapshotStore : ICameraSnapshotStore
         if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _) || Path.GetExtension(fileName) != ".jpg" || Path.GetFileName(fileName) != fileName)
             throw new FileNotFoundException("Snapshot not found.");
     }
+}
+
+internal static class JpegImageValidator
+{
+    private const int MaxDimension = 8192;
+    private const long MaxPixels = 40_000_000;
+
+    public static void ValidateAndDecode(byte[] bytes)
+    {
+        if (bytes.Length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 || bytes[^2] != 0xFF || bytes[^1] != 0xD9)
+            Reject("JPEG markers are invalid.");
+
+        var index = 2;
+        var dimensionsFound = false;
+        var scanFound = false;
+        var scanDataStart = -1;
+        var expectedWidth = 0;
+        var expectedHeight = 0;
+        while (index < bytes.Length - 2)
+        {
+            if (bytes[index] != 0xFF) Reject("JPEG segment structure is invalid.");
+            while (index < bytes.Length && bytes[index] == 0xFF) index++;
+            if (index >= bytes.Length) Reject("JPEG segment structure is incomplete.");
+            var marker = bytes[index++];
+
+            if (marker is 0xD8 or 0xD9 or 0x01 or >= 0xD0 and <= 0xD7) continue;
+            if (index + 2 > bytes.Length) Reject("JPEG segment length is missing.");
+            var segmentLength = (bytes[index] << 8) | bytes[index + 1];
+            if (segmentLength < 2 || index + segmentLength > bytes.Length) Reject("JPEG segment length is invalid.");
+
+            if (IsStartOfFrame(marker))
+            {
+                if (segmentLength < 8) Reject("JPEG frame header is too short.");
+                var height = (bytes[index + 3] << 8) | bytes[index + 4];
+                var width = (bytes[index + 5] << 8) | bytes[index + 6];
+                if (width <= 0 || height <= 0 || width > MaxDimension || height > MaxDimension || (long)width * height > MaxPixels)
+                    Reject("JPEG dimensions exceed the supported safety limit.");
+                expectedWidth = width;
+                expectedHeight = height;
+                dimensionsFound = true;
+            }
+            if (marker == 0xDA)
+            {
+                scanFound = true;
+                scanDataStart = index + segmentLength;
+                break;
+            }
+            index += segmentLength;
+        }
+
+        if (!dimensionsFound || !scanFound || scanDataStart < 0 || scanDataStart >= bytes.Length - 2)
+            Reject("JPEG frame or entropy-coded image data is missing.");
+
+        try
+        {
+            // Decode to one grayscale byte per pixel. Dimension checks above run first to
+            // keep decoder allocation bounded for hostile or malformed inputs.
+            var decoded = ImageResult.FromMemory(bytes, ColorComponents.Grey);
+            if (decoded.Width != expectedWidth || decoded.Height != expectedHeight ||
+                decoded.Data.Length != (long)decoded.Width * decoded.Height)
+                Reject("JPEG pixel data could not be decoded.");
+        }
+        catch (CameraImageRejectedException) { throw; }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            throw new CameraImageRejectedException("CAMERA_INVALID_IMAGE", "JPEG pixel data could not be decoded.", 400);
+        }
+    }
+
+    private static bool IsStartOfFrame(byte marker) => marker is >= 0xC0 and <= 0xC3 or >= 0xC5 and <= 0xC7 or >= 0xC9 and <= 0xCB or >= 0xCD and <= 0xCF;
+
+    private static void Reject(string message) => throw new CameraImageRejectedException("CAMERA_INVALID_IMAGE", message, 400);
 }

@@ -1,5 +1,12 @@
 # Smart Farm Mini — Backlog hiện tại
 
+## Cập nhật camera demo — 08/12/2026
+
+- Screen Capture demo component/test có trong working tree: nguồn browser được người dùng chọn tường minh; preview và một JPEG upload chỉ là demo software-only. Không gọi đây là camera stream, ESP32-CAM footage, sensor capture hoặc online-status signal.
+- Independent QA và Browser MCP acceptance: **PENDING**. Cần kiểm tra permission accept/cancel, preview, capture/upload, stop/track cleanup, lỗi upload và label trước khi dùng trong buổi demo.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không boot confirmation, không flash, không xác nhận physical snapshot/stream. Screen Capture có thể thay thế phần demo UI software sau khi QA PASS, không đóng gate hardware.
+- ACTUATOR_CONTROL: **NO-GO**.
+
 **Cập nhật:** 05/12/2026
 **Nhánh làm việc:** `feature/camera-monitoring`
 **Baseline:** `develop` tại `f746c060fb6959928c0d2f09130ff94d5ac16d57` (PR #63 đã merge).

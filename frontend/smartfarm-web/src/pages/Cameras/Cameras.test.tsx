@@ -5,12 +5,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CamerasPage from './index';
 import CameraDetailPage from './CameraDetail';
 
-const { apiGet, list, providers, get, getStatus, create, update, disable, captureSnapshot, listSnapshots, getSnapshot } = vi.hoisted(() => ({
-  apiGet: vi.fn(), list: vi.fn(), providers: vi.fn(), get: vi.fn(), getStatus: vi.fn(), create: vi.fn(), update: vi.fn(), disable: vi.fn(), captureSnapshot: vi.fn(), listSnapshots: vi.fn(), getSnapshot: vi.fn(),
+const { apiGet, list, providers, get, getStatus, create, update, disable, captureSnapshot, uploadScreenCapture, listSnapshots, getSnapshot } = vi.hoisted(() => ({
+  apiGet: vi.fn(), list: vi.fn(), providers: vi.fn(), get: vi.fn(), getStatus: vi.fn(), create: vi.fn(), update: vi.fn(), disable: vi.fn(), captureSnapshot: vi.fn(), uploadScreenCapture: vi.fn(), listSnapshots: vi.fn(), getSnapshot: vi.fn(),
 }));
 
 vi.mock('../../services/api-client', () => ({ apiClient: { get: apiGet } }));
-vi.mock('../../services/camera-service', () => ({ cameraService: { list, providers, get, getStatus, create, update, disable, captureSnapshot, listSnapshots, getSnapshot } }));
+vi.mock('../../services/camera-service', () => ({ cameraService: { list, providers, get, getStatus, create, update, disable, captureSnapshot, uploadScreenCapture, listSnapshots, getSnapshot } }));
 vi.mock('../../contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'vi', t: (_key: string, fallback: string) => fallback }) }));
 
 const page = (items: unknown[] = [], totalCount = items.length) => ({ items, totalCount, pageIndex: 1, pageSize: 20, totalPages: Math.ceil(totalCount / 20), hasPreviousPage: false, hasNextPage: totalCount > 20 });
@@ -79,6 +79,27 @@ describe('camera detail and snapshots', () => {
     expect(await screen.findByText('Camera nhà kính')).toBeTruthy();
     expect(screen.getByText('Không có luồng trực tiếp')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Chụp ảnh' })).toHaveProperty('disabled', true);
+  });
+
+  it('keeps the server camera status offline while switching to the separate screen-share demo source', async () => {
+    getStatus.mockResolvedValue({ cameraId: 'cam-1', connectionStatus: 'Offline' });
+    renderDetail();
+    expect(await screen.findByText('Camera nhà kính')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ màn hình (demo)' }));
+    expect(screen.getByText('Ngoại tuyến')).toBeTruthy();
+    expect(screen.getByText('Nguồn chia sẻ màn hình — Chế độ demo')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Camera ESP32-CAM' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('blocks screen capture selection when the camera record is disabled and explains why', async () => {
+    get.mockResolvedValue({ ...camera, isEnabled: false });
+    getStatus.mockResolvedValue({ cameraId: 'cam-1', connectionStatus: 'Disabled' });
+    renderDetail();
+    expect(await screen.findByText('Camera nhà kính')).toBeTruthy();
+    const demoSource = screen.getByRole('button', { name: 'Chia sẻ màn hình (demo)' });
+    expect(demoSource).toHaveProperty('disabled', true);
+    expect(screen.getByRole('note').textContent).toContain('Bản ghi camera đang tắt');
+    expect(screen.queryByRole('region', { name: 'Chụp màn hình demo' })).toBeNull();
   });
 
   it('labels synthetic detail images as test data only', async () => {
