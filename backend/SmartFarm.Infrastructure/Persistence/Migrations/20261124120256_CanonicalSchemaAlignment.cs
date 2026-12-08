@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -35,19 +35,23 @@ namespace SmartFarm.Infrastructure.Persistence.Migrations
                 name: "CK_IrrigRules_MaxDuration",
                 table: "IrrigationRules");
 
-            migrationBuilder.Sql("""
-                IF COL_LENGTH(N'dbo.Devices', N'DeletedAtUtc') IS NULL
-                    ALTER TABLE [dbo].[Devices] ADD [DeletedAtUtc] datetimeoffset NULL;
+            migrationBuilder.AddColumn<DateTimeOffset>(
+                name: "DeletedAtUtc",
+                table: "Devices",
+                type: "datetimeoffset",
+                nullable: true);
 
-                IF COL_LENGTH(N'dbo.Devices', N'IsDeleted') IS NULL
-                    ALTER TABLE [dbo].[Devices] ADD [IsDeleted] bit NOT NULL CONSTRAINT [DF_Devices_IsDeleted] DEFAULT 0;
-                """);
+            migrationBuilder.AddColumn<bool>(
+                name: "IsDeleted",
+                table: "Devices",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
 
             migrationBuilder.AddCheckConstraint(
                 name: "CK_SensorAgg_SampleCount",
                 table: "SensorReadingAggregates",
                 sql: "[SampleCount] > 0");
-                
 
             migrationBuilder.AddCheckConstraint(
                 name: "CK_SensorAgg_SensorType",

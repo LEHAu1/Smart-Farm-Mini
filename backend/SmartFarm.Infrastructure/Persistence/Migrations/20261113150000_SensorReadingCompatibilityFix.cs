@@ -8,26 +8,35 @@ public partial class SensorReadingCompatibilityFix : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.Sql("""
-            IF COL_LENGTH(N'dbo.SensorReadings', N'MessageId') IS NULL
-                ALTER TABLE [dbo].[SensorReadings] ADD [MessageId] uniqueidentifier NULL;
+        migrationBuilder.AddColumn<Guid>(
+            name: "MessageId",
+            table: "SensorReadings",
+            type: "uniqueidentifier",
+            nullable: true);
 
-            IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_SensorReadings_Devices_DeviceId')
-                ALTER TABLE [dbo].[SensorReadings] DROP CONSTRAINT [FK_SensorReadings_Devices_DeviceId];
+        migrationBuilder.DropForeignKey(
+            name: "FK_SensorReadings_Devices_DeviceId",
+            table: "SensorReadings");
 
-            IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_SensorReadings_Devices_DeviceId')
-                ALTER TABLE [dbo].[SensorReadings] ADD CONSTRAINT [FK_SensorReadings_Devices_DeviceId]
-                    FOREIGN KEY ([DeviceId]) REFERENCES [dbo].[Devices] ([Id]) ON DELETE NO ACTION;
+        migrationBuilder.AddForeignKey(
+            name: "FK_SensorReadings_Devices_DeviceId",
+            table: "SensorReadings",
+            column: "DeviceId",
+            principalTable: "Devices",
+            principalColumn: "Id",
+            onDelete: ReferentialAction.Restrict);
 
-            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_SensorReadings_MessageId_SensorType' AND object_id = OBJECT_ID(N'[dbo].[SensorReadings]'))
-                CREATE UNIQUE NONCLUSTERED INDEX [IX_SensorReadings_MessageId_SensorType]
-                    ON [dbo].[SensorReadings] ([MessageId], [SensorType])
-                    WHERE [MessageId] IS NOT NULL;
+        migrationBuilder.CreateIndex(
+            name: "IX_SensorReadings_MessageId_SensorType",
+            table: "SensorReadings",
+            columns: new[] { "MessageId", "SensorType" },
+            unique: true,
+            filter: "[MessageId] IS NOT NULL");
 
-            IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_SensorReadings_ReceivedAfterRecorded')
-                ALTER TABLE [dbo].[SensorReadings] ADD CONSTRAINT [CK_SensorReadings_ReceivedAfterRecorded]
-                    CHECK ([ReceivedAtUtc] >= [RecordedAtUtc]);
-            """);
+        migrationBuilder.AddCheckConstraint(
+            name: "CK_SensorReadings_ReceivedAfterRecorded",
+            table: "SensorReadings",
+            sql: "[ReceivedAtUtc] >= [RecordedAtUtc]");
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)

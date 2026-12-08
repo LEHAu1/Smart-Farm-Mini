@@ -48,6 +48,9 @@ namespace SmartFarm.Infrastructure.Mqtt
             if (string.IsNullOrWhiteSpace(_settings.Host) || _settings.Port is < 1 or > 65535)
                 throw new InvalidOperationException("MQTT host and port configuration is invalid.");
 
+            if (string.IsNullOrWhiteSpace(_settings.Username) || string.IsNullOrWhiteSpace(_settings.Password))
+                throw new InvalidOperationException("MQTT requires broker credentials when enabled.");
+
             _disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _telemetrySubscriptionGranted = false;
             _telemetrySubscriptionResult = null;
