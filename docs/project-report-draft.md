@@ -1,6 +1,6 @@
 # BÁO CÁO ĐỒ ÁN — SMART FARM MINI
 
-> **Bản nháp học thuật — cập nhật 07/12/2026.** Tổng hợp từ source candidate `9ce4b73` và bằng chứng được ghi riêng theo phạm vi. Thay các trường [ ... ] theo mẫu trường và bổ sung ảnh thật trước khi nộp. Chức năng thiết kế nhưng chưa được kiểm chứng phần cứng được ghi rõ là chưa xác minh.
+> **Bản nháp học thuật — cập nhật 08/12/2026.** Tổng hợp từ source ở nhánh `integration/deadline-delivery` (baseline `febbf657`, kèm các thay đổi Phase 4 chưa commit tại thời điểm soạn) và bằng chứng được ghi riêng theo phạm vi. Thay các trường [ ... ] theo mẫu trường và bổ sung ảnh thật trước khi nộp. Chức năng thiết kế nhưng chưa được kiểm chứng phần cứng được ghi rõ là chưa xác minh.
 
 **Trường/Khoa:** [Tên trường/khoa]
 **Học phần:** [Tên học phần]
@@ -84,6 +84,8 @@ Backend chia thành SmartFarm.Domain, SmartFarm.Application, SmartFarm.Infrastru
 
 ## 5. Cơ sở dữ liệu
 
+EF Core migrations mô tả các bước cập nhật schema và cần được đối chiếu với database lineage trước khi áp dụng [2].
+
 SmartFarmDbContext ánh xạ Identity và các nhóm: RefreshTokens, Devices, SensorReadings, SensorReadingAggregates, IrrigationRules, IrrigationLogs, Alerts, DeviceCommands, SystemLogs, Cameras, CameraSnapshots.
 
 | Nhóm | Vai trò |
@@ -115,11 +117,11 @@ ERD trên là khái quát; đối chiếu cuối cần dùng migration và Model
 
 Nhóm API tiêu biểu: /api/Auth/*, /api/Devices, /api/devices/{id}/sensors/latest|history|aggregates, /api/alerts, /api/devices/{id}/irrigation-rules, /api/devices/{id}/irrigation-evaluations?pageNumber=1&pageSize=20, /api/irrigation-logs, /api/devices/{id}/commands, /api/cameras. Evaluation history là endpoint owner-scoped, phân trang (page size tối đa 100). Chi tiết request/response xem docs/frontend-api-mapping.md.
 
-SignalR đẩy telemetry/status về client. Dashboard đã được HIL xác nhận cập nhật không reload ở checkpoint trước. Không dùng MQTT PUBACK làm bằng chứng UI nhận dữ liệu hay actuator đã hoàn thành.
+SignalR đẩy telemetry/status về client; cơ chế này hỗ trợ server đẩy dữ liệu realtime tới ứng dụng web [3]. Dashboard đã được HIL xác nhận cập nhật không reload ở checkpoint trước. Không dùng MQTT PUBACK làm bằng chứng UI nhận dữ liệu hay actuator đã hoàn thành.
 
 ## 7. MQTT và telemetry
 
-Telemetry topic: smartfarm/device/{deviceCode}/telemetry. Mẫu gồm messageId, sensorType, value, unit, recordedAtUtc. Broker authentication/ACL được cấu hình ngoài source. QoS 1 xác nhận giao nhận broker-level, không xác nhận hành động vật lý.
+Telemetry topic: smartfarm/device/{deviceCode}/telemetry. Mẫu gồm messageId, sensorType, value, unit, recordedAtUtc. Broker authentication/ACL được cấu hình ngoài source. MQTT QoS 1 là cơ chế giao nhận “at least once” và PUBACK xác nhận protocol receipt; điều đó không xác nhận hành động vật lý [1].
 
 Development HIL trước đây xác minh luồng ESP32 → EMQX → backend → SQL → Dashboard. MQTT command/ACK contract tồn tại trong source nhưng điều khiển vật lý hiện NO-GO.
 
@@ -132,7 +134,7 @@ Theo firmware/esp32-controller/README.md, demo gồm ESP32 DevKit V1, DHT11, YL-
 | AirTemperature (DHT11) | Telemetry/persistence/dashboard được HIL xác minh trong checkpoint trước. |
 | AirHumidity (DHT11) | Telemetry/persistence/dashboard được HIL xác minh trong checkpoint trước. |
 | WaterLevel (float switch) | Nhị phân 0/100; HIL transition PASS có điều kiện; không phải phần trăm liên tục. |
-| SoilMoisture (YL-69) | Raw ADC/diagnostic; chưa có mốc đất khô/ẩm để xác minh calibration. |
+| SoilMoisture (YL-69) | Raw ADC trên GPIO34 (ADC1); chưa có mốc đất khô/ẩm để xác minh calibration. GPIO34 thuộc nhóm chỉ-input trên ESP32 [4]. |
 | WaterTemperature | Chưa có DS18B20 trong sơ đồ demo hiện tại. |
 
 ESP32-CAM reference hướng tới AI Thinker/OV2640, health, authenticated JPEG snapshot và bounded MJPEG. PlatformIO build PASS không chứng minh board/stream thật. Bearer token đi qua HTTP nên chỉ dùng LAN cô lập tin cậy; không mở port ra Internet.
@@ -163,6 +165,15 @@ Các bài test dùng fake publisher và fixture cô lập. Không publish MQTT, 
 - Isolated hosted runtime: exact DB `SmartFarmPhase2Runtime_20261207_A4B8C2`, 11 migration records, DB Ready, MQTT Disabled, command creation/dispatch false, ACK filter blank. API acceptance ghi nhận 4 test users, 2 devices, 1 rule, 6 dry-run evaluations, 0 commands, 0 sensor readings, 1 synthetic camera/snapshot. Cả 6 evaluations đều `IsDryRun=1, CommandCreated=0`. Auth/register-login-me, ownership denial, sensors/alerts empty-state, dashboard, rule/history/pagination, manual/pump rejection (409), camera synthetic snapshot/JPEG/MJPEG đều được smoke-test.
 - Worker được bật riêng trong Testing runtime với `DryRun=true`; đây không phải Development default hay real telemetry acceptance. Appsettings mặc định evaluation OFF. Dry-run worker chỉ persist evaluation history, không tạo command.
 
+### Phase 4 — firmware safety, build và DB clone rehearsal (08/12/2026)
+
+- Backend focused MQTT publisher tests: **6/6 PASS**; payload được chuẩn hóa UTC và có `expiresAtUtc`.
+- Native host tests trên final source: **16 actuator-safety test routines** và **31 protocol assertions**, mỗi executable được chạy bởi coordinator và rerun độc lập bởi QA; tất cả exit code 0. PlatformIO `esp32dev` build-only: **PASS**. Có cảnh báo C4996 `strcpy` trong test fixture; không flash ESP32 và không kết nối broker.
+- Firmware command path và GPIO output giữ compile-time disabled. STOP watermark/untrusted-UTC latch được đưa vào NVS ledger; host fake mô phỏng reboot và từ chối queued START cũ. NVS power-loss thật chưa thử; blob NVS định dạng cũ fail-closed và cần quy trình phục hồi trước mọi build cho phép command. Wiring/polarity/sensor interlock chưa xác minh, nên ACTUATOR_CONTROL vẫn NO-GO.
+- Live `SmartFarmMiniDb` chỉ được đọc: vẫn có 8 migration records, 3 users, 3 devices, 25.531 readings, 5 `START_PUMP` Pending. Backup COPY_ONLY/CHECKSUM đã `RESTORE VERIFYONLY`; bản clone riêng được rehearsal đến 11/11 migrations, đối chiếu dữ liệu nghiệp vụ không khác. Không chạy migration hoặc ghi dữ liệu lên live DB.
+- Camera COM4 được operator nhận diện là ESP32-CAM; sau thao tác RESET, mở COM4 bị Windows từ chối quyền truy cập. Không có serial boot line được xác minh, không flash. Browser MCP không được sử dụng trong Phase 4; các kết quả Browser ở phần trên là evidence của Phase 3.
+- Báo cáo chi tiết: `.ai/PHASE4_HOST_CPP_TEST_REPORT.md` và `.ai/PHASE4_LIVE_DB_REHEARSAL_REPORT.md`. Cả hai database rehearsal artifacts được giữ lại; live migration cần phê duyệt riêng.
+
 ### Bằng chứng nền trước candidate hiện tại (không phải regression trên `9ce4b73`)
 
 - Backend trên nhánh `integration/deadline-delivery`, code revision `fbec1fe`: **311 passed, 22 skipped, 0 failed**. Các test SQL opt-in bị skip trong full suite tiêu chuẩn.
@@ -187,6 +198,19 @@ Hướng tiếp theo trước ngày nộp: thu ADC mẫu đất khô/ẩm có ki
 
 Smart Farm Mini có nền tảng telemetry monitoring, lưu trữ lịch sử, dashboard realtime và cảnh báo đã được kiểm thử/vận hành trong các checkpoint trước. Phase 3 bổ sung authenticated Browser runtime evidence cho phần mềm trên dữ liệu synthetic; không thay thế kiểm thử sensor realtime. Camera software MVP có API và UI evidence bằng synthetic provider. Manual irrigation workflow và safety evaluator có regression evidence nhưng các command flags hiện tắt. Candidate có source và isolated runtime evidence cho automatic evaluation history ở chế độ dry-run; worker mặc định tắt. Soil calibration, camera vật lý, automatic irrigation với sensor thật và actuator operation chưa xác minh. Vì vậy bản demo hiện có thể trình diễn telemetry/software có điều kiện; không được mô tả pump/relay hoặc automatic watering là chức năng vật lý đã hoàn tất.
 ## 14. Sơ đồ bổ sung theo source tích hợp
+
+### Bộ sơ đồ SVG đã render
+
+Các tệp SVG độc lập bên dưới có thể chèn trực tiếp vào DOCX/PDF và phóng to không vỡ nét. Đây là sơ đồ kiến trúc phần mềm, không phải wiring diagram phần cứng.
+
+- [Kiến trúc hệ thống](phase4-diagrams/architecture.svg)
+- [ERD khái quát](phase4-diagrams/erd.svg)
+- [Trình tự MQTT telemetry](phase4-diagrams/mqtt-telemetry-sequence.svg)
+- [Trình tự yêu cầu camera](phase4-diagrams/camera-sequence.svg)
+- [State machine an toàn tưới](phase4-diagrams/irrigation-safety-state.svg)
+- [Luồng automatic irrigation dry-run](phase4-diagrams/automatic-irrigation-dry-run.svg)
+
+Traceability chi tiết giữa yêu cầu, implementation, evidence và giới hạn nằm trong [Phase 4 Requirement and Evidence Traceability](phase4-evidence-traceability.md). Phase 4 host tests, PlatformIO build và clone rehearsal được tổng hợp trong `.ai/PHASE4_HOST_CPP_TEST_REPORT.md` và `.ai/PHASE4_LIVE_DB_REHEARSAL_REPORT.md`; chúng không phải kiểm chứng phần cứng. Clone đã đạt 11 migration records; `SmartFarmMiniDb` vẫn ở migration #8 và chưa được thay đổi.
 
 Các sơ đồ dưới đây mô tả software path hiện có. Camera provider có thể synthetic; phần actuator/automatic evaluation chưa được xác minh vật lý. Sơ đồ không hàm ý các cờ điều khiển đang bật.
 
@@ -376,3 +400,12 @@ flowchart TB
 - [HÌNH 5 — Camera UI; gắn nhãn synthetic nếu test provider]
 - [HÌNH 6 — Test/CI results]
 - [HÌNH 7 — Camera board/stream thật; chỉ sau hardware verification]
+
+## Tài liệu tham khảo
+
+1. OASIS. *MQTT Version 3.1.1*, mục 3.3.4 và 4.3.2 về PUBLISH QoS 1/PUBACK. https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
+2. Microsoft Learn. *Migrations Overview - EF Core*. https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/
+3. Microsoft Learn. *Overview of ASP.NET Core SignalR*. https://learn.microsoft.com/en-us/aspnet/core/signalr/introduction
+4. Espressif Systems. *GPIO & RTC GPIO - ESP32* và *Analog to Digital Converter (ADC) - ESP32*. https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html ; https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/adc.html
+
+Ngày truy cập tài liệu trực tuyến: 08/12/2026. Yêu cầu định dạng trích dẫn cụ thể cần được đối chiếu với rubric của cơ sở đào tạo.

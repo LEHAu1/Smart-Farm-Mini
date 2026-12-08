@@ -1,9 +1,17 @@
 # SMART FARM MINI — DEMO & SUBMISSION CHECKLIST
 
-**Cập nhật:** 07/12/2026
+**Cập nhật:** 08/12/2026
 **Mục đích:** Chuẩn bị demo telemetry-only và hoàn thiện báo cáo học thuật. Cập nhật status theo bằng chứng cuối trước ngày nộp.
 
 ## 1. Presentation outline
+
+### Tệp trình bày hiện có
+
+- Báo cáo học thuật Markdown: `docs/project-report-draft.md` (đầy đủ nội dung draft; còn placeholder thông tin sinh viên/trường và cần rà theo rubric).
+- Slide 9 trang HTML có điều hướng bàn phím và lời thoại 7 phút: `docs/phase4-presentation.html`.
+- Bản PDF cuối 9 trang đã render và kiểm tra: `output/pdf/SmartFarmMini_Phase4_Presentation_FINAL.pdf`.
+- Sáu sơ đồ SVG: `docs/phase4-diagrams/`; requirement/evidence matrix: `docs/phase4-evidence-traceability.md`.
+- Không có wiring diagram vì chưa xác minh pinout/relay wiring. Không mô tả camera vật lý, soil calibration hoặc actuator như đã nghiệm thu.
 
 1. Đề tài, vấn đề và mục tiêu.
 2. Scope: telemetry monitoring, dashboard, lịch sử/cảnh báo; phân biệt phần đã xác minh và phần pending.
@@ -65,7 +73,7 @@
 | Camera API/UI | Phase 3 Browser MCP PASS cho UI và synthetic provider; snapshot/preview và stream một frame đã quan sát | `.ai/SMARTFARM_DEADLINE_DELIVERY_PHASE3_REPORT.md`; camera screenshot | Không tương đương camera vật lý hay continuous stream. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
-| Camera physical | NOT VERIFIED | board/stream test sau approval flash | Operator xác nhận có ESP32-CAM và programmer; chưa flash/test. |
+| Camera physical | NOT VERIFIED | nhận diện board/firmware và quan sát serial/stream | Operator báo có thiết bị COM4; cổng được nhận diện là USB-serial FTDI. Không thấy dòng trạng thái camera trong serial capture 8 giây; board/revision và firmware vẫn chưa xác minh. Chưa flash. |
 | Manual irrigation software | Workflow bounded fail-closed đã tích hợp; focused 26/26 và QA độc lập 97/97 PASS; SQL concurrency 1/1 | test output, SQL disposable fixture, source revision | Không xác minh phần cứng; flags vẫn tắt. |
 | Automatic irrigation | Source candidate `da25b4f` có rule CRUD, bounded opt-in worker, owner-scoped paginated history API/UI; isolated Testing runtime có 6 dry-run evaluations. Phase 3 Browser MCP đã smoke-test history và giao diện dry-run trên fixture; default EvaluationEnabled=false, DryRun=true; chưa có sensor/actuator acceptance. | Backend 320 passed/25 skipped; focused QA 38/38; SQL targeted developer 3/3 và independent 2/2; runtime SQL xác nhận 6 rows `IsDryRun=1, CommandCreated=0` và 0 DeviceCommands; Phase 3 browser report | Software dry-run, không chứng minh telemetry sensor thật, multi-instance fairness hoặc tưới vật lý. Soil calibration chưa verified. |
 | Pump/relay physical | NO-GO | bench evidence và approval riêng | Không thao tác trong demo telemetry-only. |
@@ -86,7 +94,7 @@
 | DHT11 | Air temperature/RH | HIL response được ghi tại checkpoint trước. |
 | YL-38 + YL-69 | Raw ADC GPIO34 | Chưa calibrated thành soil percentage; điện cực điện trở có nguy cơ ăn mòn. |
 | Float switch | Binary water state GPIO27 theo README | Cần xác nhận cực tính; không đo phần trăm liên tục. |
-| Relay / pump output | Chưa có relay GPIO/actuator output trong firmware hiện tại | Source audit: command action bị từ chối; chưa có relay pin mapping được hỗ trợ | Không nối relay/pump vào board firmware này. ACTUATOR_CONTROL NO-GO. |
+| Relay / pump output | Có GPIO adapter và command-safety software trong source Phase 4; hard compile-time locks giữ command broker path và physical output tắt | Host safety/protocol tests và PlatformIO build-only PASS; mô phỏng reboot từ persistent fake store PASS; NVS/power-loss thật, wiring, polarity và board pinout chưa được xác minh | Không nối relay/pump hoặc bật locks. Blob NVS kích thước cũ bị fail-closed; ACTUATOR_CONTROL NO-GO. |
 | Mini pump/tubing | Irrigation hardware mục tiêu | Chưa thao tác trong task này; cần xác nhận dòng khởi động và fail-safe. |
 | Nguồn 5V ổn định | Board/relay/pump theo sơ đồ | Xác minh polarity/current/common ground trước bench test được duyệt. |
 | ESP32-CAM AI Thinker + OV2640 | Camera reference | User báo có board; chưa xác minh board revision/camera stream. |
