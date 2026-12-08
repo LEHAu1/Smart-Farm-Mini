@@ -57,7 +57,7 @@ See [host C++ report](PHASE4_HOST_CPP_TEST_REPORT.md) and [database rehearsal re
 
 - Work remains isolated from the primary checkout on `integration/deadline-delivery`.
 - Source/test commit created locally: `0015931` (`feat(firmware): add fail-closed actuator safety seam`). Reports and academic artifacts are included in the following local documentation commit. No push, pull request or merge was performed.
-- `.ai/phase3-runtime-temp/`, `InstallationLog.txt`, compiler object files and PDF render intermediates are local untracked/generated material and were not included in the report deliverables or staged as source.
+- `.ai/phase3-runtime-temp/`, `InstallationLog.txt`, the earlier non-final PDF and `tmp/` render/test intermediates remain local untracked/generated material and were excluded from the commits. Four compiler-generated object files were removed after the host test runs.
 - No credentials were printed or added to the deliverables.
 
 ## 6. Remaining actions
