@@ -98,8 +98,8 @@ class PersistentCommandStoreAdapter final : public smartfarm::actuator::Persiste
   bool isClaimed(const char* commandId) const override {
     return ready_ && commandClaimLedger.isClaimed(commandId, time(nullptr));
   }
-  int64_t lastSuccessfulStopEpoch() const override {
-    return ready_ ? commandClaimLedger.lastSuccessfulStopEpoch : 0;
+  int64_t lastStopIntentEpoch() const override {
+    return ready_ ? commandClaimLedger.lastStopIntentEpoch : 0;
   }
   bool stopOccurredWithoutTrustedUtc() const override {
     return ready_ && commandClaimLedger.stopOccurredWithoutTrustedUtc;
@@ -120,10 +120,10 @@ class PersistentCommandStoreAdapter final : public smartfarm::actuator::Persiste
     return ClaimResult::Claimed;
   }
 
-  bool recordSuccessfulStop(int64_t stopEpoch) override {
+  bool recordStopIntent(int64_t stopEpoch) override {
     if (!ready_) return false;
     const auto before = commandClaimLedger;
-    if (!commandClaimLedger.recordSuccessfulStop(stopEpoch)) return false;
+    if (!commandClaimLedger.recordStopIntent(stopEpoch)) return false;
     if (claimPreferences.putBytes(CommandClaimStorageKey, &commandClaimLedger,
                                   sizeof(commandClaimLedger)) != sizeof(commandClaimLedger)) {
       commandClaimLedger = before;

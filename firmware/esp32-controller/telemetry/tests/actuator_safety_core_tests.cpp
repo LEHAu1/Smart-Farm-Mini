@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -18,6 +19,7 @@ class FakeOutput final : public Output {
  public:
   bool setEnergized(bool energized) override {
     ++writes;
+    if (onWrite) onWrite(energized);
     if ((energized && failEnergize) || (!energized && failDeenergize)) return false;
     state = energized;
     return writable;
@@ -27,6 +29,7 @@ class FakeOutput final : public Output {
   bool failEnergize = false;
   bool failDeenergize = false;
   int writes = 0;
+  std::function<void(bool)> onWrite;
 };
 
 class FakeGpioDriver final : public GpioDriver {
@@ -54,9 +57,9 @@ class FakePersistentStore final : public PersistentCommandStore {
     if (!available || !id || expiresAt <= now) return ClaimResult::Unavailable;
     return ids.insert(id).second ? ClaimResult::Claimed : ClaimResult::AlreadyClaimed;
   }
-  int64_t lastSuccessfulStopEpoch() const override { return lastStopEpoch; }
+  int64_t lastStopIntentEpoch() const override { return lastStopEpoch; }
   bool stopOccurredWithoutTrustedUtc() const override { return stoppedWithoutUtc; }
-  bool recordSuccessfulStop(int64_t stopEpoch) override {
+  bool recordStopIntent(int64_t stopEpoch) override {
     if (!available || !stopPersistAvailable) return false;
     if (stopEpoch <= 0) stoppedWithoutUtc = true;
     else if (stopEpoch > lastStopEpoch) lastStopEpoch = stopEpoch;
@@ -386,7 +389,7 @@ void testPeriodicTimeoutRejectsQueuedStartCreatedBeforeOrAtStop() {
   queued.expiresAtEpoch = NowEpoch + MaximumCommandAgeSeconds;
   assert(processRequest(core, queued, NowEpoch + 2, 201, safeInputs()) ==
          Outcome::RejectedStaleBeforeLastStop);
-  assert(store.lastSuccessfulStopEpoch() == NowEpoch + 1);
+  assert(store.lastStopIntentEpoch() == NowEpoch + 1);
   assert(!output.state && !core.isRunning());
 
   FakeOutput rebootOutput;
@@ -405,12 +408,30 @@ void testStopWatermarkPersistenceFailureBlocksFurtherStart() {
   assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
   store.stopPersistAvailable = false;
   assert(core.process({StopId, "STOP_PUMP", NowEpoch, NowEpoch + 60},
-                      NowEpoch + 1, 150, safeInputs()) == Outcome::Stopped);
+                      NowEpoch + 1, 150, safeInputs()) == Outcome::OutputFailure);
   const Command queued{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP",
                        NowEpoch + 2, NowEpoch + 2 + MaximumCommandAgeSeconds};
   assert(core.process(queued, NowEpoch + 2, 151, safeInputs()) ==
          Outcome::DeduplicationUnavailable);
   assert(!output.state);
+}
+
+void testStopIntentIsPersistedBeforeOutputOffAttempt() {
+  FakeOutput output;
+  FakePersistentStore store;
+  SafetyCore core(validConfig(), output, store);
+  assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
+
+  bool observedOff = false;
+  output.onWrite = [&store, &observedOff](bool energized) {
+    if (!energized) {
+      observedOff = true;
+      assert(store.lastStopIntentEpoch() >= NowEpoch + 1);
+    }
+  };
+  assert(core.process({StopId, "STOP_PUMP", NowEpoch, NowEpoch + 60},
+                      NowEpoch + 1, 150, safeInputs()) == Outcome::Stopped);
+  assert(observedOff && !output.state);
 }
 }  // namespace
 
@@ -431,5 +452,6 @@ int main() {
   testExpiredStopRequestStillReachesForceOffFirst();
   testPeriodicTimeoutRejectsQueuedStartCreatedBeforeOrAtStop();
   testStopWatermarkPersistenceFailureBlocksFurtherStart();
+  testStopIntentIsPersistedBeforeOutputOffAttempt();
   return 0;
 }

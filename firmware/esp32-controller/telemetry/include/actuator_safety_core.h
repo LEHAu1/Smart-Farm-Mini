@@ -81,8 +81,8 @@ struct Command {
   int64_t expiresAtEpoch = 0;
 };
 
-// Implementations must persist a successful claim before returning true.
-// If persistent storage is unavailable, claim() must return false.
+// Implementations must persist a claim before returning Claimed and persist a
+// stop intent before an OFF attempt. Storage failure must fail future STARTs.
 class PersistentCommandStore {
  public:
   virtual ~PersistentCommandStore() = default;
@@ -91,9 +91,9 @@ class PersistentCommandStore {
   enum class ClaimResult : uint8_t { Claimed, AlreadyClaimed, Unavailable };
   virtual ClaimResult claim(const char* commandId, int64_t expiresAtEpoch,
                             int64_t nowEpoch) = 0;
-  virtual int64_t lastSuccessfulStopEpoch() const = 0;
+  virtual int64_t lastStopIntentEpoch() const = 0;
   virtual bool stopOccurredWithoutTrustedUtc() const = 0;
-  virtual bool recordSuccessfulStop(int64_t stopEpoch) = 0;
+  virtual bool recordStopIntent(int64_t stopEpoch) = 0;
 };
 
 // Injected through the configurable adapter; the firmware build locks physical
@@ -153,9 +153,9 @@ class SafetyCore {
 
     if (isStopAction(command.action)) {
       // STOP is idempotent and has priority over duplicate/expiry checks.
-      if (!forceOff()) return Outcome::OutputFailure;
-      recordStopState(nowEpoch);
-      return Outcome::Stopped;
+      const bool watermarkReady = recordStopIntent(nowEpoch);
+      const bool offConfirmed = forceOff();
+      return watermarkReady && offConfirmed ? Outcome::Stopped : Outcome::OutputFailure;
     }
     if (safety == Outcome::TimedOut || safety == Outcome::SafetyStopped)
       return Outcome::RejectedInterlock;
@@ -198,7 +198,8 @@ class SafetyCore {
       startedAtMs_ = nowMs;
       offPending_ = true;
       outputReady_ = false;
-      if (forceOff()) recordStopState(nowEpoch);
+      (void)recordStopIntent(nowEpoch);
+      (void)forceOff();
       return Outcome::OutputFailure;
     }
 
@@ -210,9 +211,9 @@ class SafetyCore {
   Outcome tick(int64_t nowEpoch, uint32_t nowMs, const SafetyInputs& inputs) {
     refreshPersistedStopState();
     if (offPending_) {
-      if (!forceOff()) return Outcome::OutputFailure;
-      recordStopState(nowEpoch);
-      return Outcome::SafetyStopped;
+      const bool watermarkReady = recordStopIntent(nowEpoch);
+      const bool offConfirmed = forceOff();
+      return watermarkReady && offConfirmed ? Outcome::SafetyStopped : Outcome::OutputFailure;
     }
 
     if (!running_) {
@@ -222,16 +223,16 @@ class SafetyCore {
     }
 
     if (!allInterlocksClear(inputs)) {
-      if (!forceOff()) return Outcome::OutputFailure;
-      recordStopState(nowEpoch);
-      return Outcome::SafetyStopped;
+      const bool watermarkReady = recordStopIntent(nowEpoch);
+      const bool offConfirmed = forceOff();
+      return watermarkReady && offConfirmed ? Outcome::SafetyStopped : Outcome::OutputFailure;
     }
 
     // Unsigned subtraction is wrap-safe for a bounded duration below 2^31 ms.
     if (static_cast<uint32_t>(nowMs - startedAtMs_) >= configuration_.maximumRuntimeMs) {
-      if (!forceOff()) return Outcome::OutputFailure;
-      recordStopState(nowEpoch);
-      return Outcome::TimedOut;
+      const bool watermarkReady = recordStopIntent(nowEpoch);
+      const bool offConfirmed = forceOff();
+      return watermarkReady && offConfirmed ? Outcome::TimedOut : Outcome::OutputFailure;
     }
 
     return Outcome::Running;
@@ -255,23 +256,26 @@ class SafetyCore {
            inputs.trustedUtcAvailable;
   }
 
-  void recordSuccessfulStop(int64_t nowEpoch) {
+  void recordStopIntentLocally(int64_t nowEpoch) {
     if (nowEpoch > lastStoppedAtEpoch_) lastStoppedAtEpoch_ = nowEpoch;
   }
 
   void refreshPersistedStopState() {
     if (!commandStore_.isReady()) return;
-    const int64_t persistedStop = commandStore_.lastSuccessfulStopEpoch();
+    const int64_t persistedStop = commandStore_.lastStopIntentEpoch();
     if (persistedStop > lastStoppedAtEpoch_) lastStoppedAtEpoch_ = persistedStop;
     stopOccurredWithoutTrustedUtc_ =
         stopOccurredWithoutTrustedUtc_ || commandStore_.stopOccurredWithoutTrustedUtc();
   }
 
-  void recordStopState(int64_t nowEpoch) {
-    recordSuccessfulStop(nowEpoch);
-    if (!commandStore_.isReady() || !commandStore_.recordSuccessfulStop(nowEpoch))
+  bool recordStopIntent(int64_t nowEpoch) {
+    recordStopIntentLocally(nowEpoch);
+    if (!commandStore_.isReady() || !commandStore_.recordStopIntent(nowEpoch)) {
       stopStatePersistenceReady_ = false;
+      return false;
+    }
     if (nowEpoch <= 0) stopOccurredWithoutTrustedUtc_ = true;
+    return true;
   }
 
   bool forceOff() {

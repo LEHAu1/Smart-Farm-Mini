@@ -87,7 +87,7 @@ struct CommandClaimEntry {
 // durably claimed before any output request. A claimed command is never replayed.
 struct CommandClaimLedger {
   std::array<CommandClaimEntry, CommandLedgerCapacity> entries{};
-  int64_t lastSuccessfulStopEpoch = 0;
+  int64_t lastStopIntentEpoch = 0;
   bool stopOccurredWithoutTrustedUtc = false;
 
   bool isClaimed(const char* commandId) const {
@@ -128,12 +128,12 @@ struct CommandClaimLedger {
     return true;
   }
 
-  bool recordSuccessfulStop(int64_t stopEpoch) {
+  bool recordStopIntent(int64_t stopEpoch) {
     if (stopEpoch <= 0) {
       stopOccurredWithoutTrustedUtc = true;
       return true;
     }
-    if (stopEpoch > lastSuccessfulStopEpoch) lastSuccessfulStopEpoch = stopEpoch;
+    if (stopEpoch > lastStopIntentEpoch) lastStopIntentEpoch = stopEpoch;
     return true;
   }
 };

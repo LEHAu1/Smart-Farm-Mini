@@ -60,9 +60,9 @@ int main() {
   assert(!claims.claim(command.commandId, 2000, 1000));
   assert(claims.claim(command.commandId, 3000, 2000));
   assert(!claims.claim("not-a-command-id", 2000, 1000));
-  assert(claims.recordSuccessfulStop(2500));
-  assert(claims.lastSuccessfulStopEpoch == 2500);
-  assert(claims.recordSuccessfulStop(0));
+  assert(claims.recordStopIntent(2500));
+  assert(claims.lastStopIntentEpoch == 2500);
+  assert(claims.recordStopIntent(0));
   assert(claims.stopOccurredWithoutTrustedUtc);
   return 0;
 }
