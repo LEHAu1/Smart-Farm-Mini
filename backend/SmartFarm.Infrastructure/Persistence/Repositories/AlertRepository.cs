@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using SmartFarm.Application.DTOs.Common;
 using SmartFarm.Application.DTOs.Alert;
 using SmartFarm.Domain.Enums;
@@ -20,11 +21,16 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
             _context = context ?? throw new ArgumentNullException(nameof(context));
         }
 
-        public async Task<PageResult<Alert>> GetPagedAsync(Guid? ownerId, Guid? deviceId, AlertSeverity? severity, bool? isResolved, PaginationParams pagination, CancellationToken cancellationToken = default)
+        public async Task<PageResult<Alert>> GetPagedAsync(Guid? ownerId, Guid? deviceId, string? alertCode, AlertSeverity? severity, bool? isResolved, PaginationParams pagination, CancellationToken cancellationToken = default)
         {
             var query = VisibleAlerts(ownerId);
             if (deviceId.HasValue)
                 query = query.Where(item => item.DeviceId == deviceId.Value);
+            if (!string.IsNullOrWhiteSpace(alertCode))
+            {
+                var normalizedCode = alertCode.Trim().ToUpperInvariant();
+                query = query.Where(item => item.AlertCode == normalizedCode);
+            }
             if (severity.HasValue)
                 query = query.Where(item => item.Severity == severity.Value);
             if (isResolved.HasValue)
@@ -44,9 +50,22 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
             return new PageResult<Alert>(items, total, pagination.PageIndex, pagination.PageSize);
         }
 
-        public async Task<AlertSummaryDto> GetSummaryAsync(Guid? ownerId, CancellationToken cancellationToken = default)
+        public async Task<AlertSummaryDto> GetSummaryAsync(Guid? ownerId, Guid? deviceId, string? alertCode, AlertSeverity? severity, bool? isResolved, CancellationToken cancellationToken = default)
         {
-            var summary = await VisibleAlerts(ownerId)
+            var query = VisibleAlerts(ownerId);
+            if (deviceId.HasValue)
+                query = query.Where(alert => alert.DeviceId == deviceId.Value);
+            if (!string.IsNullOrWhiteSpace(alertCode))
+            {
+                var normalizedCode = alertCode.Trim().ToUpperInvariant();
+                query = query.Where(alert => alert.AlertCode == normalizedCode);
+            }
+            if (severity.HasValue)
+                query = query.Where(alert => alert.Severity == severity.Value);
+            if (isResolved.HasValue)
+                query = query.Where(alert => alert.IsResolved == isResolved.Value);
+
+            var summary = await query
                 .GroupBy(_ => 1)
                 .Select(group => new AlertSummaryDto(
                     group.Count(),
@@ -101,6 +120,64 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
                 .Where(a => !a.IsResolved)
                 .OrderByDescending(a => a.CreatedAtUtc)
                 .ToListAsync(cancellationToken);
+        }
+
+        public Task<Alert?> GetActiveByDeviceAndCodeAsync(
+            Guid deviceId,
+            string alertCode,
+            CancellationToken cancellationToken = default)
+        {
+            var code = alertCode.Trim().ToUpperInvariant();
+            return _context.Alerts.FirstOrDefaultAsync(alert =>
+                alert.DeviceId == deviceId && alert.AlertCode == code && !alert.IsResolved,
+                cancellationToken);
+        }
+
+        public Task<Alert?> GetLatestByDeviceAndCodeAsync(
+            Guid deviceId,
+            string alertCode,
+            CancellationToken cancellationToken = default)
+        {
+            var code = alertCode.Trim().ToUpperInvariant();
+            return _context.Alerts
+                .OrderByDescending(alert => alert.CreatedAtUtc)
+                .ThenByDescending(alert => alert.Id)
+                .FirstOrDefaultAsync(alert => alert.DeviceId == deviceId && alert.AlertCode == code,
+                    cancellationToken);
+        }
+
+        public async Task<Alert> AddActiveIfMissingAsync(
+            Alert alert,
+            CancellationToken cancellationToken = default)
+        {
+            await _context.Alerts.AddAsync(alert, cancellationToken);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                return alert;
+            }
+            catch (DbUpdateException exception) when (IsActiveAlertUniqueViolation(exception))
+            {
+                _context.Entry(alert).State = EntityState.Detached;
+                var winner = await GetActiveByDeviceAndCodeAsync(
+                    alert.DeviceId, alert.AlertCode, cancellationToken);
+                if (winner is null)
+                    throw;
+
+                return winner;
+            }
+        }
+
+        private static bool IsActiveAlertUniqueViolation(DbUpdateException exception)
+        {
+            for (Exception? current = exception; current is not null; current = current.InnerException)
+            {
+                if (current is SqlException sqlException &&
+                    (sqlException.Number == 2601 || sqlException.Number == 2627))
+                    return true;
+            }
+
+            return false;
         }
 
         public async Task AddAsync(Alert alert, CancellationToken cancellationToken = default)

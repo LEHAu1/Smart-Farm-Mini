@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useSensorHub } from '../../hooks/useSensorHub';
 import { apiClient } from '../../services/api-client';
+import { getEffectiveCommandStatus } from '../../services/command-effective-status';
 import type { DeviceCommandDto } from '../../types/command';
 import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
@@ -31,6 +32,12 @@ export default function CommandsPage() {
   const [commandPayload, setCommandPayload] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [statusClock, setStatusClock] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setStatusClock(new Date()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // 1. Load initial data
   const loadData = useCallback(async () => {
@@ -99,7 +106,7 @@ export default function CommandsPage() {
       setIsDispatchModalOpen(false);
       setFeedback({
         type: 'success',
-        text: language === 'vi' ? 'Đã phát tán lệnh thành công qua MQTT Broker!' : 'Command published to MQTT Broker!',
+        text: language === 'vi' ? 'Đã tạo lệnh; đang chờ bộ phân phối xử lý.' : 'Command created; awaiting dispatcher processing.',
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Lỗi khi gửi lệnh.';
@@ -109,14 +116,16 @@ export default function CommandsPage() {
     }
   };
 
-  const getStatusBadge = (statusName: string) => {
-    switch (statusName) {
+  const getStatusBadge = (command: DeviceCommandDto) => {
+    switch (getEffectiveCommandStatus(command, statusClock)) {
       case 'Completed':
         return <Badge variant="success">{language === 'vi' ? 'Hoàn thành' : 'Completed'}</Badge>;
       case 'Acknowledged':
         return <Badge variant="water" showDot className="animate-pulse">{language === 'vi' ? 'Đã nhận (ACK)' : 'Acknowledged'}</Badge>;
       case 'Pending':
-        return <Badge variant="warning" showDot>{language === 'vi' ? 'Đang gửi...' : 'Pending'}</Badge>;
+        return <Badge variant="warning">{language === 'vi' ? 'Chờ xử lý' : 'Pending'}</Badge>;
+      case 'Expired':
+        return <Badge variant="danger">{language === 'vi' ? 'Đã hết hạn' : 'Expired'}</Badge>;
       default:
         return <Badge variant="danger">{language === 'vi' ? 'Thất bại' : 'Failed'}</Badge>;
     }
@@ -232,7 +241,7 @@ export default function CommandsPage() {
                       <td className="py-3 px-4 whitespace-nowrap text-muted">
                         {new Date(cmd.createdAtUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </td>
-                      <td className="py-3 px-4">{getStatusBadge(cmd.statusName)}</td>
+                      <td className="py-3 px-4">{getStatusBadge(cmd)}</td>
                       <td className="py-3 px-4 text-right text-primary font-semibold hover:underline">
                         {language === 'vi' ? 'Xem' : 'Inspect'} →
                       </td>
@@ -285,6 +294,15 @@ export default function CommandsPage() {
               <div className="flex justify-between py-1.5 border-b border-line/50">
                 <span className="text-muted">{language === 'vi' ? 'Thời gian tạo:' : 'Created Time:'}</span>
                 <span className="font-mono text-ink">{new Date(selectedCmd.createdAtUtc).toLocaleString()}</span>
+              </div>
+
+              <div className="flex justify-between py-1.5 border-b border-line/50">
+                <span className="text-muted">{language === 'vi' ? 'Hạn xử lý:' : 'Retry deadline:'}</span>
+                <span className="font-mono text-ink">
+                  {selectedCmd.expiresAtUtc
+                    ? new Date(selectedCmd.expiresAtUtc).toLocaleString()
+                    : (language === 'vi' ? 'Không có dữ liệu' : 'Unavailable')}
+                </span>
               </div>
 
               <div className="flex justify-between py-1.5 border-b border-line/50">

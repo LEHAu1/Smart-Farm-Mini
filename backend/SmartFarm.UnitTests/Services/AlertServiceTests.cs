@@ -65,11 +65,8 @@ namespace SmartFarm.UnitTests.Services
                 .Setup(r => r.GetByIdAsync(DeviceId, default))
                 .ReturnsAsync(device);
             _alertRepoMock
-                .Setup(r => r.AddAsync(It.IsAny<Alert>(), default))
-                .Returns(Task.CompletedTask);
-            _alertRepoMock
-                .Setup(r => r.SaveChangesAsync(default))
-                .ReturnsAsync(1);
+                .Setup(r => r.AddActiveIfMissingAsync(It.IsAny<Alert>(), default))
+                .ReturnsAsync((Alert alert, CancellationToken _) => alert);
 
             var request = new CreateAlertRequest
             {
@@ -89,6 +86,7 @@ namespace SmartFarm.UnitTests.Services
             Assert.Equal("LOW_SOIL_MOISTURE", result.AlertCode);
             Assert.Equal(AlertSeverity.Warning, result.Severity);
             Assert.False(result.IsResolved);
+            Assert.Null(result.ResolutionType);
         }
 
         [Fact]
@@ -145,6 +143,7 @@ namespace SmartFarm.UnitTests.Services
             Assert.NotNull(result);
             Assert.True(result.IsResolved);
             Assert.NotNull(result.ResolvedAtUtc);
+            Assert.Equal("ManualAcknowledgement", result.ResolutionType);
         }
 
         [Fact]

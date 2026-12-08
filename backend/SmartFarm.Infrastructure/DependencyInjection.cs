@@ -48,10 +48,9 @@ namespace SmartFarm.Infrastructure
                 if (int.TryParse(section["HeartbeatIntervalSeconds"], out var heartbeatIntervalSeconds)) options.HeartbeatIntervalSeconds = heartbeatIntervalSeconds;
                 if (int.TryParse(section["PendingCommandRetrySeconds"], out var pendingCommandRetrySeconds)) options.PendingCommandRetrySeconds = pendingCommandRetrySeconds;
                 if (int.TryParse(section["MaxPendingCommandRetries"], out var maxPendingCommandRetries)) options.MaxPendingCommandRetries = maxPendingCommandRetries;
-                if (int.TryParse(section["PendingCommandExpiryMinutes"], out var pendingCommandExpiryMinutes)) options.PendingCommandExpiryMinutes = pendingCommandExpiryMinutes;
             });
             var commandQueueOptions = new DeviceCommandQueueOptions();
-            var commandQueueSection = configuration.GetSection(MqttBrokerSettings.SectionName);
+            var commandQueueSection = configuration.GetSection(DeviceCommandQueueOptions.SectionName);
             if (int.TryParse(commandQueueSection["PendingCommandExpiryMinutes"], out var commandExpiryMinutes))
                 commandQueueOptions.PendingCommandExpiryMinutes = commandExpiryMinutes;
             if (bool.TryParse(commandQueueSection["CommandCreationEnabled"], out var commandCreationEnabled))

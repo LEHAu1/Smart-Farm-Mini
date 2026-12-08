@@ -4,6 +4,16 @@ export enum AlertSeverity {
   Critical = 3,
 }
 
+export type AlertResolutionType = 'ManualAcknowledgement' | 'ConditionRecovered';
+
+export interface AlertSummaryDto {
+  total: number;
+  critical: number;
+  warning: number;
+  info: number;
+  unresolved: number;
+}
+
 export interface AlertDto {
   id: string;
   deviceId: string;
@@ -15,5 +25,7 @@ export interface AlertDto {
   isResolved: boolean;
   createdAtUtc: string;
   resolvedAtUtc?: string | null;
+  resolutionType?: AlertResolutionType | null;
+  conditionRecoveredAtUtc?: string | null;
 }
 

@@ -100,7 +100,7 @@ function Start-ApiProcess([bool]$mqttEnabled, [string]$clientId) {
         Mqtt__UseTls = 'true'
         Mqtt__Username = 'smartfarm_backend'
         Mqtt__Password = $script:mqttPassword
-        Mqtt__CommandCreationEnabled = 'false'
+        CommandQueue__CommandCreationEnabled = 'false'
         Mqtt__CommandDispatchEnabled = 'false'
         Mqtt__TelemetryTopicFilter = $telemetryTopic
         Mqtt__TelemetryDeviceCode = $deviceCode

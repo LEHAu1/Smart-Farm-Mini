@@ -19,6 +19,7 @@ namespace SmartFarm.WebAPI.Controllers
             [FromQuery] AlertSeverity? severity,
             [FromQuery] bool? isResolved,
             [FromQuery] Guid? deviceId,
+            [FromQuery] string? alertCode = null,
             [FromQuery, Range(1, int.MaxValue)] int pageIndex = 1,
             [FromQuery, Range(1, 100)] int pageSize = 20,
             CancellationToken cancellationToken = default)
@@ -28,17 +29,22 @@ namespace SmartFarm.WebAPI.Controllers
 
             Guid? ownerId = User.IsInRole("Admin") ? null : userId;
             var pagination = new PaginationParams { PageIndex = pageIndex, PageSize = pageSize };
-            return Ok(await alerts.GetPagedAsync(ownerId, deviceId, severity, isResolved, pagination, cancellationToken));
+            return Ok(await alerts.GetPagedAsync(ownerId, deviceId, alertCode, severity, isResolved, pagination, cancellationToken));
         }
 
         [HttpGet("summary")]
-        public async Task<ActionResult<AlertSummaryDto>> GetSummary(CancellationToken cancellationToken)
+        public async Task<ActionResult<AlertSummaryDto>> GetSummary(
+            [FromQuery] Guid? deviceId = null,
+            [FromQuery] string? alertCode = null,
+            [FromQuery] AlertSeverity? severity = null,
+            [FromQuery] bool? isResolved = null,
+            CancellationToken cancellationToken = default)
         {
             if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
                 return Unauthorized();
 
             Guid? ownerId = User.IsInRole("Admin") ? null : userId;
-            return Ok(await alerts.GetSummaryAsync(ownerId, cancellationToken));
+            return Ok(await alerts.GetSummaryAsync(ownerId, deviceId, alertCode, severity, isResolved, cancellationToken));
         }
 
         [HttpGet("{id:guid}")]
@@ -65,6 +71,7 @@ namespace SmartFarm.WebAPI.Controllers
         }
 
         [HttpPatch("{id:guid}/resolve")]
+        [HttpPatch("{id:guid}/acknowledge")]
         public async Task<ActionResult<AlertDto>> Resolve(Guid id, CancellationToken cancellationToken)
         {
             if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatSensorReading, formatSoilMoistureReading, formatWaterLevel } from './display-format';
+import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 
 describe('dashboard sensor display states', () => {
   it('distinguishes a sensor that is not integrated from a missing sample', () => {
@@ -12,9 +13,13 @@ describe('dashboard sensor display states', () => {
   });
 
   it('distinguishes uncalibrated soil from a calibrated sensor without data', () => {
-    expect(formatSoilMoistureReading(45, false)).toBe('Chưa hiệu chuẩn');
-    expect(formatSoilMoistureReading(null, true)).toBe('Chưa có dữ liệu');
-    expect(formatSoilMoistureReading(45.26, true)).toBe('45.3 %');
+    const unavailable = resolveSoilMoistureCalibrationPolicy('false', '2026-12-01T00:00:00Z');
+    const calibrated = resolveSoilMoistureCalibrationPolicy('true', '2026-12-01T00:00:00Z');
+    expect(formatSoilMoistureReading(0, unavailable, '2026-12-02T00:00:00Z')).toBe('Chưa hiệu chuẩn');
+    expect(formatSoilMoistureReading(null, calibrated, '2026-12-02T00:00:00Z')).toBe('Chưa có dữ liệu');
+    expect(formatSoilMoistureReading(45.26, calibrated)).toBe('Chưa có dữ liệu');
+    expect(formatSoilMoistureReading(45.26, calibrated, '2026-12-02T00:00:00Z')).toBe('45.3 %');
+    expect(formatSoilMoistureReading(45.26, calibrated, '2026-11-30T23:59:59Z')).toBe('Chưa có dữ liệu');
   });
 
   it('renders the float switch as two states instead of a continuous percentage', () => {

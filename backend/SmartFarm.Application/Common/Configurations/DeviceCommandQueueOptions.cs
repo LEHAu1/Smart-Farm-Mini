@@ -2,6 +2,8 @@ namespace SmartFarm.Application.Common.Configurations
 {
     public sealed class DeviceCommandQueueOptions
     {
+        public const string SectionName = "CommandQueue";
+
         public int PendingCommandExpiryMinutes { get; set; } = 10;
 
         /// <summary>
@@ -9,6 +11,6 @@ namespace SmartFarm.Application.Common.Configurations
         /// dispatch so telemetry-only environments can reject commands before
         /// they are persisted while leaving historical queue records untouched.
         /// </summary>
-        public bool CommandCreationEnabled { get; set; } = true;
+        public bool CommandCreationEnabled { get; set; } = false;
     }
 }

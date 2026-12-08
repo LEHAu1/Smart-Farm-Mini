@@ -29,6 +29,16 @@ several stable samples for each condition and obtain operator approval before
 placing the measured endpoints in the ignored local config. Firmware flashing
 requires separate approval.
 
+For read-only sampling with an already-running telemetry firmware, open the
+existing serial monitor at 115200 baud and record at least 30 consecutive
+`YL-69 raw ADC diagnostic` values for each soil condition. Keep probe type,
+insertion depth, soil and compaction comparable; do not touch the relay or pump.
+Each serial value is already an average of eight ADC conversions; it is not an
+electrical voltage measurement. Before sampling, verify that sensor AO cannot
+exceed the ESP32 GPIO34 input range and that the module uses the intended
+low-voltage rail. If wiring or voltage cannot be confirmed, stop and do not
+connect AO to the ESP32.
+
 The Dashboard keeps soil readings hidden behind the public, nonsecret
 `VITE_SOIL_MOISTURE_CALIBRATED` setting. It defaults to false; set it to `true`
 only after the probe has been physically calibrated and approved. With the flag
@@ -50,14 +60,10 @@ The project pins the PlatformIO ESP32 platform and library versions in
   are collected and explicitly approved. Either ADC polarity is supported.
 - A bounded in-memory queue retries unacknowledged QoS 1 samples. Pending data
   is lost on power reset.
-- The firmware subscribes to its device command topic and publishes QoS 1 ACKs to
-  the matching `/ack` topic. It validates `commandId` and `createdAtUtc`, rejects
-  expired or unverifiable commands, and stores/replays a `Failed` ACK in ESP32
-  NVS for duplicate QoS 1 deliveries (32 entries, 10-minute default window).
-- This telemetry build has no relay/pump control: every command returns `Failed`
-  with an actuator-unavailable reason. It never reports `Acknowledged` or
-  `Completed`, and it never actuates hardware. Keep the firmware's
-  `CommandMaxAgeSeconds` aligned with backend `Mqtt:PendingCommandExpiryMinutes`.
+- With `TelemetryOnly=true` (the tracked example default), the firmware publishes
+  telemetry only. It does not subscribe to command topics, publish ACKs, parse
+  commands, or control the relay/pump. Do not treat this build as evidence that
+  command delivery or actuator behavior is available.
 
 ## Host protocol helper tests
 

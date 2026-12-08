@@ -41,6 +41,11 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
 
             builder.Property(a => a.ResolvedAtUtc);
 
+            builder.Property(a => a.ResolutionType)
+                .HasConversion<byte?>();
+
+            builder.Property(a => a.ConditionRecoveredAtUtc);
+
             // Không cascade delete để bảo vệ lịch sử sự cố
             builder.HasOne<Device>()
                 .WithMany()
@@ -50,6 +55,12 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
             // Index dashboard — cảnh báo chưa xử lý theo thiết bị
             builder.HasIndex(a => new { a.DeviceId, a.IsResolved, a.CreatedAtUtc })
                 .HasDatabaseName("IX_Alerts_DeviceId_IsResolved_Created");
+
+            // Cross-instance idempotency: at most one unresolved alert per device/code.
+            builder.HasIndex(a => new { a.DeviceId, a.AlertCode })
+                .HasDatabaseName("UX_Alerts_Active_DeviceId_AlertCode")
+                .IsUnique()
+                .HasFilter("[IsResolved] = 0");
         }
     }
 }

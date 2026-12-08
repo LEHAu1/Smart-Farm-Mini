@@ -270,7 +270,6 @@ public sealed class MqttPendingCommandDispatcherTests
         var settings = Options.Create(new MqttBrokerSettings
         {
             PendingCommandRetrySeconds = (int)RetryDelay.TotalSeconds,
-            PendingCommandExpiryMinutes = (int)CommandLifetime.TotalMinutes,
             DeviceOfflineAfterSeconds = (int)OfflineAfter.TotalSeconds,
             MaxPendingCommandRetries = 5,
             CommandDispatchEnabled = commandDispatchEnabled

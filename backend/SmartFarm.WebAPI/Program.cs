@@ -53,9 +53,21 @@ namespace SmartFarm.WebAPI
             builder.Services.AddSingleton<MqttMessageHandler>();
             builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
             builder.Services.AddSingleton<PendingCommandDispatcher>();
+            builder.Services.AddSingleton<TelemetryWorkerRuntimeState>();
+            builder.Services.AddScoped<ITelemetryWorkerSchemaGuard, TelemetryWorkerSchemaGuard>();
             builder.Services.AddSingleton<ISensorHubNotifier, SensorHubNotifier>();
+            // These workers only run when their individual flag is true. Development
+            // additionally requires RuntimeWorkers:EnableInDevelopment=true. The
+            // activation policy parses boolean flags fail-closed (invalid means off).
+            TelemetryWorkerActivationPolicy.Configure(
+                builder.Services,
+                builder.Configuration,
+                builder.Environment);
+
             builder.Services.AddHostedService<MqttHostedService>();
             builder.Services.AddHostedService<DeviceHeartbeatService>();
+            builder.Services.AddHostedService<TelemetryAlertHostedService>();
+            builder.Services.AddHostedService<HourlySensorAggregationHostedService>();
 
             // 4. Đăng ký Swagger UI / OpenAPI Documentation (hỗ trợ JWT Bearer)
             builder.Services.AddSwaggerDocumentation();

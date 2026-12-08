@@ -14,6 +14,8 @@ export interface DeviceCommandDto {
   status: CommandStatus;
   statusName: string;
   createdAtUtc: string;
+  expiresAtUtc?: string | null;
+  dispatchAttemptCount?: number;
   acknowledgedAtUtc?: string | null;
   completedAtUtc?: string | null;
   errorMessage?: string | null;

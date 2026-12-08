@@ -14,6 +14,7 @@ namespace SmartFarm.Application.Services
     public class SensorService : ISensorService
     {
         public static readonly TimeSpan MaximumRawHistoryRange = TimeSpan.FromDays(7);
+        public static readonly TimeSpan MaximumAggregateHistoryRange = TimeSpan.FromDays(90);
 
         private readonly ISensorReadingRepository _sensorReadingRepository;
         private readonly ISensorReadingAggregateRepository _aggregateRepository;
@@ -195,8 +196,19 @@ namespace SmartFarm.Application.Services
             if (fromUtc > toUtc)
                 throw new ArgumentException("fromUtc cannot be greater than toUtc.", nameof(fromUtc));
 
+            var from = fromUtc.ToUniversalTime();
+            var to = toUtc.ToUniversalTime();
+            if (to - from > MaximumAggregateHistoryRange)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(toUtc),
+                    $"Hourly aggregate range cannot exceed {MaximumAggregateHistoryRange.TotalDays:0} days.");
+            }
+
+            var completeBuckets = HourlySensorAggregationMath.GetCompleteBucketRange(from, to);
+
             var aggregates = await _aggregateRepository.GetAggregatesAsync(
-                deviceId, sensorType, fromUtc, toUtc, cancellationToken);
+                deviceId, sensorType, completeBuckets.FromInclusive, completeBuckets.ToExclusive, cancellationToken);
 
             return aggregates.Select(a => new SensorAggregateDto
             {
@@ -204,7 +216,7 @@ namespace SmartFarm.Application.Services
                 DeviceId = a.DeviceId,
                 SensorType = a.SensorType,
                 HourBucket = a.HourBucket,
-                AvgValue = a.AvgValue,
+                AvgValue = a.SensorType == SensorType.WaterLevel ? null : a.AvgValue,
                 MinValue = a.MinValue,
                 MaxValue = a.MaxValue,
                 SampleCount = a.SampleCount,

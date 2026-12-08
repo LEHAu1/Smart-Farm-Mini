@@ -35,6 +35,7 @@ function Start-E2EApi([bool]$mqttEnabled, [string]$clientId) {
         Mqtt__UseTls = 'true'
         Mqtt__Username = 'smartfarm_backend'
         Mqtt__Password = $backendPassword
+        CommandQueue__CommandCreationEnabled = 'false'
         Mqtt__CommandDispatchEnabled = 'false'
         Mqtt__TelemetryTopicFilter = "smartfarm/device/$deviceCode/telemetry"
         Mqtt__TelemetryDeviceCode = $deviceCode
@@ -79,7 +80,8 @@ function Wait-ForBootstrap([System.Diagnostics.Process]$process) {
             $health = Get-HealthSnapshot $client
             if ($health -and $health.mode -eq 'Bootstrap' -and $health.database -eq 'Ready' -and
                 $health.databaseName -eq $databaseName -and $health.mqttBroker -eq 'Disabled' -and
-                $health.telemetryReady -eq $false -and $health.commandDispatchEnabled -eq $false) {
+                $health.telemetryReady -eq $false -and $health.commandCreationEnabled -eq $false -and
+                $health.commandDispatchEnabled -eq $false -and $health.acknowledgementSubscriptionEnabled -eq $false) {
                 return $health
             }
             Start-Sleep -Seconds 1
@@ -106,7 +108,8 @@ function Wait-ForOperational([System.Diagnostics.Process]$process) {
                 if ($health.status -eq 'Ready' -and $health.mode -eq 'Operational' -and
                     $health.databaseName -eq $databaseName -and $health.mqttBroker -eq 'Connected' -and
                     $health.mqttHost -eq $mqttHost -and $health.mqttPort -eq 8883 -and $health.mqttUseTls -eq $true -and
-                    $health.mqttUsernameIsBackend -eq $true -and $health.commandDispatchEnabled -eq $false -and
+                    $health.mqttUsernameIsBackend -eq $true -and $health.commandCreationEnabled -eq $false -and
+                    $health.commandDispatchEnabled -eq $false -and
                     $health.telemetryTopicFilter -eq "smartfarm/device/$deviceCode/telemetry" -and
                     $health.telemetrySubscription -in @('GrantedQoS0', 'GrantedQoS1') -and
                     $health.acknowledgementSubscriptionEnabled -eq $false -and

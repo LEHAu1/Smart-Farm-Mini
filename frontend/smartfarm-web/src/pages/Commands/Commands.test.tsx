@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import CommandsPage from './index'
+import { CommandStatus } from '../../types/command'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 
@@ -39,5 +40,30 @@ describe('CommandsPage telemetry-only mode', () => {
 
     expect(await screen.findByRole('button', { name: /Gửi lệnh trực tiếp/ })).toBeTruthy()
     expect(screen.queryByText(/Chế độ demo chỉ xem/)).toBeNull()
+  })
+
+  it('distinguishes expired pending commands from commands waiting within their retry window', async () => {
+    const createdAtUtc = new Date(Date.now() - 60 * 60_000).toISOString()
+    api.get.mockImplementation((url: string) => Promise.resolve({
+      data: {
+        items: url.startsWith('/api/commands') ? [
+          {
+            id: 'expired-command', deviceId: 'device-1', commandCode: 'CMD-EXPIRED', action: 'START_PUMP',
+            status: CommandStatus.Pending, statusName: 'Pending', createdAtUtc,
+            expiresAtUtc: new Date(Date.now() - 30 * 60_000).toISOString(), dispatchAttemptCount: 5,
+          },
+          {
+            id: 'waiting-command', deviceId: 'device-1', commandCode: 'CMD-WAITING', action: 'STOP_PUMP',
+            status: CommandStatus.Pending, statusName: 'Pending', createdAtUtc,
+            expiresAtUtc: new Date(Date.now() + 30 * 60_000).toISOString(), dispatchAttemptCount: 0,
+          },
+        ] : [],
+      },
+    }))
+    render(<CommandsPage />)
+
+    expect(await screen.findByText('Đã hết hạn')).toBeTruthy()
+    expect(screen.getByText('Chờ xử lý')).toBeTruthy()
+    expect(screen.queryByText('Đang gửi...')).toBeNull()
   })
 })

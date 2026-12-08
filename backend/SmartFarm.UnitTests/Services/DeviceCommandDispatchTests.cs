@@ -27,7 +27,7 @@ public sealed class DeviceCommandDispatchTests
             .Returns(Task.CompletedTask);
 
         var service = new DeviceCommandService(commands.Object, devices.Object,
-            new DeviceCommandQueueOptions { PendingCommandExpiryMinutes = 10 },
+            new DeviceCommandQueueOptions { CommandCreationEnabled = true, PendingCommandExpiryMinutes = 10 },
             NullLogger<DeviceCommandService>.Instance);
 
         var result = await service.CreateCommandAsync(new CreateDeviceCommandRequest
@@ -51,7 +51,7 @@ public sealed class DeviceCommandDispatchTests
     {
         var commands = new Mock<IDeviceCommandRepository>();
         var service = new DeviceCommandService(commands.Object,
-            Mock.Of<IDeviceRepository>(), new DeviceCommandQueueOptions(),
+            Mock.Of<IDeviceRepository>(), new DeviceCommandQueueOptions { CommandCreationEnabled = true },
             NullLogger<DeviceCommandService>.Instance);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateCommandAsync(new CreateDeviceCommandRequest
