@@ -1,9 +1,11 @@
 #include "../include/actuator_safety_core.h"
+#include "../include/actuator_gpio_output.h"
 
 #include <cassert>
 #include <cstring>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 using namespace smartfarm::actuator;
 
@@ -27,6 +29,21 @@ class FakeOutput final : public Output {
   int writes = 0;
 };
 
+class FakeGpioDriver final : public GpioDriver {
+ public:
+  bool writeLatch(int pin, bool high) override {
+    events.push_back({"write", pin, high});
+    return writable;
+  }
+  bool configureOutput(int pin) override {
+    events.push_back({"mode", pin, false});
+    return writable;
+  }
+  struct Event { std::string kind; int pin; bool high; };
+  std::vector<Event> events;
+  bool writable = true;
+};
+
 class FakePersistentStore final : public PersistentCommandStore {
  public:
   bool isReady() const override { return available; }
@@ -37,7 +54,18 @@ class FakePersistentStore final : public PersistentCommandStore {
     if (!available || !id || expiresAt <= now) return ClaimResult::Unavailable;
     return ids.insert(id).second ? ClaimResult::Claimed : ClaimResult::AlreadyClaimed;
   }
+  int64_t lastSuccessfulStopEpoch() const override { return lastStopEpoch; }
+  bool stopOccurredWithoutTrustedUtc() const override { return stoppedWithoutUtc; }
+  bool recordSuccessfulStop(int64_t stopEpoch) override {
+    if (!available || !stopPersistAvailable) return false;
+    if (stopEpoch <= 0) stoppedWithoutUtc = true;
+    else if (stopEpoch > lastStopEpoch) lastStopEpoch = stopEpoch;
+    return true;
+  }
   bool available = true;
+  bool stopPersistAvailable = true;
+  bool stoppedWithoutUtc = false;
+  int64_t lastStopEpoch = 0;
   std::unordered_set<std::string> ids;
 };
 
@@ -47,7 +75,9 @@ HardwareConfiguration validConfig(uint32_t runtimeMs = 1000) {
 
 SafetyInputs safeInputs() { return {true, true, true, true}; }
 
-Command start(const char* id = StartId) { return {id, "START_PUMP", NowEpoch}; }
+Command start(const char* id = StartId) {
+  return {id, "START_PUMP", NowEpoch, NowEpoch + MaximumCommandAgeSeconds};
+}
 
 void testBootOffAndNoResumeAfterReconstruction() {
   FakeOutput output;
@@ -70,7 +100,7 @@ void testStopHasPriorityAndIsIdempotent() {
   FakePersistentStore store;
   SafetyCore core(validConfig(), output, store);
   assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
-  const Command stopCommand{StopId, "STOP_PUMP", NowEpoch - 50000};
+  const Command stopCommand{StopId, "STOP_PUMP", NowEpoch - 50000, NowEpoch - 40000};
   assert(core.process(stopCommand, NowEpoch, 150, {}) == Outcome::Stopped);
   assert(!core.isRunning() && !output.state);
   assert(core.process(stopCommand, NowEpoch, 151, {}) == Outcome::Stopped);
@@ -80,7 +110,7 @@ void testExpiredCommandRejected() {
   FakeOutput output;
   FakePersistentStore store;
   SafetyCore core(validConfig(), output, store);
-  Command expired{StartId, "START_PUMP", NowEpoch - MaximumCommandAgeSeconds - 1};
+  Command expired{StartId, "START_PUMP", NowEpoch - MaximumCommandAgeSeconds - 1, NowEpoch - 1};
   assert(core.process(expired, NowEpoch, 100, safeInputs()) == Outcome::RejectedExpired);
   assert(!output.state && store.ids.empty());
 }
@@ -90,11 +120,13 @@ void testRuntimeIsBoundedWithMonotonicTickAndWraparound() {
   FakePersistentStore store;
   SafetyCore core(validConfig(150), output, store);
   assert(core.process(start(), NowEpoch, 0xFFFFFF80U, safeInputs()) == Outcome::Started);
-  assert(core.tick(0x00000015U, safeInputs()) == Outcome::Running);
-  assert(core.tick(0x00000016U, safeInputs()) == Outcome::TimedOut);
+  assert(core.tick(NowEpoch, 0x00000015U, safeInputs()) == Outcome::Running);
+  assert(core.tick(NowEpoch + 1, 0x00000016U, safeInputs()) == Outcome::TimedOut);
   assert(!output.state && !core.isRunning());
-  const Command queuedStart{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP", NowEpoch};
-  assert(core.process(queuedStart, NowEpoch, 0x00000016U, safeInputs()) == Outcome::RejectedInterlock);
+  const Command queuedStart{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP", NowEpoch,
+                            NowEpoch + MaximumCommandAgeSeconds};
+  assert(core.process(queuedStart, NowEpoch + 1, 0x00000016U, safeInputs()) ==
+         Outcome::RejectedStaleBeforeLastStop);
   assert(!output.state);
 }
 
@@ -110,7 +142,7 @@ void testWaterAndSensorInterlocksRejectAndStop() {
   inputs = safeInputs();
   assert(core.process(start(), NowEpoch, 200, inputs) == Outcome::Started);
   inputs.sensorsValid = false;
-  assert(core.tick(201, inputs) == Outcome::SafetyStopped);
+  assert(core.tick(NowEpoch + 1, 201, inputs) == Outcome::SafetyStopped);
   assert(!output.state);
 }
 
@@ -121,7 +153,7 @@ void testNetworkDisconnectFailsOff() {
   assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
   auto disconnected = safeInputs();
   disconnected.networkAvailable = false;
-  assert(core.tick(101, disconnected) == Outcome::SafetyStopped);
+  assert(core.tick(NowEpoch + 1, 101, disconnected) == Outcome::SafetyStopped);
   assert(!output.state);
 }
 
@@ -130,12 +162,15 @@ void testDuplicateAndUnavailablePersistentStoreReject() {
   FakePersistentStore store;
   SafetyCore core(validConfig(), output, store);
   assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
-  const Command duplicate{StartId, "START_PUMP", NowEpoch};
+  const Command duplicate{StartId, "START_PUMP", NowEpoch,
+                          NowEpoch + MaximumCommandAgeSeconds};
   assert(core.process(duplicate, NowEpoch, 101, safeInputs()) == Outcome::RejectedDuplicate);
-  const Command secondStart{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP", NowEpoch};
+  const Command secondStart{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP", NowEpoch,
+                            NowEpoch + MaximumCommandAgeSeconds};
   assert(core.process(secondStart, NowEpoch, 102, safeInputs()) == Outcome::RejectedAlreadyRunning);
-  assert(core.tick(1100, safeInputs()) == Outcome::TimedOut);
-  assert(core.process({"4b4f7f31-249e-4271-b478-67587d5ec5e1", "STOP_PUMP", NowEpoch},
+  assert(core.tick(NowEpoch + 1, 1100, safeInputs()) == Outcome::TimedOut);
+  assert(core.process({"4b4f7f31-249e-4271-b478-67587d5ec5e1", "STOP_PUMP", NowEpoch,
+                       NowEpoch + MaximumCommandAgeSeconds},
                       NowEpoch, 1101, safeInputs()) == Outcome::Stopped);
 
   FakePersistentStore unavailable;
@@ -144,6 +179,19 @@ void testDuplicateAndUnavailablePersistentStoreReject() {
   SafetyCore second(validConfig(), secondOutput, unavailable);
   assert(second.process(start(), NowEpoch, 100, safeInputs()) == Outcome::DeduplicationUnavailable);
   assert(!secondOutput.state);
+}
+
+void testExplicitExpiryRejectsExpiredAndOverlongCommands() {
+  FakeOutput output;
+  FakePersistentStore store;
+  SafetyCore core(validConfig(), output, store);
+  auto expired = start();
+  expired.expiresAtEpoch = NowEpoch;
+  assert(core.process(expired, NowEpoch, 100, safeInputs()) == Outcome::RejectedExpired);
+  auto overlong = start();
+  overlong.expiresAtEpoch = NowEpoch + MaximumCommandAgeSeconds + 1;
+  assert(core.process(overlong, NowEpoch, 101, safeInputs()) == Outcome::RejectedExpired);
+  assert(!output.state && store.ids.empty());
 }
 
 void testMissingOrInvalidHardwareConfigFailsClosed() {
@@ -229,8 +277,140 @@ void testFailedStopRemainsUnknownAndRetriesOff() {
   assert(output.state && core.isRunning());
 
   output.failDeenergize = false;
-  assert(core.tick(151, safeInputs()) == Outcome::SafetyStopped);
+  assert(core.tick(NowEpoch + 1, 151, safeInputs()) == Outcome::SafetyStopped);
   assert(!output.state && !core.isRunning());
+}
+
+void testGpioAdapterDefaultsFailClosedAndInitializesOffBeforeOutputMode() {
+  FakeGpioDriver untouched;
+  ConfigurableGpioOutput disabled({}, untouched);
+  assert(!disabled.setEnergized(false));
+  assert(untouched.events.empty());
+
+  auto config = validConfig();
+  FakeGpioDriver activeHighDriver;
+  ConfigurableGpioOutput activeHigh(config, activeHighDriver);
+  assert(activeHigh.setEnergized(false));
+  assert(activeHighDriver.events.size() == 2);
+  assert(activeHighDriver.events[0].kind == "write" && !activeHighDriver.events[0].high);
+  assert(activeHighDriver.events[1].kind == "mode");
+  assert(activeHigh.setEnergized(true));
+  assert(activeHighDriver.events.back().high);
+
+  config.polarity = RelayPolarity::ActiveLow;
+  FakeGpioDriver activeLowDriver;
+  ConfigurableGpioOutput activeLow(config, activeLowDriver);
+  assert(activeLow.setEnergized(false));
+  assert(activeLowDriver.events[0].high);
+  assert(activeLow.setEnergized(true));
+  assert(!activeLowDriver.events.back().high);
+
+  config.polarity = RelayPolarity::Unknown;
+  FakeGpioDriver unknownPolarityDriver;
+  ConfigurableGpioOutput unknownPolarity(config, unknownPolarityDriver);
+  assert(!unknownPolarity.setEnergized(false));
+  assert(unknownPolarityDriver.events.empty());
+}
+
+void testParsedRequestDecisionPathUsesExpiryAndPersistentClaim() {
+  FakeOutput output;
+  FakePersistentStore store;
+  SafetyCore core(validConfig(), output, store);
+  smartfarm::commands::CommandRequest request{};
+  std::strcpy(request.commandId, StartId);
+  std::strcpy(request.action, "START_PUMP");
+  request.createdAtEpoch = NowEpoch;
+  request.expiresAtEpoch = NowEpoch + MaximumCommandAgeSeconds;
+
+  assert(processRequest(core, request, NowEpoch, 100, safeInputs()) == Outcome::Started);
+  assert(output.state && core.isRunning());
+  assert(processRequest(core, request, NowEpoch + 1, 101, safeInputs()) == Outcome::RejectedDuplicate);
+
+  FakeOutput expiredOutput;
+  FakePersistentStore expiredStore;
+  SafetyCore expiredCore(validConfig(), expiredOutput, expiredStore);
+  request.expiresAtEpoch = NowEpoch;
+  assert(processRequest(expiredCore, request, NowEpoch, 200, safeInputs()) == Outcome::RejectedExpired);
+  assert(!expiredOutput.state && expiredStore.ids.empty());
+}
+
+void testExpiredStopRequestStillReachesForceOffFirst() {
+  FakeOutput output;
+  FakePersistentStore store;
+  SafetyCore core(validConfig(), output, store);
+  assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
+
+  smartfarm::commands::CommandRequest expiredStop{};
+  std::strcpy(expiredStop.commandId, StopId);
+  std::strcpy(expiredStop.action, "stop_pump");
+  expiredStop.createdAtEpoch = NowEpoch - 120;
+  expiredStop.expiresAtEpoch = NowEpoch - 60;
+  assert(processRequest(core, expiredStop, NowEpoch, 150, safeInputs()) == Outcome::Stopped);
+  assert(!smartfarm::actuator::isWithinCommandWindow(expiredStop, NowEpoch));
+  assert(!core.isRunning() && !output.state);
+
+  FakeOutput noUtcOutput;
+  FakePersistentStore noUtcStore;
+  SafetyCore noUtcCore(validConfig(), noUtcOutput, noUtcStore);
+  assert(noUtcCore.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
+  auto untrustedInputs = safeInputs();
+  untrustedInputs.trustedUtcAvailable = false;
+  assert(processRequest(noUtcCore, expiredStop, 0, 151, untrustedInputs) == Outcome::Stopped);
+  assert(!smartfarm::actuator::isWithinCommandWindow(expiredStop, 0));
+  assert(!noUtcCore.isRunning() && !noUtcOutput.state);
+  assert(noUtcStore.stopOccurredWithoutTrustedUtc());
+  const Command afterUnknownUtcStop{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP",
+                                    NowEpoch, NowEpoch + MaximumCommandAgeSeconds};
+  assert(noUtcCore.process(afterUnknownUtcStop, NowEpoch, 152, safeInputs()) ==
+         Outcome::DeduplicationUnavailable);
+
+  FakeOutput rebootOutput;
+  SafetyCore afterUnknownStopReboot(validConfig(), rebootOutput, noUtcStore);
+  assert(afterUnknownStopReboot.process(afterUnknownUtcStop, NowEpoch, 153, safeInputs()) ==
+         Outcome::DeduplicationUnavailable);
+  assert(!rebootOutput.state);
+}
+
+void testPeriodicTimeoutRejectsQueuedStartCreatedBeforeOrAtStop() {
+  FakeOutput output;
+  FakePersistentStore store;
+  SafetyCore core(validConfig(100), output, store);
+  assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
+
+  // This is the periodic main-loop watchdog path, independent of command arrival.
+  assert(core.tick(NowEpoch + 1, 200, safeInputs()) == Outcome::TimedOut);
+  smartfarm::commands::CommandRequest queued{};
+  std::strcpy(queued.commandId, "4b4f7f31-249e-4271-b478-67587d5ec5e1");
+  std::strcpy(queued.action, "START_PUMP");
+  queued.createdAtEpoch = NowEpoch;
+  queued.expiresAtEpoch = NowEpoch + MaximumCommandAgeSeconds;
+  assert(processRequest(core, queued, NowEpoch + 2, 201, safeInputs()) ==
+         Outcome::RejectedStaleBeforeLastStop);
+  assert(store.lastSuccessfulStopEpoch() == NowEpoch + 1);
+  assert(!output.state && !core.isRunning());
+
+  FakeOutput rebootOutput;
+  SafetyCore afterReboot(validConfig(), rebootOutput, store);
+  assert(afterReboot.process({queued.commandId, queued.action, queued.createdAtEpoch,
+                              queued.expiresAtEpoch},
+                             NowEpoch + 2, 202, safeInputs()) ==
+         Outcome::RejectedStaleBeforeLastStop);
+  assert(!rebootOutput.state);
+}
+
+void testStopWatermarkPersistenceFailureBlocksFurtherStart() {
+  FakeOutput output;
+  FakePersistentStore store;
+  SafetyCore core(validConfig(), output, store);
+  assert(core.process(start(), NowEpoch, 100, safeInputs()) == Outcome::Started);
+  store.stopPersistAvailable = false;
+  assert(core.process({StopId, "STOP_PUMP", NowEpoch, NowEpoch + 60},
+                      NowEpoch + 1, 150, safeInputs()) == Outcome::Stopped);
+  const Command queued{"4b4f7f31-249e-4271-b478-67587d5ec5e1", "START_PUMP",
+                       NowEpoch + 2, NowEpoch + 2 + MaximumCommandAgeSeconds};
+  assert(core.process(queued, NowEpoch + 2, 151, safeInputs()) ==
+         Outcome::DeduplicationUnavailable);
+  assert(!output.state);
 }
 }  // namespace
 
@@ -242,8 +422,14 @@ int main() {
   testWaterAndSensorInterlocksRejectAndStop();
   testNetworkDisconnectFailsOff();
   testDuplicateAndUnavailablePersistentStoreReject();
+  testExplicitExpiryRejectsExpiredAndOverlongCommands();
   testMissingOrInvalidHardwareConfigFailsClosed();
   testOutputFailureFailsClosed();
   testFailedStopRemainsUnknownAndRetriesOff();
+  testGpioAdapterDefaultsFailClosedAndInitializesOffBeforeOutputMode();
+  testParsedRequestDecisionPathUsesExpiryAndPersistentClaim();
+  testExpiredStopRequestStillReachesForceOffFirst();
+  testPeriodicTimeoutRejectsQueuedStartCreatedBeforeOrAtStop();
+  testStopWatermarkPersistenceFailureBlocksFurtherStart();
   return 0;
 }

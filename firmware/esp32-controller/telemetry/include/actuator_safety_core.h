@@ -5,13 +5,26 @@
 #include <cstdint>
 #include <cstring>
 
-// Portable safety state machine. It deliberately has no GPIO/Arduino output
-// implementation. Physical output remains disabled until board wiring,
-// polarity, and safe boot behavior are verified and a reviewed adapter exists.
+// Portable safety state machine. The optional GPIO adapter is isolated behind
+// Output and remains disabled/Unknown until board wiring, polarity, and safe
+// boot behavior are physically verified.
 namespace smartfarm::actuator {
 
 constexpr uint32_t AbsoluteMaximumRuntimeMs = 10U * 60U * 1000U;
 constexpr int64_t MaximumCommandAgeSeconds = 10 * 60;
+
+inline bool actionEqualsIgnoreCase(const char* actual, const char* expected) {
+  if (!actual || !expected) return false;
+  size_t index = 0;
+  while (actual[index] && expected[index]) {
+    const char left = actual[index] >= 'a' && actual[index] <= 'z'
+                          ? static_cast<char>(actual[index] - 'a' + 'A')
+                          : actual[index];
+    if (left != expected[index]) return false;
+    ++index;
+  }
+  return actual[index] == '\0' && expected[index] == '\0';
+}
 
 enum class RelayPolarity : uint8_t { Unknown, ActiveHigh, ActiveLow };
 
@@ -65,6 +78,7 @@ struct Command {
   const char* commandId = nullptr;
   const char* action = nullptr;
   int64_t createdAtEpoch = 0;
+  int64_t expiresAtEpoch = 0;
 };
 
 // Implementations must persist a successful claim before returning true.
@@ -77,9 +91,13 @@ class PersistentCommandStore {
   enum class ClaimResult : uint8_t { Claimed, AlreadyClaimed, Unavailable };
   virtual ClaimResult claim(const char* commandId, int64_t expiresAtEpoch,
                             int64_t nowEpoch) = 0;
+  virtual int64_t lastSuccessfulStopEpoch() const = 0;
+  virtual bool stopOccurredWithoutTrustedUtc() const = 0;
+  virtual bool recordSuccessfulStop(int64_t stopEpoch) = 0;
 };
 
-// Injected only. This repository intentionally supplies no GPIO adapter.
+// Injected through the configurable adapter; the firmware build locks physical
+// output off until wiring, polarity, and boot behavior are approved.
 class Output {
  public:
   virtual ~Output() = default;
@@ -92,6 +110,7 @@ enum class Outcome : uint8_t {
   RejectedInvalidCommand,
   RejectedExpired,
   RejectedDuplicate,
+  RejectedStaleBeforeLastStop,
   DeduplicationUnavailable,
   RejectedInterlock,
   RejectedAlreadyRunning,
@@ -121,13 +140,22 @@ class SafetyCore {
   bool isRunning() const { return running_; }
   bool outputReady() const { return outputReady_; }
 
+  static bool isStopAction(const char* action) {
+    return actionEqualsIgnoreCase(action, "STOP_PUMP") ||
+           actionEqualsIgnoreCase(action, "PUMP_OFF") ||
+           actionEqualsIgnoreCase(action, "EMERGENCY_STOP");
+  }
+
   Outcome process(const Command& command, int64_t nowEpoch, uint32_t nowMs,
                   const SafetyInputs& inputs) {
-    const Outcome safety = tick(nowMs, inputs);
+    refreshPersistedStopState();
+    const Outcome safety = tick(nowEpoch, nowMs, inputs);
 
     if (isStopAction(command.action)) {
       // STOP is idempotent and has priority over duplicate/expiry checks.
-      return forceOff() ? Outcome::Stopped : Outcome::OutputFailure;
+      if (!forceOff()) return Outcome::OutputFailure;
+      recordStopState(nowEpoch);
+      return Outcome::Stopped;
     }
     if (safety == Outcome::TimedOut || safety == Outcome::SafetyStopped)
       return Outcome::RejectedInterlock;
@@ -141,17 +169,23 @@ class SafetyCore {
     if (safety == Outcome::SafetyStopped || !allInterlocksClear(inputs))
       return Outcome::RejectedInterlock;
     if (!inputs.trustedUtcAvailable || nowEpoch <= 0) return Outcome::RejectedExpired;
+    if (!stopStatePersistenceReady_ || stopOccurredWithoutTrustedUtc_)
+      return Outcome::DeduplicationUnavailable;
+    if (command.expiresAtEpoch <= nowEpoch || command.expiresAtEpoch <= command.createdAtEpoch ||
+        command.expiresAtEpoch - command.createdAtEpoch > MaximumCommandAgeSeconds)
+      return Outcome::RejectedExpired;
 
     const auto timestamp = smartfarm::commands::validateTimestamp(
         command.createdAtEpoch, nowEpoch, MaximumCommandAgeSeconds);
     if (timestamp != smartfarm::commands::TimestampValidity::Valid)
       return Outcome::RejectedExpired;
+    if (lastStoppedAtEpoch_ > 0 && command.createdAtEpoch <= lastStoppedAtEpoch_)
+      return Outcome::RejectedStaleBeforeLastStop;
     if (!commandStore_.isReady()) return Outcome::DeduplicationUnavailable;
     if (commandStore_.isClaimed(command.commandId)) return Outcome::RejectedDuplicate;
     if (running_) return Outcome::RejectedAlreadyRunning;
 
-    const int64_t expiresAt = command.createdAtEpoch + MaximumCommandAgeSeconds;
-    const auto claim = commandStore_.claim(command.commandId, expiresAt, nowEpoch);
+    const auto claim = commandStore_.claim(command.commandId, command.expiresAtEpoch, nowEpoch);
     if (claim == PersistentCommandStore::ClaimResult::AlreadyClaimed)
       return Outcome::RejectedDuplicate;
     if (claim == PersistentCommandStore::ClaimResult::Unavailable)
@@ -164,7 +198,7 @@ class SafetyCore {
       startedAtMs_ = nowMs;
       offPending_ = true;
       outputReady_ = false;
-      (void)forceOff();
+      if (forceOff()) recordStopState(nowEpoch);
       return Outcome::OutputFailure;
     }
 
@@ -173,9 +207,13 @@ class SafetyCore {
     return Outcome::Started;
   }
 
-  Outcome tick(uint32_t nowMs, const SafetyInputs& inputs) {
-    if (offPending_)
-      return forceOff() ? Outcome::SafetyStopped : Outcome::OutputFailure;
+  Outcome tick(int64_t nowEpoch, uint32_t nowMs, const SafetyInputs& inputs) {
+    refreshPersistedStopState();
+    if (offPending_) {
+      if (!forceOff()) return Outcome::OutputFailure;
+      recordStopState(nowEpoch);
+      return Outcome::SafetyStopped;
+    }
 
     if (!running_) {
       if (!configuration_.enabled) return Outcome::Disabled;
@@ -183,31 +221,57 @@ class SafetyCore {
       return outputReady_ ? Outcome::Running : Outcome::OutputFailure;
     }
 
-    if (!allInterlocksClear(inputs))
-      return forceOff() ? Outcome::SafetyStopped : Outcome::OutputFailure;
+    if (!allInterlocksClear(inputs)) {
+      if (!forceOff()) return Outcome::OutputFailure;
+      recordStopState(nowEpoch);
+      return Outcome::SafetyStopped;
+    }
 
     // Unsigned subtraction is wrap-safe for a bounded duration below 2^31 ms.
-    if (static_cast<uint32_t>(nowMs - startedAtMs_) >= configuration_.maximumRuntimeMs)
-      return forceOff() ? Outcome::TimedOut : Outcome::OutputFailure;
+    if (static_cast<uint32_t>(nowMs - startedAtMs_) >= configuration_.maximumRuntimeMs) {
+      if (!forceOff()) return Outcome::OutputFailure;
+      recordStopState(nowEpoch);
+      return Outcome::TimedOut;
+    }
 
     return Outcome::Running;
   }
 
- private:
-  static bool isStartAction(const char* action) {
-    return action && (std::strcmp(action, "START_PUMP") == 0 ||
-                      std::strcmp(action, "PUMP_ON") == 0);
+  // Compatibility overload for tests/callers without a trusted wall clock.
+  // Runtime code uses the timestamped overload so a timeout invalidates queued
+  // START messages created before or at that stop.
+  Outcome tick(uint32_t nowMs, const SafetyInputs& inputs) {
+    return tick(0, nowMs, inputs);
   }
 
-  static bool isStopAction(const char* action) {
-    return action && (std::strcmp(action, "STOP_PUMP") == 0 ||
-                      std::strcmp(action, "PUMP_OFF") == 0 ||
-                      std::strcmp(action, "EMERGENCY_STOP") == 0);
+ private:
+  static bool isStartAction(const char* action) {
+    return actionEqualsIgnoreCase(action, "START_PUMP") ||
+           actionEqualsIgnoreCase(action, "PUMP_ON");
   }
 
   static bool allInterlocksClear(const SafetyInputs& inputs) {
     return inputs.networkAvailable && inputs.waterAvailable && inputs.sensorsValid &&
            inputs.trustedUtcAvailable;
+  }
+
+  void recordSuccessfulStop(int64_t nowEpoch) {
+    if (nowEpoch > lastStoppedAtEpoch_) lastStoppedAtEpoch_ = nowEpoch;
+  }
+
+  void refreshPersistedStopState() {
+    if (!commandStore_.isReady()) return;
+    const int64_t persistedStop = commandStore_.lastSuccessfulStopEpoch();
+    if (persistedStop > lastStoppedAtEpoch_) lastStoppedAtEpoch_ = persistedStop;
+    stopOccurredWithoutTrustedUtc_ =
+        stopOccurredWithoutTrustedUtc_ || commandStore_.stopOccurredWithoutTrustedUtc();
+  }
+
+  void recordStopState(int64_t nowEpoch) {
+    recordSuccessfulStop(nowEpoch);
+    if (!commandStore_.isReady() || !commandStore_.recordSuccessfulStop(nowEpoch))
+      stopStatePersistenceReady_ = false;
+    if (nowEpoch <= 0) stopOccurredWithoutTrustedUtc_ = true;
   }
 
   bool forceOff() {
@@ -233,9 +297,48 @@ class SafetyCore {
   Output& output_;
   PersistentCommandStore& commandStore_;
   uint32_t startedAtMs_ = 0;
+  int64_t lastStoppedAtEpoch_ = 0;
+  bool stopStatePersistenceReady_ = true;
+  bool stopOccurredWithoutTrustedUtc_ = false;
   bool outputReady_ = false;
   bool running_ = false;
   bool offPending_ = false;
 };
+
+// Shared command-decision path used by the runtime handler and portable tests.
+// It deliberately does not publish an ACK; callers may only persist/report the
+// returned outcome after their own durable-deduplication checks.
+inline bool isWithinCommandWindow(const smartfarm::commands::CommandRequest& request,
+                                 int64_t nowEpoch) {
+  if (request.createdAtEpoch <= 0 || request.expiresAtEpoch <= nowEpoch ||
+      request.expiresAtEpoch <= request.createdAtEpoch ||
+      request.expiresAtEpoch - request.createdAtEpoch > MaximumCommandAgeSeconds)
+    return false;
+  return smartfarm::commands::validateTimestamp(
+             request.createdAtEpoch, nowEpoch, MaximumCommandAgeSeconds) ==
+         smartfarm::commands::TimestampValidity::Valid;
+}
+
+inline Outcome processRequest(SafetyCore& core,
+                              const smartfarm::commands::CommandRequest& request,
+                              int64_t nowEpoch, uint32_t nowMs,
+                              const SafetyInputs& inputs) {
+  if (SafetyCore::isStopAction(request.action)) {
+    // An expired STOP still reaches the core's force-off path before command
+    // identity/expiry checks; fail-safe stop outranks all start validation.
+    return core.process(
+        {request.commandId, request.action, request.createdAtEpoch, request.expiresAtEpoch},
+        nowEpoch, nowMs, inputs);
+  }
+  if (!smartfarm::commands::isValidCommandId(request.commandId) ||
+      !smartfarm::commands::isSupportedAction(request.action))
+    return Outcome::RejectedInvalidCommand;
+  if (!isWithinCommandWindow(request, nowEpoch))
+    return Outcome::RejectedExpired;
+
+  return core.process(
+      {request.commandId, request.action, request.createdAtEpoch, request.expiresAtEpoch},
+      nowEpoch, nowMs, inputs);
+}
 
 }  // namespace smartfarm::actuator

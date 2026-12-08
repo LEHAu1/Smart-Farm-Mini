@@ -17,8 +17,25 @@
 #include <cstring>
 #include <type_traits>
 #include "actuator_safety_core.h"
+#include "actuator_gpio_output.h"
 #include "command_protocol.h"
 #include "soil_moisture_calibration.h"
+
+#ifndef SMARTFARM_ACTUATOR_ENABLED
+#define SMARTFARM_ACTUATOR_ENABLED 0
+#endif
+#ifndef SMARTFARM_ACTUATOR_BOARD_WIRING_VERIFIED
+#define SMARTFARM_ACTUATOR_BOARD_WIRING_VERIFIED 0
+#endif
+#ifndef SMARTFARM_ACTUATOR_RELAY_PIN
+#define SMARTFARM_ACTUATOR_RELAY_PIN -1
+#endif
+#ifndef SMARTFARM_ACTUATOR_RELAY_POLARITY
+#define SMARTFARM_ACTUATOR_RELAY_POLARITY 0
+#endif
+#ifndef SMARTFARM_ACTUATOR_MAX_RUNTIME_MS
+#define SMARTFARM_ACTUATOR_MAX_RUNTIME_MS 0
+#endif
 
 // Deliberately invalid until the operator measures dry and moist soil ADC
 // endpoints. Do not use example or immersion readings as calibration values.
@@ -29,22 +46,113 @@
 #define SMARTFARM_SOIL_MOISTURE_WET_ADC 0xFFFF
 #endif
 
-// This build has no relay/pump actuation. It accepts command envelopes only so
-// it can reject them safely, enforce expiry/deduplication, and report Failed.
+// The optional relay adapter exists only as a guarded software seam. Its
+// example configuration is disabled with Unknown polarity; physical sensor
+// mapping for water/safety interlocks is intentionally unverified.
 // GPIO34 raw soil ADC is diagnostic only until calibrated in soil.
 constexpr uint8_t SoilMoisturePin = 34;
 constexpr int64_t CommandMaxAgeSeconds = smartfarm::commands::DefaultCommandMaxAgeSeconds;
 constexpr time_t MinimumTrustedUtcEpoch = 1700000000;
 constexpr uint32_t UtcSyncRetryIntervalMs = 60000;
+// This sprint only verifies the software seam. A later reviewed change must
+// explicitly remove these build-time locks after wiring/relay verification.
+constexpr bool CommandBrokerPathEnabled = false;
+constexpr bool PhysicalActuatorOutputEnabled = false;
 constexpr char CommandLedgerNamespace[] = "sf-command";
 constexpr char CommandLedgerStorageKey[] = "ledger-v1";
+constexpr char CommandClaimStorageKey[] = "claims-v1";
 
 WiFiClientSecure secureNetwork;
 WiFiClient plainNetwork;
 MQTTClient mqtt(512);
 DHT dht(config::DhtDataPin, DHT11);
 Preferences commandPreferences;
+Preferences claimPreferences;
 smartfarm::commands::CommandLedger commandLedger{};
+smartfarm::commands::CommandClaimLedger commandClaimLedger{};
+
+class PersistentCommandStoreAdapter final : public smartfarm::actuator::PersistentCommandStore {
+ public:
+  bool begin() {
+    static_assert(std::is_trivially_copyable_v<smartfarm::commands::CommandClaimLedger>);
+    if (!claimPreferences.begin(CommandLedgerNamespace, false)) return false;
+    const size_t storedSize = claimPreferences.getBytesLength(CommandClaimStorageKey);
+    if (storedSize == 0) {
+      ready_ = claimPreferences.putBytes(CommandClaimStorageKey, &commandClaimLedger,
+                                         sizeof(commandClaimLedger)) == sizeof(commandClaimLedger);
+      return ready_;
+    }
+    if (storedSize != sizeof(commandClaimLedger) ||
+        claimPreferences.getBytes(CommandClaimStorageKey, &commandClaimLedger,
+                                  sizeof(commandClaimLedger)) != sizeof(commandClaimLedger))
+      return false;
+    for (const auto& entry : commandClaimLedger.entries) {
+      if (entry.valid && (!smartfarm::commands::isValidCommandId(entry.commandId) ||
+                          entry.expiresAtEpoch <= 0)) return false;
+    }
+    ready_ = true;
+    return true;
+  }
+
+  bool isReady() const override { return ready_; }
+  bool isClaimed(const char* commandId) const override {
+    return ready_ && commandClaimLedger.isClaimed(commandId, time(nullptr));
+  }
+  int64_t lastSuccessfulStopEpoch() const override {
+    return ready_ ? commandClaimLedger.lastSuccessfulStopEpoch : 0;
+  }
+  bool stopOccurredWithoutTrustedUtc() const override {
+    return ready_ && commandClaimLedger.stopOccurredWithoutTrustedUtc;
+  }
+  ClaimResult claim(const char* commandId, int64_t expiresAtEpoch,
+                    int64_t nowEpoch) override {
+    if (!ready_) return ClaimResult::Unavailable;
+    if (commandClaimLedger.isClaimed(commandId, nowEpoch)) return ClaimResult::AlreadyClaimed;
+    const auto before = commandClaimLedger;
+    if (!commandClaimLedger.claim(commandId, expiresAtEpoch, nowEpoch))
+      return ClaimResult::Unavailable;
+    if (claimPreferences.putBytes(CommandClaimStorageKey, &commandClaimLedger,
+                                  sizeof(commandClaimLedger)) != sizeof(commandClaimLedger)) {
+      commandClaimLedger = before;
+      ready_ = false;
+      return ClaimResult::Unavailable;
+    }
+    return ClaimResult::Claimed;
+  }
+
+  bool recordSuccessfulStop(int64_t stopEpoch) override {
+    if (!ready_) return false;
+    const auto before = commandClaimLedger;
+    if (!commandClaimLedger.recordSuccessfulStop(stopEpoch)) return false;
+    if (claimPreferences.putBytes(CommandClaimStorageKey, &commandClaimLedger,
+                                  sizeof(commandClaimLedger)) != sizeof(commandClaimLedger)) {
+      commandClaimLedger = before;
+      ready_ = false;
+      return false;
+    }
+    return true;
+  }
+
+ private:
+  bool ready_ = false;
+};
+
+smartfarm::actuator::ArduinoGpioDriver actuatorGpioDriver;
+smartfarm::actuator::HardwareConfiguration actuatorHardwareConfiguration{
+    PhysicalActuatorOutputEnabled && SMARTFARM_ACTUATOR_ENABLED != 0,
+    SMARTFARM_ACTUATOR_BOARD_WIRING_VERIFIED != 0,
+    SMARTFARM_ACTUATOR_RELAY_PIN,
+    SMARTFARM_ACTUATOR_RELAY_POLARITY == 1
+        ? smartfarm::actuator::RelayPolarity::ActiveHigh
+        : SMARTFARM_ACTUATOR_RELAY_POLARITY == 2
+              ? smartfarm::actuator::RelayPolarity::ActiveLow
+              : smartfarm::actuator::RelayPolarity::Unknown,
+    SMARTFARM_ACTUATOR_MAX_RUNTIME_MS};
+smartfarm::actuator::ConfigurableGpioOutput actuatorOutput(
+    actuatorHardwareConfiguration, actuatorGpioDriver);
+PersistentCommandStoreAdapter commandStore;
+smartfarm::actuator::SafetyCore actuatorSafetyCore(
+    actuatorHardwareConfiguration, actuatorOutput, commandStore);
 
 struct PendingTelemetry {
   bool occupied = false;
@@ -62,6 +170,7 @@ uint32_t lastSampleAt = 0;
 uint32_t lastWifiAttemptAt = 0;
 uint32_t lastMqttAttemptAt = 0;
 uint32_t lastUtcSyncAttemptAt = 0;
+uint32_t lastSafetyTickAt = 0;
 bool utcSyncAttempted = false;
 bool wifiAttempted = false;
 bool mqttAttempted = false;
@@ -299,7 +408,8 @@ bool initializeCommandLedger() {
 
   for (const auto& entry : commandLedger.entries) {
     if (entry.valid && (!smartfarm::commands::isValidCommandId(entry.acknowledgement.commandId) ||
-                        std::strcmp(entry.acknowledgement.status, "Failed") != 0)) {
+                        (std::strcmp(entry.acknowledgement.status, "Failed") != 0 &&
+                         std::strcmp(entry.acknowledgement.status, "Acknowledged") != 0))) {
       Serial.println("Command NVS record failed validation; all commands will be rejected.");
       commandLedger = smartfarm::commands::CommandLedger{};
       return false;
@@ -308,6 +418,8 @@ bool initializeCommandLedger() {
   return true;
 }
 
+bool initializeCommandStore() { return commandStore.begin(); }
+
 bool persistCommandLedger() {
   if (!commandLedgerReady) return false;
   return commandPreferences.putBytes(
@@ -315,7 +427,7 @@ bool persistCommandLedger() {
 }
 
 bool publishCommandAcknowledgement(const smartfarm::commands::AckRecord& acknowledgement) {
-  if (config::TelemetryOnly || !mqtt.connected()) return false;
+  if (config::TelemetryOnly || !CommandBrokerPathEnabled || !mqtt.connected()) return false;
   char topic[128];
   std::snprintf(topic, sizeof(topic), "smartfarm/device/%s/ack", config::DeviceCode);
   char payload[256];
@@ -350,16 +462,41 @@ void handleCommandMessage(String& topic, String& payload) {
   smartfarm::commands::CommandRequest command{};
   const bool parsed = smartfarm::commands::JsonReader(
       std::string_view(payload.c_str(), payload.length())).parseCommand(command);
+
+  const time_t now = time(nullptr);
+  const bool stopRequest = parsed &&
+      smartfarm::actuator::SafetyCore::isStopAction(command.action);
+  smartfarm::actuator::Outcome stopOutcome = smartfarm::actuator::Outcome::RejectedInvalidCommand;
+  if (stopRequest) {
+    // Emergency OFF is evaluated immediately after syntactic parsing, before
+    // command-ID or UTC/expiry checks. Invalid/untrusted inputs still receive
+    // no ACK; malformed JSON never reaches the output path.
+    const smartfarm::actuator::SafetyInputs stopInputs{
+        WiFi.status() == WL_CONNECTED, false, false,
+        now >= MinimumTrustedUtcEpoch};
+    stopOutcome = smartfarm::actuator::processRequest(
+        actuatorSafetyCore, command, now, millis(), stopInputs);
+  }
+
   if (!smartfarm::commands::isValidCommandId(command.commandId)) {
-    Serial.println("Ignoring command without a valid commandId; no ACK can be correlated.");
+    Serial.println(stopRequest
+        ? "STOP safety path evaluated; ignoring ACK because commandId is invalid."
+        : "Ignoring command without a valid commandId; no ACK can be correlated.");
     return;
   }
 
-  const time_t now = time(nullptr);
   if (now < MinimumTrustedUtcEpoch) {
-    const auto failure = makeFailedAcknowledgement(
-        command.commandId, "UTC unavailable; command expiry cannot be verified.", now);
-    publishCommandAcknowledgement(failure);
+    // Expiry and deduplication cannot be trusted without UTC; never emit an
+    // acknowledgement that could be mistaken for a timely command result.
+    Serial.println("Command rejected without ACK because trusted UTC is unavailable.");
+    return;
+  }
+
+  if (stopRequest && !smartfarm::actuator::isWithinCommandWindow(command, now)) {
+    // The OFF safety action was already evaluated above. Suppress a late ACK;
+    // it would be ignored by the backend and could falsely imply a timely
+    // command result even though STOP was deliberately prioritized.
+    Serial.println("Late STOP was evaluated for safe-off; acknowledgement suppressed.");
     return;
   }
 
@@ -374,7 +511,7 @@ void handleCommandMessage(String& topic, String& payload) {
   if (!commandLedgerReady) {
     failureReason = "Persistent command deduplication unavailable; no action taken.";
   } else if (!parsed) {
-    failureReason = "Malformed command or missing expiry timestamp; no action taken.";
+    failureReason = "Malformed command or missing/invalid expiresAtUtc; no action taken.";
   } else {
     const auto timestampValidity = smartfarm::commands::validateTimestamp(
         command.createdAtEpoch, now, CommandMaxAgeSeconds);
@@ -385,21 +522,52 @@ void handleCommandMessage(String& topic, String& payload) {
     } else if (!smartfarm::commands::isSupportedAction(command.action)) {
       failureReason = "Unsupported command action; no action taken.";
     } else {
-      // This telemetry firmware contains no actuator output by design. Never
-      // report Acknowledged or Completed for a command it cannot execute.
-      failureReason = "Actuator control is not implemented in telemetry firmware.";
+      // Runtime interlocks are conservative until real sensor-to-actuator
+      // wiring and state mapping have been reviewed; telemetry mode never
+      // registers this handler or reaches the MQTT ACK publisher.
+      const smartfarm::actuator::SafetyInputs inputs{
+          WiFi.status() == WL_CONNECTED, false, false,
+          now >= MinimumTrustedUtcEpoch};
+      const auto outcome = stopRequest
+          ? stopOutcome
+          : smartfarm::actuator::processRequest(
+                actuatorSafetyCore, command, now, millis(), inputs);
+      if (outcome == smartfarm::actuator::Outcome::Started ||
+          outcome == smartfarm::actuator::Outcome::Stopped) {
+        // Acknowledged means a software request was accepted only; it never
+        // asserts water flow or physical actuator feedback. Completed is never
+        // emitted by this firmware.
+        auto acknowledgement = makeFailedAcknowledgement(
+            command.commandId, "Output request accepted; physical flow is unverified.", now);
+        std::snprintf(acknowledgement.status, sizeof(acknowledgement.status), "%s", "Acknowledged");
+        acknowledgement.expiresAtEpoch = command.expiresAtEpoch;
+        if (!commandLedger.remember(acknowledgement, now) || !persistCommandLedger()) {
+          commandLedgerReady = false;
+          failureReason = "Acknowledgement persistence failed; no ACK is emitted.";
+        } else if (publishCommandAcknowledgement(acknowledgement)) {
+          return;
+        } else {
+          failureReason = "Output request accepted; physical flow is unverified; ACK publish unavailable.";
+        }
+      } else {
+        failureReason = outcome == smartfarm::actuator::Outcome::RejectedExpired
+            ? "Command expired or exceeds the configured maximum duration; no action taken."
+            : outcome == smartfarm::actuator::Outcome::RejectedInterlock
+                ? "Safety interlock rejected command; no action taken."
+                : "Actuator output is disabled or unverified; no action taken.";
+      }
     }
   }
 
   auto acknowledgement = makeFailedAcknowledgement(command.commandId, failureReason, now);
   if (!commandLedger.remember(acknowledgement, now)) {
-    std::snprintf(acknowledgement.errorMessage, sizeof(acknowledgement.errorMessage),
-                  "%s", "Command deduplication storage is full; no action taken.");
+    Serial.println("Command result not acknowledged because persistent deduplication storage is full.");
+    return;
   }
   if (!persistCommandLedger()) {
-    std::snprintf(acknowledgement.errorMessage, sizeof(acknowledgement.errorMessage),
-                  "%s", "Persistent command deduplication write failed; no action taken.");
     commandLedgerReady = false;
+    Serial.println("Command result not acknowledged because persistent deduplication write failed.");
+    return;
   }
   if (!publishCommandAcknowledgement(acknowledgement))
     Serial.println("Command Failed ACK publish failed; broker/backend retry may redeliver it.");
@@ -408,7 +576,7 @@ void handleCommandMessage(String& topic, String& payload) {
 }
 
 bool subscribeToCommands() {
-  if (config::TelemetryOnly) {
+  if (config::TelemetryOnly || !CommandBrokerPathEnabled) {
     commandSubscribed = false;
     return mqtt.connected();
   }
@@ -469,13 +637,15 @@ void setup() {
   pinMode(config::FloatSwitchPin, INPUT_PULLUP);
   dht.begin();
   WiFi.setAutoReconnect(true);
-  commandLedgerReady = !config::TelemetryOnly && initializeCommandLedger();
-  if (!config::TelemetryOnly) mqtt.onMessage(handleCommandMessage);
+  commandLedgerReady = !config::TelemetryOnly && CommandBrokerPathEnabled && initializeCommandLedger();
+  if (!config::TelemetryOnly && CommandBrokerPathEnabled && !initializeCommandStore())
+    Serial.println("Persistent command claim storage unavailable; actuation will fail closed.");
+  if (!config::TelemetryOnly && CommandBrokerPathEnabled) mqtt.onMessage(handleCommandMessage);
 
   if (config::MqttUseTls) mqtt.begin(config::MqttHost, config::MqttPort, secureNetwork);
   else mqtt.begin(config::MqttHost, config::MqttPort, plainNetwork);
   mqtt.setOptions(30, true, 3000);
-  if (config::TelemetryOnly)
+  if (config::TelemetryOnly || !CommandBrokerPathEnabled)
     Serial.println("Smart Farm Mini telemetry-only firmware; command subscription and ACK publishing are disabled.");
   else
     Serial.println("Smart Farm Mini command intake fails closed and never actuates hardware.");
@@ -492,6 +662,17 @@ void loop() {
   else commandSubscribed = false;
 
   const uint32_t now = millis();
+  if (now - lastSafetyTickAt >= 100) {
+    lastSafetyTickAt = now;
+    const time_t utcNow = time(nullptr);
+    const smartfarm::actuator::SafetyInputs safetyInputs{
+        WiFi.status() == WL_CONNECTED, false, false,
+        utcNow >= MinimumTrustedUtcEpoch};
+    // Periodic watchdog is compiled under the actuator hard lock. Water and
+    // sensor interlocks stay false until actual hardware mapping is verified.
+    (void)actuatorSafetyCore.tick(utcNow, now, safetyInputs);
+  }
+
   if (now - lastSampleAt >= config::SampleIntervalMs) {
     lastSampleAt = now;
     sampleSensors();
