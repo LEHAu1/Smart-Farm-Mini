@@ -15,6 +15,9 @@ namespace SmartFarm.WebAPI
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            // Nạp cấu hình local (chứa secrets, không commit lên Git)
+            builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
             // 1. Đăng ký Application & Infrastructure Services (Clean Architecture DI)
             builder.Services.AddApplicationServices();
             builder.Services.AddInfrastructureServices(builder.Configuration);

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { evaluateBackgroundSupport } from '../../utils/background-support';
 import { AppBackgroundFallback } from './AppBackgroundFallback';
+import { BotanicalForestBackground } from './BotanicalForestBackground';
 import type { SylvaLivingWorldVariant } from '../threeui/sylva-living-world/SylvaLivingWorldScene';
 
 const SylvaLivingWorldSceneLazy = React.lazy(() =>
@@ -65,6 +66,13 @@ export const AppBackgroundScene = React.memo(function AppBackgroundScene({
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Only load the heavy 891KB 3D Sylva iframe when explicitly requested via ?bg= query param
+    const searchParams = new URLSearchParams(location.search);
+    if (!searchParams.has('bg')) {
+      setCanRender3D(false);
+      return;
+    }
+
     // Evaluate hardware capability & preferences
     const support = evaluateBackgroundSupport();
     if (!support.supported) {
@@ -82,17 +90,20 @@ export const AppBackgroundScene = React.memo(function AppBackgroundScene({
     return () => {
       cancelFn(handle as number);
     };
-  }, []);
+  }, [location.search, propVariant]);
 
   return (
     <div
       className={`fixed inset-0 z-0 pointer-events-none select-none overflow-hidden ${className}`}
       aria-hidden="true"
     >
-      {/* ── Base Fallback Background (Visible immediately, then covered by 3D scene) ── */}
+      {/* ── Base Fallback Background ── */}
       <AppBackgroundFallback />
 
-      {/* ── ThreeUI Sylva Living World 3D Scene ── */}
+      {/* ── Lightweight Native Three.js Botanical Forest Background (Zero-lag 60fps) ── */}
+      {!canRender3D && <BotanicalForestBackground />}
+
+      {/* ── ThreeUI Sylva Living World 3D Scene (only when ?bg= is explicitly set) ── */}
       {canRender3D && (
         <Suspense fallback={null}>
           <SylvaLivingWorldSceneLazy
