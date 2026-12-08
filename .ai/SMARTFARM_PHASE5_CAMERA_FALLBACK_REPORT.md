@@ -19,7 +19,7 @@
 | `EXISTING_CAMERA_REGRESSION` | PASS automated | Backend 332 PASS / 27 SKIP; Frontend 157 PASS, typecheck và build PASS. ESP32 camera vật lý chưa được chạy. |
 | `PHYSICAL_ESP32_CAM_DEFERRED` | PASS | Không tiếp tục xử lý COM4; không flash hoặc thao tác phần cứng. Tích hợp camera vật lý vẫn chưa xác minh. |
 | `ACADEMIC_DOCUMENTATION_UPDATED` | PASS có giới hạn | Cập nhật báo cáo dự thảo, checklist, traceability, sơ đồ, speaker notes, HTML presentation, `.ai/PROGRESS.md`, `.ai/BACKLOG.md`. Bản PDF/DOCX cũ chưa được tái tạo và vẫn là artifact cũ. |
-| `LOCAL_COMMIT` | PENDING | Sẽ tạo commit local sau khi hoàn tất kiểm tra staged diff. Không push/PR. |
+| `LOCAL_COMMIT` | PASS | Source, tests và báo cáo đã được commit trên nhánh local `integration/deadline-delivery`; không push/PR. Một số artifact cũ, không liên quan vẫn untracked và được giữ nguyên ngoài commit. |
 
 ## Triển khai
 
