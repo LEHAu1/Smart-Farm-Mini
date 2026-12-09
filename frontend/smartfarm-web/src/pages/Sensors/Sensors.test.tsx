@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
   vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-11-30T00:00:00Z');
   getMock.mockReset().mockImplementation((url: string) => {
-    if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
+    if (url.startsWith('/api/devices')) return Promise.resolve({ data: { items: [device] } });
     if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: 30, airTemperature: 24, airHumidity: 60 } });
     if (url.endsWith('/sensors/history')) return Promise.resolve({ data: {
       deviceId: 'device-1', sensorType: 1, sensorTypeName: 'SoilMoisture', unit: '%',
@@ -62,7 +62,7 @@ describe('Sensors page', () => {
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'false');
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '');
     getMock.mockImplementation((url: string) => {
-      if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
+      if (url.startsWith('/api/devices')) return Promise.resolve({ data: { items: [device] } });
       if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: null, waterTemperature: null } });
       if (url.endsWith('/sensors/history')) return Promise.resolve({ data: {
         deviceId: 'device-1', sensorType: 1, sensorTypeName: 'SoilMoisture', unit: '%', dataPoints: [],
@@ -81,7 +81,7 @@ describe('Sensors page', () => {
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'false');
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '');
     getMock.mockImplementation((url: string) => {
-      if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
+      if (url.startsWith('/api/devices')) return Promise.resolve({ data: { items: [device] } });
       if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: 0 } });
       if (url.endsWith('/sensors/history')) return Promise.resolve({ data: {
         deviceId: 'device-1', sensorType: 1, sensorTypeName: 'SoilMoisture', unit: '%',
@@ -102,7 +102,7 @@ describe('Sensors page', () => {
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'true');
     vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '2026-12-01T12:00:00Z');
     getMock.mockImplementation((url: string) => {
-      if (url === '/api/devices') return Promise.resolve({ data: { items: [device] } });
+      if (url.startsWith('/api/devices')) return Promise.resolve({ data: { items: [device] } });
       if (url.endsWith('/sensors/latest')) return Promise.resolve({ data: { deviceId: 'device-1', soilMoisture: 0 } });
       if (url.endsWith('/sensors/history')) return Promise.resolve({ data: {
         deviceId: 'device-1', sensorType: 1, sensorTypeName: 'SoilMoisture', unit: '%',
