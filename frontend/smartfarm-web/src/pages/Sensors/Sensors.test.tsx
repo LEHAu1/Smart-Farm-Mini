@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import SensorsPage from './index';
 
@@ -40,7 +41,7 @@ beforeEach(() => {
 
 describe('Sensors page', () => {
   it('loads raw sensor history, supports accessible sensor/range controls, and requests aggregates for 30 days', async () => {
-    render(<SensorsPage />);
+    render(<MemoryRouter><SensorsPage /></MemoryRouter>);
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'Thông số môi trường chi tiết' })).toBeTruthy();
     expect(await screen.findByRole('img', { name: 'Biểu đồ lịch sử cảm biến' })).toBeTruthy();
@@ -69,7 +70,7 @@ describe('Sensors page', () => {
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
 
-    render(<SensorsPage />);
+    render(<MemoryRouter><SensorsPage /></MemoryRouter>);
     expect(await screen.findAllByText('Chưa hiệu chuẩn')).not.toHaveLength(0);
     expect(screen.getByText('Chưa tích hợp')).toBeTruthy();
     expect(screen.getByText('Chưa hiệu chuẩn độ ẩm đất')).toBeTruthy();
@@ -89,7 +90,7 @@ describe('Sensors page', () => {
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
 
-    render(<SensorsPage />);
+    render(<MemoryRouter><SensorsPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Thông số môi trường chi tiết' })).toBeTruthy();
     expect(await screen.findByText('Chưa hiệu chuẩn')).toBeTruthy();
     expect(screen.queryByText('0.0 %')).toBeNull();
@@ -113,7 +114,7 @@ describe('Sensors page', () => {
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
 
-    render(<SensorsPage />);
+    render(<MemoryRouter><SensorsPage /></MemoryRouter>);
     expect(await screen.findByText(/Trung bình: 41\.0 %/)).toBeTruthy();
     expect(screen.queryByText('0.0 %')).toBeNull();
     expect(await screen.findByText(/Số mẫu: 1/)).toBeTruthy();
