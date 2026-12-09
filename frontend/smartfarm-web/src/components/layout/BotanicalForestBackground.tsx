@@ -131,7 +131,7 @@ export const BotanicalForestBackground = React.memo(function BotanicalForestBack
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const container = mountRef.current;
     if (!container) return;
