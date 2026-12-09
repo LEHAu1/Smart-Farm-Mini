@@ -25,7 +25,7 @@ export const TiltCard3D = React.memo(function TiltCard3D({
   useEffect(() => {
     // Disable on touch devices or reduced-motion
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isReduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (isTouch || isReduced) {
       setIsSupported(false);
     }
