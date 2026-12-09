@@ -39,7 +39,7 @@ describe('AuthLayout scene resilience', () => {
     render(
       <ThemeProvider>
         <LanguageProvider>
-          <MemoryRouter initialEntries={['/login']}>
+          <MemoryRouter initialEntries={['/login?bg=sequoia-mist']}>
             <LoginPage />
           </MemoryRouter>
         </LanguageProvider>
