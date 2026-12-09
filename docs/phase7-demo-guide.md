@@ -21,7 +21,7 @@ Expected addresses after a clean start:
 - Backend health: `http://127.0.0.1:5218/health/ready`
 - Plant source: `http://127.0.0.1:5293/screen-capture-plant-demo.html`
 
-On 08/12/2026, the launcher verified database identity/migrations and disk requirements, then failed closed because port 5218 was already occupied. It did not terminate or replace the process. A repeatable full clean startup has therefore **not** been demonstrated while the existing services own these ports.
+On 09/12/2026, the final launcher completed clean startup twice, with a successful shutdown between runs. It checks the exact disposable clone and all 12 migrations, waits for full Backend health, and verifies all three HTTP services. At the last check, MQTT remained Connected/GrantedQoS1 but `FARM-ESP32-001` was Offline; the dashboard therefore showed saved readings as stale, not live telemetry. Use the offline fallback below if the device has not resumed publishing.
 
 ## Stop
 
@@ -30,7 +30,7 @@ Set-Location 'C:\Users\Lenovo\AppData\Local\Temp\SmartFarmDeadlineIntegration_20
 \.ai\Stop_Phase7_Demo.ps1
 ```
 
-The shutdown script checks the recorded PID, process start time, command line, worker role, and database marker before stopping a recorded process. If a port belongs to another process, it leaves that process untouched.
+The shutdown script checks the recorded PID, process start time, command line, worker role, and database marker before stopping a recorded process. The final rehearsal stopped exactly the three manifest-owned processes and confirmed ports 5218, 5173, and 5293 were free. If a port belongs to another process, it leaves that process untouched.
 
 ## Recovery / offline presentation
 

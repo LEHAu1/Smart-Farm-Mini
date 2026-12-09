@@ -1,6 +1,6 @@
 # Smart Farm Mini — Phase 7 Final Acceptance
 
-**Ngày:** 08/12/2026 (Asia/Saigon)
+**Ngày kiểm thử source:** 08/12/2026; **đóng release:** 09/12/2026 (Asia/Saigon)
 **Nhánh:** `integration/deadline-delivery`
 **Tested source:** `f2afda4a6621c06f1492e6bcbcd6954a62121000`
 **HEAD trước final Phase 7 commit:** `238ee84191f05db2a01c7a82bf4688bdbb63e99` (Phase 6 report only). Source code không đổi so với tested source.
@@ -9,19 +9,20 @@
 
 | Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|
-| Demo startup/shutdown scripts | **PASS — review** | PowerShell 5.1 parse pass; exact DB/12 migrations, port/disk checks, health checks, flags fail-closed; shutdown chỉ nhận diện tiến trình trong manifest theo PID/start time/command line. |
-| Startup run | **BLOCKED SAFELY** | Script xác minh LocalDB clone và migration history, sau đó dừng vì port 5218 đang được một process khác dùng; không dừng process đó và không khởi động service trùng. Vì vậy clean startup/recovery chưa được thực thi. |
+| Demo startup/shutdown scripts | **PASS sau hotfix** | PowerShell 5.1 parse pass. Launcher chờ đủ health conditions; bỏ cờ Vite 8 `--cacheDir` không hợp lệ và shutdown ghi manifest được trên PowerShell 5.1. Shutdown chỉ dừng process khớp PID/start time/command line trong manifest. |
+| Startup / shutdown / restart | **PASS** | Launcher khởi động Backend/Frontend/plant source và health/HTTP preflight đạt. Shutdown dừng đúng 3 process trong manifest và giải phóng ba cổng. Khởi động lần hai thành công; runtime hiện đang chạy. |
 | Demo DB identity/runtime | **PASS** | `SmartFarmPhase6Independent_228dfdcbfd154b248b97f559a561ad38`, Ready; 12 migrations; MQTT TLS 8883 Connected; telemetry SUBACK GrantedQoS1. |
-| Physical telemetry | **PASS** | SQL clone lúc `2026-12-08T14:39:53Z`: AirTemperature 30.20 °C, AirHumidity 78.90%, WaterLevel 100%; Browser Dashboard/Device Details Online; SignalR Connected. |
-| CSV export | **PASS** | Browser tải 293 AirTemperature rows; header gồm UTC timestamp/value/min/max/sampleCount/unit; 293/293 timestamp/value/unit tuples khớp SQL. Soil export bị tắt khi chưa hiệu chuẩn. |
-| Screen Capture lifecycle | **PASS có giới hạn** | Preview/changing plant, upload HTTP 201, hai snapshot `SCREEN_CAPTURE` được lưu và tồn tại sau reload. Sau Stop: video track `readyState=ended`, stream track ended, `srcObject=null`, UI inactive. App dùng `track.stop()`, do đó browser-generated `ended` event count 0 — không được coi là lỗi. Chrome toolbar indicator không thể xác minh qua page DOM. |
+| Physical telemetry | **BLOCKED — thiết bị Offline tại lần đóng release** | SQL clone còn dữ liệu lịch sử: AirTemperature 30.80 °C, AirHumidity 76.10%, WaterLevel 100%; `LastSeenAtUtc=2026-12-08T15:18:24Z`, `IsOnline=0`. UI hiển thị Offline, dữ liệu cũ và timestamp; không ghi nhận reading ESP32 mới trong lần chạy này. |
+| CSV export | **PASS** | Browser tải 646 AirTemperature rows; header `timestampUtc,value,minValue,maxValue,sampleCount,unit`; 646/646 bộ timestamp/value/unit khớp truy vấn SQL chỉ đọc. Soil export bị tắt khi chưa hiệu chuẩn. |
+| Screen Capture lifecycle | **PASS có giới hạn** | Operator chọn plant-demo tab trong native picker; preview hiện. Một ảnh demo được upload và hiện trong gallery; database clone có 4 snapshot `SCREEN_CAPTURE`. Sau Stop: `video.srcObject=null`, không còn track và UI inactive. Nguồn là minh họa local, không phải ESP32-CAM. |
 | Synthetic vs physical camera | **PASS phân biệt** | Camera provider synthetic, Offline, không gắn device; không có claim về ESP32-CAM vật lý. |
 | Irrigation | **PASS — dry-run only** | Một evaluation bị Blocked bởi soil calibration/stale input; `IsDryRun=1`, `CommandCreated=0`; rule test đã tắt. |
 | Command safety | **PASS** | Health: creation=false, dispatch=false, ACK subscription=false. Năm command lịch sử vẫn Pending; không tạo/publish command mới. |
 | Migration clone rehearsal | **PASS** | Restored disposable clone có 12 migration records; second update no-op; no model drift; DBCC and business data preservation passed theo rehearsal QA. Live `SmartFarmMiniDb` không được truy cập/ghi trong Phase 7. |
 | Regression | **PASS** | Backend 332 passed / 27 skipped / 0 failed. Frontend 157/157; typecheck/build pass. SQL integration tests isolated fixture/rehearsal passed in prior evidence; không chạy lại vì source không đổi. |
+| Browser smoke sau clean start | **PASS có giới hạn** | Browser MCP tạo tài khoản QA chỉ trong clone, đăng nhập mới, `GET /api/Auth/me` 200, Dashboard render, logout và protected route redirect. Tài khoản mới không sở hữu thiết bị; device/CSV smoke đã chạy trên phiên chủ thiết bị trước đó. |
 | Native tests / independent QA | **PASS — 2 lần chạy độc lập trong Phase 7** | Developer và QA đều build/run `actuator_safety_core_tests` và `command_protocol_tests` bằng MSVC 19.44.35230.0 x64; cả 4 compile và 4 executable exit code 0. Mỗi lần build phát sinh 6 và 3 cảnh báo C4996 `strcpy`; không có TRX/stdout logs được giữ. |
-| Token incident | **NOT VERIFIED** | Review logging không thấy middleware log credentials/headers/tokens. Token test từng xuất hiện trong tool output; lifetime policy là 15 phút nhưng `exp` của token cụ thể không được decode/kiểm tra hay individually invalidate. Không tái sử dụng. |
+| Token/credential incident | **NOT VERIFIED — xử lý còn thiếu** | Candidate secret scan không tìm thấy JWT/private key/literal credential assignment. JWT lifetime 15 phút và validation bật với zero clock skew, nhưng `exp` của token từng lộ chưa được kiểm tra hay individually invalidate. Browser autofill cũng đưa giá trị đăng nhập của tài khoản test vào snapshot tool; trường đã được xóa, mật khẩu không được dùng lại. Cần rotate mật khẩu test nếu tài khoản còn dùng. |
 | Academic PDF/presentation | **PASS sau khi render và kiểm tra** | Final DOCX/PDF và deck PDF được tạo tại `output/`; page count/visual inspection ghi trong deliverables. Placeholder danh tính học thuật vẫn giữ theo yêu cầu. |
 | Demo video | **NOT CREATED** | Có kịch bản 7 phút và operator recording procedure; không tạo video file. |
 | Live migration / PR | **NOT RUN / NOT PUBLISHED** | Tạo approval request #8–#12, không migration thật. Không push, PR hoặc CI mới. |
@@ -29,17 +30,19 @@
 ## Snapshot dữ liệu và an toàn
 
 - Backend health thực đọc: database Ready, đúng clone; MQTT Connected qua TLS 8883; telemetry topic `smartfarm/device/FARM-ESP32-001/telemetry` GrantedQoS1; telemetryReady true; mọi command flags false.
-- SQL chỉ query database clone. Bảng `DeviceCommands` vẫn có 5 bản ghi Status `1` (Pending); `CameraSnapshots` có 2 `SCREEN_CAPTURE` rows.
-- Latest reading evidence: `2026-12-08T14:39:53Z`, AirTemperature `30.20 °C`, AirHumidity `78.90%`, WaterLevel `100%` (hiển thị nhị phân “Đủ nước”).
-- Browser MCP page inspection xác nhận Dashboard có sensor cards và telemetry; ảnh overview được chụp tại “All Plant Pots” cho gateway/SignalR status và vẫn có hero empty-state copy. Ảnh Device Detail là bằng chứng trực quan cho `FARM-ESP32-001` readings sau khi chọn thiết bị. Không dùng hero copy làm bằng chứng rằng readings thiếu.
+- SQL chỉ query database clone. Bảng `DeviceCommands` có 5 bản ghi Status `1` (Pending), không tăng; `CameraSnapshots` có 4 `SCREEN_CAPTURE` rows sau lần capture được duyệt. Clone có đúng 12 migration records.
+- Lần kiểm tra cuối: device `IsOnline=0`, LastSeen `2026-12-08T15:18:24Z`; history AirTemperature `30.80 °C`, AirHumidity `76.10%`, WaterLevel `100%`. Dashboard phân biệt Offline và dữ liệu cũ, hiển thị timestamp.
+- Browser MCP xác nhận Device Detail theo phiên chủ thiết bị; account QA mới đã đăng nhập thành công nhưng không sở hữu device. Không dùng empty dashboard của account QA làm bằng chứng cho device telemetry.
+- Fresh CSV download có 646 dòng AirTemperature; truy vấn SQL clone read-only có 646 dòng tương ứng và 0 tuple timestamp/value/unit sai khác.
+- Không vào `SmartFarmMiniDb`, database E2E cũ hoặc database khác; không chạy migration, publish MQTT command, flash firmware, vận hành actuator hoặc xóa dữ liệu.
 - Không vào `SmartFarmMiniDb`, database E2E cũ hoặc database khác; không chạy migration, publish MQTT command, flash firmware, vận hành actuator hoặc xóa dữ liệu.
 
 ## Remaining blockers / limitations
 
-1. Phase 7 startup script chưa chạy thành công toàn vòng do port 5218 đã được process tồn tại chiếm; không dừng process không rõ quyền sở hữu. Dùng offline fallback nếu ports chưa được giải phóng an toàn.
-2. Token-specific expiry/invalidation chưa xác minh; credential/security incident không được tuyên bố đã khắc phục.
+1. FARM-ESP32-001 hiện Offline; dữ liệu dashboard là lịch sử, không phải telemetry mới sau clean start.
+2. Token-specific expiry/invalidation chưa xác minh; mật khẩu tài khoản test xuất hiện trong browser snapshot và cần rotate nếu tài khoản tiếp tục dùng.
 3. Google OAuth vẫn 403 do origin allow-list; email/password login là luồng demo đã qua acceptance trước đó.
-4. Embedded scene font CORS warning và `THREE.Clock` deprecated warning còn lại; không chặn Dashboard.
+4. Browser console ghi nhận Google Identity/FedCM 403 và `ERR_FAILED` cho một tài nguyên ngoài; không chặn luồng email/password, dashboard hoặc CSV.
 5. Physical ESP32-CAM, calibrated SoilMoisture, WaterTemperature, physical pump/relay và automatic irrigation chưa được xác minh. `ACTUATOR_CONTROL: NO-GO`.
 6. Migration `SmartFarmMiniDb` #8–#12 chỉ có bản yêu cầu phê duyệt; hiện trạng live phải đọc lại tại maintenance window trước khi triển khai.
 7. Không có video file; có speaker script và hướng dẫn quay.
@@ -57,7 +60,7 @@
 
 ## Final verdict
 
-- `DEMO_READY`: **CONDITIONAL** — telemetry, CSV, browser capture software, and clone-backed dashboard are verified. Startup script intentionally refuses an occupied port, so clean relaunch is still pending.
+- `DEMO_READY`: **CONDITIONAL** — clean start/shutdown/restart, authenticated UI, history/CSV, and Screen Capture software are verified; live device telemetry is unavailable because the device is Offline.
 - `LIVE_MIGRATION`: **NOT RUN; separate approval required**.
 - `REMOTE_PR_AND_CI`: **NOT PUBLISHED / NOT RUN**.
 - `TOKEN_SPECIFIC_EXPIRY`: **NOT VERIFIED**.
@@ -66,3 +69,13 @@
 - `COMMAND_CREATION` / `COMMAND_DISPATCH`: **DISABLED**.
 - `PHYSICAL_ESP32_CAM`: **DEFERRED / NOT VERIFIED**.
 - `ACTUATOR_CONTROL`: **NO-GO**.
+
+## Release closure — 09/12/2026
+
+- Clean start, shutdown, và lần restart tiếp theo đều được chạy bằng Windows PowerShell 5.1. Shutdown dừng đúng ba tiến trình trong manifest; cổng 5218/5173/5293 được xác nhận free trước lần restart cuối. Runtime hiện đang chạy và health Ready.
+- Hai lỗi startup và một lỗi shutdown được sửa tối thiểu trên launcher: health polling đợi đến khi mọi guard đạt; bỏ tùy chọn Vite `--cacheDir` không hợp lệ; thêm các property mới vào manifest đúng cách trên PowerShell 5.1.
+- Final health: clone chính xác, 12 migration records, TLS 8883, MQTT Connected, GrantedQoS1, đúng telemetry topic; command creation/dispatch/ACK false. `ASPNETCORE_TEMP` và private snapshot storage ở D:. Automatic irrigation được cấu hình dry-run only.
+- Browser MCP smoke: fresh test account đăng ký/đăng nhập, `/api/Auth/me` 200, Dashboard render, logout và protected-route redirect. Phiên owner xác minh device detail Offline/stale. CSV 646/646 khớp SQL. Screen Capture tab preview, upload/gallery và Stop cleanup được kiểm tra; stream không còn gắn vào video sau Stop.
+- Thiết bị không gửi telemetry mới: lần cuối trong SQL là `2026-12-08T15:18:24Z`, `IsOnline=0`. Camera vật lý, soil calibration và actuator vẫn chưa xác minh.
+- Secret scan candidate diff không tìm thấy JWT/private key/literal credential assignment. JWT cụ thể đã lộ chưa được decode hoặc individually invalidated. Browser autofill đưa một test password vào snapshot output; trường đã xóa và mật khẩu không dùng lại. Rotate mật khẩu tài khoản test nếu tài khoản còn được giữ.
+- Không push/PR/CI. Cần một phê duyệt gộp cho thao tác xuất bản từ xa.

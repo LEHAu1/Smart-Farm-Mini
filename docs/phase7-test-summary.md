@@ -1,6 +1,6 @@
 # Phase 7 Test and Acceptance Summary
 
-**Date:** 08/12/2026 (Asia/Saigon)
+**Automated source-test date:** 08/12/2026 (Asia/Saigon); **runtime closeout:** 09/12/2026
 **Tested source revision:** `f2afda4a6621c06f1492e6bcbcd6954a62121000`.
 
 ## Automated regression
@@ -62,3 +62,12 @@ Independent builds emitted six and three `C4996 strcpy` deprecation warnings; al
 - Google sign-in continues to return 403 because the local origin is not on the configured Google client allow-list. This is separate from username/password login.
 - Browser console history contains a 403 Google Identity/FedCM error and a cross-origin font request from the embedded scene. Older console entries also include connection failures from a time when Backend 5218 was stopped. These did not prevent the current telemetry view, but they remain visible technical issues.
 - No live migration, physical camera flash, soil calibration, MQTT command, relay or pump operation occurred.
+
+## Final release closure — 09/12/2026
+
+- Startup launcher ran twice successfully under Windows PowerShell 5.1. Between runs, shutdown stopped exactly three recorded launcher-owned processes and ports 5218/5173/5293 were confirmed free. The final launcher fixes wait for full Backend readiness and remove the unsupported Vite 8 `--cacheDir` CLI flag; the shutdown manifest now accepts new fields on PowerShell 5.1.
+- Final health is Ready on the exact disposable clone with 12 migrations; EMQX TLS 8883 Connected, telemetry SUBACK GrantedQoS1, and command creation/dispatch/ACK remain disabled. Frontend root, `/dashboard`, and the plant demo source return HTTP 200. ASPNETCORE_TEMP and private snapshot storage are configured on D:.
+- Browser MCP verified fresh test-account registration/login and `/api/Auth/me` 200, Dashboard rendering, logout and protected-route redirect. The separate owner session showed `FARM-ESP32-001` Offline and clearly marked saved readings stale. The latest saved rows remain at `2026-12-08T15:18:24Z`; no new physical telemetry arrived during closeout.
+- A newly downloaded AirTemperature CSV contained 646 rows; timestamps, values and units matched 646 SQL rows exactly. One approved Screen Capture produced a gallery item, taking the clone count to four; after Stop, the video element had no attached stream/tracks. The selected content was the labeled synthetic plant demo, not physical camera footage.
+- The test account username `phase7qa20261209` was created only in the disposable clone, verified EmailConfirmed and not locked out; its temporary password was generated in page memory and cleared from session storage after login. A different previously autofilled test password appeared in a Browser MCP snapshot during logout; its fields were cleared and that value was not reused. Rotate that account password before reuse.
+- Candidate secret-pattern scan found no JWT, private key, or literal credential assignment. The specific previously exposed JWT's `exp` remains unverified and it was not individually invalidated. No push, PR, CI, live migration, firmware flash, command publication, or actuator activity occurred.

@@ -116,7 +116,7 @@ function Invoke-FrontendWorker {
 function Invoke-PlantDemoWorker {
     Push-Location $PlantDemoRoot
     try {
-        & node $ViteCli $PlantDemoRoot --host 127.0.0.1 --port $PlantDemoPort --strictPort --cacheDir (Join-Path $LocalStateRoot 'plant-demo-cache')
+        & node $ViteCli $PlantDemoRoot --host 127.0.0.1 --port $PlantDemoPort --strictPort
         exit $LASTEXITCODE
     }
     finally { Pop-Location }
@@ -233,6 +233,17 @@ function Get-Health {
     return Invoke-RestMethod -Uri ($ApiBaseUrl + '/health/ready') -TimeoutSec 4
 }
 
+function Test-BackendHealthSafety([object]$Health) {
+    return ($Health -and $Health.status -eq 'Ready' -and $Health.database -eq 'Ready' -and $Health.databaseName -ceq $DatabaseName -and
+        $Health.mqttBroker -eq 'Connected' -and $Health.mqttPort -eq 8883 -and $Health.mqttUseTls -eq $true -and
+        $Health.mqttUsernameIsBackend -eq $true -and
+        $Health.telemetryTopicFilter -ceq $TelemetryTopic -and $Health.telemetrySubscription -eq 'GrantedQoS1' -and
+        $Health.deviceRegisteredAndActive -eq $true -and $Health.telemetryReady -eq $true -and
+        $Health.commandCreationEnabled -eq $false -and $Health.commandDispatchEnabled -eq $false -and
+        $Health.acknowledgementSubscriptionEnabled -eq $false -and
+        $Health.alertEngineStatus -eq 'Enabled' -and $Health.sensorAggregationStatus -eq 'Enabled')
+}
+
 $script:DemoSettings = Get-LocalSettings
 foreach ($path in @($script:DemoSettings.AspNetCoreTemp, $script:DemoSettings.SnapshotStorage)) {
     if (-not ([string]$path).StartsWith('D:\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Temporary and snapshot storage paths must remain on drive D:.' }
@@ -268,18 +279,17 @@ try {
     Save-Manifest $workers
 
     $health = $null
+    $healthReady = $false
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
     while ([DateTime]::UtcNow -lt $deadline) {
-        try { $health = Get-Health; break } catch { Start-Sleep -Seconds 2 }
+        try {
+            $health = Get-Health
+            if (Test-BackendHealthSafety $health) { $healthReady = $true; break }
+        }
+        catch { }
+        Start-Sleep -Seconds 2
     }
-    if (-not $health -or $health.status -ne 'Ready' -or $health.database -ne 'Ready' -or $health.databaseName -cne $DatabaseName -or
-        $health.mqttBroker -ne 'Connected' -or $health.mqttPort -ne 8883 -or $health.mqttUseTls -ne $true -or
-        $health.mqttUsernameIsBackend -ne $true -or
-        $health.telemetryTopicFilter -cne $TelemetryTopic -or $health.telemetrySubscription -ne 'GrantedQoS1' -or
-        $health.deviceRegisteredAndActive -ne $true -or $health.telemetryReady -ne $true -or
-        $health.commandCreationEnabled -ne $false -or $health.commandDispatchEnabled -ne $false -or
-        $health.acknowledgementSubscriptionEnabled -ne $false -or
-        $health.alertEngineStatus -ne 'Enabled' -or $health.sensorAggregationStatus -ne 'Enabled') {
+    if (-not $healthReady) {
         throw 'Backend health/safety preflight failed; aborting startup.'
     }
 
@@ -299,8 +309,17 @@ try {
     }
     if (-not $frontendOk) { throw 'Frontend SPA preflight failed.' }
 
-    $plantResponse = Invoke-WebRequest -Uri 'http://127.0.0.1:5293/screen-capture-plant-demo.html' -UseBasicParsing -TimeoutSec 5
-    if ($plantResponse.StatusCode -ne 200) { throw 'Local plant demo source did not return HTTP 200.' }
+    $plantReady = $false
+    $plantDeadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ([DateTime]::UtcNow -lt $plantDeadline) {
+        try {
+            $plantResponse = Invoke-WebRequest -Uri 'http://127.0.0.1:5293/screen-capture-plant-demo.html' -UseBasicParsing -TimeoutSec 4
+            if ($plantResponse.StatusCode -eq 200 -and $plantResponse.Content.Contains('Smart Farm plant demo source')) { $plantReady = $true; break }
+        }
+        catch { }
+        Start-Sleep -Seconds 2
+    }
+    if (-not $plantReady) { throw 'Local plant demo source failed its HTTP readiness check.' }
 
     Save-Manifest $workers
     Write-Output 'Phase 7 demo started. Backend, Frontend and plant demo source passed preflight. Credentials were not displayed.'

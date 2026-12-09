@@ -1,7 +1,9 @@
 # SMART FARM MINI — DEMO & SUBMISSION CHECKLIST
 
-**Cập nhật:** 08/12/2026
+**Cập nhật:** 09/12/2026
 **Mục đích:** Chuẩn bị demo telemetry-only và hoàn thiện báo cáo học thuật. Cập nhật status theo bằng chứng cuối trước ngày nộp.
+
+> **Release closure Phase 7 (09/12/2026):** Gói nộp cuối là `output/docx/SmartFarmMini_Academic_Report_FINAL.docx`, `output/pdf/SmartFarmMini_Academic_Report_FINAL.pdf`, `output/pdf/SmartFarmMini_Final_Presentation.pdf` và nguồn HTML. Các nhận xét cũ bên dưới về DOCX chưa render hoặc Browser picker còn BLOCKED thuộc các vòng Phase 4/5 trước đó và đã được thay thế bởi kết quả Phase 7. Browser Screen Capture software PASS; ESP32-CAM vật lý vẫn NOT VERIFIED. Launcher clean start/shutdown/restart PASS; thiết bị telemetry hiện Offline nên readings trên dashboard là dữ liệu lịch sử. Trường học thuật vẫn là placeholder theo yêu cầu operator.
 
 ## 1. Presentation outline
 

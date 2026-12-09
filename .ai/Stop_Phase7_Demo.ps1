@@ -67,8 +67,8 @@ foreach ($worker in $workers) {
 }
 
 $manifest.State = 'Stopped'
-$manifest.StoppedUtc = [DateTime]::UtcNow.ToString('o')
-$manifest.StoppedProcessIds = @($StoppedIds.ToArray())
+$manifest | Add-Member -MemberType NoteProperty -Name StoppedUtc -Value ([DateTime]::UtcNow.ToString('o')) -Force
+$manifest | Add-Member -MemberType NoteProperty -Name StoppedProcessIds -Value @($StoppedIds.ToArray()) -Force
 $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ManifestPath -Encoding UTF8
 
 foreach ($port in @(5218, 5173, 5293)) {
