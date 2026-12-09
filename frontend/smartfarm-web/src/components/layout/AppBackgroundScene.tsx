@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { evaluateBackgroundSupport } from '../../utils/background-support';
 import { AppBackgroundFallback } from './AppBackgroundFallback';
+import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { BotanicalForestBackground } from './BotanicalForestBackground';
 import type { SylvaLivingWorldVariant } from '../threeui/sylva-living-world/SylvaLivingWorldScene';
 
@@ -105,18 +106,19 @@ export const AppBackgroundScene = React.memo(function AppBackgroundScene({
 
       {/* ── ThreeUI Sylva Living World 3D Scene (only when ?bg= is explicitly set) ── */}
       {canRender3D && (
-        <Suspense fallback={null}>
-          <SylvaLivingWorldSceneLazy
-            key={variant}
-            variant={variant}
-            className="w-full h-full pointer-events-none"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              pointerEvents: 'none',
-            }}
-          />
-        </Suspense>
+        <SceneErrorBoundary key={variant} fallback={null}>
+          <Suspense fallback={null}>
+            <SylvaLivingWorldSceneLazy
+              variant={variant}
+              className="w-full h-full pointer-events-none"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+              }}
+            />
+          </Suspense>
+        </SceneErrorBoundary>
       )}
 
       {/* ── Center Softening Mask for Reading Comfort (Dynamic via --sylva-softness) ── */}
