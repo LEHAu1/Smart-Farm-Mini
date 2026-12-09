@@ -15,6 +15,7 @@ import LoginPage from './pages/Login';
 import RegisterPage from './pages/Register';
 import DashboardPage from './pages/Dashboard';
 import DevicesPage from './pages/Devices';
+import DeviceDetailPage from './pages/Devices/DeviceDetailPage';
 import DeviceDetailPlaceholder from './pages/Devices/DeviceDetailPlaceholder';
 import SensorsPage from './pages/Sensors';
 import IrrigationPage from './pages/Irrigation';
@@ -87,7 +88,7 @@ export default function App() {
             
             {/* Devices & Device-scoped routes */}
             <Route path="/devices" element={<DevicesPage />} />
-            <Route path="/devices/:deviceId" element={<DeviceDetailPlaceholder />} />
+            <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="/devices/:deviceId/sensors" element={<DeviceDetailPlaceholder />} />
             <Route path="/devices/:deviceId/irrigation" element={<DeviceDetailPlaceholder />} />
 

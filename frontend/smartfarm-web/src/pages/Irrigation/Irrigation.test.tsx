@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import IrrigationPage from './index'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }))
@@ -30,7 +31,11 @@ describe('IrrigationPage telemetry-only mode', () => {
       return Promise.resolve({ data: {} })
     })
 
-    render(<IrrigationPage />)
+    render(
+      <MemoryRouter>
+        <IrrigationPage />
+      </MemoryRouter>
+    )
 
     expect((await screen.findByRole('status')).textContent).toContain('Chế độ demo chỉ xem telemetry')
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3))

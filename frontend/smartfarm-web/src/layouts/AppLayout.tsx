@@ -4,39 +4,29 @@ import Navigation from '../components/layout/Navigation';
 import { AppBackgroundScene } from '../components/layout/AppBackgroundScene';
 import { SylvaVariantToolbar } from '../components/layout/SylvaVariantToolbar';
 import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSensorHub } from '../hooks/useSensorHub';
 import { apiClient } from '../services/api-client';
-import type { DeviceDto } from '../types/device';
 import type { AlertDto } from '../types/alert';
-import type { PageResult } from '../types/common';
 import { StatusDot } from '../components/common/StatusDot';
+import { ThemeSwitch } from '../components/common/ThemeSwitch';
+import { AccountMenu } from '../components/common/AccountMenu';
 import {
   Sprout,
   Menu,
   X,
   ChevronRight,
-  ChevronDown,
   Bell,
-  User as UserIcon,
-  LogOut,
-  Settings,
-  Cpu,
   AlertTriangle,
   PanelLeftClose,
   PanelLeftOpen,
-  Sun,
-  Moon,
   Languages,
-  Check,
 } from 'lucide-react';
 
 export default function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const { connectionStatus } = useSensorHub();
 
@@ -61,36 +51,22 @@ export default function AppLayout() {
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
 
   // Header Dropdowns state
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState<boolean>(false);
   const [isNotifOpen, setIsNotifOpen] = useState<boolean>(false);
-  const [isLangOpen, setIsLangOpen] = useState<boolean>(false);
-  const userMenuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
-  const langMenuRef = useRef<HTMLDivElement>(null);
 
-  // Device context & notifications
-  const [devices, setDevices] = useState<DeviceDto[]>([]);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('all');
+  // Notifications
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
 
   // Close menus on outside click or Escape key
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
-        setIsUserMenuOpen(false);
-      }
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setIsNotifOpen(false);
-      }
-      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
-        setIsLangOpen(false);
       }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setIsUserMenuOpen(false);
         setIsNotifOpen(false);
-        setIsLangOpen(false);
         setIsMobileOpen(false);
       }
     }
@@ -111,17 +87,6 @@ export default function AppLayout() {
   useEffect(() => {
     let isMounted = true;
     async function loadQuickData() {
-      try {
-        const { data } = await apiClient.get<PageResult<DeviceDto>>('/api/Devices', {
-          params: { pageNumber: 1, pageSize: 50 },
-        });
-        if (isMounted && data?.items) {
-          setDevices(data.items);
-        }
-      } catch {
-        // Fallback for offline/demo mode
-      }
-
       try {
         const { data: summary } = await apiClient.get('/api/Dashboard/summary');
         if (isMounted && summary?.recentAlerts) {
@@ -147,7 +112,6 @@ export default function AppLayout() {
   };
 
   const handleLogout = async () => {
-    setIsUserMenuOpen(false);
     await logout();
     navigate('/login', { replace: true });
   };
@@ -176,9 +140,8 @@ export default function AppLayout() {
 
     if (segments[0] === 'devices' && segments[1]) {
       crumbs.push({ label: t('nav_devices', 'Quản lý thiết bị'), path: '/devices' });
-      const device = devices.find((d) => d.id === segments[1]);
       crumbs.push({
-        label: device ? device.name : 'Chi tiết',
+        label: t('nav_device_detail', 'Chi tiết chậu cây'),
         path: `/devices/${segments[1]}`,
       });
       if (segments[2]) {
@@ -367,118 +330,34 @@ export default function AppLayout() {
             </nav>
           </div>
 
-          {/* Right: Quick Device Selector, Notification Popover, User Dropdown */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Quick Device Selector */}
-            <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs px-2.5 py-1.5 text-xs shadow-3d-flat hover:shadow-3d-raised transition-all">
-              <Cpu className="size-3.5 text-primary shrink-0" />
-              <select
-                value={selectedDeviceId}
-                onChange={(e) => {
-                  setSelectedDeviceId(e.target.value);
-                  if (e.target.value !== 'all') {
-                    navigate(`/devices/${e.target.value}`);
-                  }
-                }}
-                className="bg-transparent text-ink font-medium focus:outline-none cursor-pointer pr-1"
-                aria-label={t('quick_device_select', 'Chọn thiết bị nhanh')}
-              >
-                <option value="all">{t('all_plants', 'Toàn bộ chậu cây')}</option>
-                {devices.map((dev) => (
-                  <option key={dev.id} value={dev.id}>
-                    {dev.name} ({dev.deviceCode})
-                  </option>
-                ))}
-              </select>
+          {/* Right: Notification Popover, Theme, Language, User Dropdown */}
+          <div className="flex items-center gap-2.5 shrink-0">
+
+            {/* Theme Switch (Sun & Moon Day/Night Toggle) */}
+            <div className="flex items-center h-9">
+              <ThemeSwitch size="6.4px" />
             </div>
 
-            {/* Theme Toggle Button (Sáng / Tối) */}
+            {/* One-click Language Switcher (Tiếng Việt ↔ English) */}
             <button
               type="button"
-              onClick={toggleTheme}
-              className="p-2 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-muted hover:bg-surface hover:text-ink shadow-3d-flat hover:shadow-3d-raised focus-ring transition-all"
-              title={theme === 'dark' ? t('theme_light', 'Chế độ sáng') : t('theme_dark', 'Chế độ tối')}
-              aria-label={t('theme_toggle', 'Chuyển đổi giao diện sáng/tối')}
+              onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
+              className="h-9 px-3 flex items-center justify-center gap-1.5 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-ink hover:bg-surface focus-ring text-xs font-semibold shadow-3d-flat hover:shadow-3d-raised transition-all active:scale-95"
+              title={language === 'vi' ? 'Chuyển sang Tiếng Anh (EN)' : 'Switch to Vietnamese (VI)'}
+              aria-label={t('language_select', 'Chuyển đổi ngôn ngữ')}
             >
-              {theme === 'dark' ? (
-                <Sun className="size-5 text-amber-400 transition-transform hover:rotate-45" />
-              ) : (
-                <Moon className="size-5 text-slate-600 transition-transform hover:-rotate-12" />
-              )}
+              <Languages className="size-4 text-primary" />
+              <span className="uppercase font-bold tracking-wide">
+                {language === 'vi' ? 'VI' : 'EN'}
+              </span>
             </button>
-
-            {/* Language Switcher Dropdown (Tiếng Việt & English) */}
-            <div ref={langMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsLangOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 p-1.5 px-2.5 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-ink hover:bg-surface focus-ring text-xs font-semibold shadow-3d-flat hover:shadow-3d-raised transition-all"
-                title={t('language_select', 'Chọn ngôn ngữ')}
-                aria-label={t('language_select', 'Chọn ngôn ngữ')}
-                aria-expanded={isLangOpen}
-              >
-                <Languages className="size-3.5 text-primary" />
-                <span className="uppercase font-bold tracking-wide">
-                  {language === 'vi' ? 'VI' : 'EN'}
-                </span>
-                <ChevronDown className="size-3 text-muted" />
-              </button>
-
-              {isLangOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-36 glass-modal rounded-2xl p-1.5 shadow-3d-floating z-50 animate-in fade-in-50 zoom-in-95"
-                  role="menu"
-                  aria-label={t('language_select', 'Chọn ngôn ngữ')}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLanguage('vi');
-                      setIsLangOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      language === 'vi'
-                        ? 'bg-primary-subtle text-primary font-bold'
-                        : 'text-ink hover:bg-canvas'
-                    }`}
-                    role="menuitem"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm">🇻🇳</span>
-                      <span>{t('vietnamese', 'Tiếng Việt')}</span>
-                    </span>
-                    {language === 'vi' && <Check className="size-3.5 text-primary" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLanguage('en');
-                      setIsLangOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      language === 'en'
-                        ? 'bg-primary-subtle text-primary font-bold'
-                        : 'text-ink hover:bg-canvas'
-                    }`}
-                    role="menuitem"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm">🇬🇧</span>
-                      <span>{t('english', 'English')}</span>
-                    </span>
-                    {language === 'en' && <Check className="size-3.5 text-primary" />}
-                  </button>
-                </div>
-              )}
-            </div>
 
             {/* Notification Popover */}
             <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => setIsNotifOpen((prev) => !prev)}
-                className="relative p-2 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-muted hover:bg-surface hover:text-ink shadow-3d-flat hover:shadow-3d-raised focus-ring transition-all"
+                className="relative h-9 w-9 flex items-center justify-center rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-muted hover:bg-surface hover:text-ink shadow-3d-flat hover:shadow-3d-raised focus-ring transition-all"
                 aria-label={`${t('notifications', 'Thông báo')} ${unreadAlerts.length > 0 ? `(${unreadAlerts.length} ${t('unread_alerts', 'chưa đọc')})` : ''}`}
                 aria-expanded={isNotifOpen}
               >
@@ -532,73 +411,18 @@ export default function AppLayout() {
               )}
             </div>
 
-            {/* User Profile Dropdown */}
-            <div ref={userMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsUserMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-ink hover:bg-surface shadow-3d-flat hover:shadow-3d-raised focus-ring transition-all"
-                aria-label={t('user_menu', 'Menu tài khoản')}
-                aria-expanded={isUserMenuOpen}
-              >
-                <div className="flex size-8 items-center justify-center rounded-full bg-primary-subtle text-primary font-bold text-xs border border-primary-border/40 shadow-xs">
-                  {user?.displayName?.[0]?.toUpperCase() || user?.userName?.[0]?.toUpperCase() || 'U'}
-                </div>
-                <div className="hidden sm:block text-left text-xs leading-tight">
-                  <span className="font-semibold text-ink block truncate max-w-28">
-                    {user?.displayName || user?.userName || t('account', 'Tài khoản')}
-                  </span>
-                  <span className="text-[10px] text-muted block capitalize">
-                    {user?.role === 'Admin' ? t('role_admin', 'Quản trị viên') : t('role_user', 'Người dùng')}
-                  </span>
-                </div>
-                <ChevronDown className="size-3.5 text-muted hidden sm:block" />
-              </button>
-
-              {isUserMenuOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-56 glass-modal rounded-2xl p-2 shadow-3d-floating z-50 animate-in fade-in-50 zoom-in-95"
-                  role="menu"
-                >
-                  <div className="px-3 py-2 border-b border-line mb-1">
-                    <p className="text-xs font-bold text-ink truncate">{user?.displayName || user?.userName}</p>
-                    <p className="text-[11px] text-muted truncate">{user?.email || 'user@smartfarm.local'}</p>
-                  </div>
-
-                  <Link
-                    to="/profile"
-                    onClick={() => setIsUserMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas"
-                    role="menuitem"
-                  >
-                    <UserIcon className="size-4 text-muted" />
-                    {t('profile', 'Hồ sơ cá nhân')}
-                  </Link>
-
-                  <Link
-                    to="/settings"
-                    onClick={() => setIsUserMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas"
-                    role="menuitem"
-                  >
-                    <Settings className="size-4 text-muted" />
-                    {t('system_settings', 'Cài đặt hệ thống')}
-                  </Link>
-
-                  <div className="border-t border-line my-1" />
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-danger hover:bg-danger-subtle/50 text-left"
-                    role="menuitem"
-                  >
-                    <LogOut className="size-4 text-danger" />
-                    {t('logout', 'Đăng xuất')}
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* User Profile Spring Account Menu (#408) */}
+            <AccountMenu
+              user={user}
+              onLogout={handleLogout}
+              labels={{
+                profile: t('profile', 'Hồ sơ cá nhân'),
+                settings: t('system_settings', 'Cài đặt hệ thống'),
+                logout: t('logout', 'Đăng xuất'),
+                adminRole: t('role_admin', 'Quản trị viên'),
+                userRole: t('role_user', 'Người dùng'),
+              }}
+            />
           </div>
         </header>
 

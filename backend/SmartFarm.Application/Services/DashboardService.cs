@@ -26,17 +26,22 @@ namespace SmartFarm.Application.Services
             _alertRepository = alertRepository ?? throw new ArgumentNullException(nameof(alertRepository));
         }
 
-        public async Task<DashboardSummaryDto> GetSummaryAsync(Guid? ownerId, CancellationToken cancellationToken = default)
+        public async Task<DashboardSummaryDto> GetSummaryAsync(Guid? ownerId, Guid? deviceId = null, CancellationToken cancellationToken = default)
         {
-            var devices = (ownerId.HasValue && ownerId.Value != Guid.Empty)
+            var allDevices = (ownerId.HasValue && ownerId.Value != Guid.Empty)
                 ? await _deviceRepository.GetByOwnerIdAsync(ownerId.Value, cancellationToken)
                 : await _deviceRepository.GetAllAsync(cancellationToken);
 
-            var totalDevices = devices.Count;
-            var onlineDevices = devices.Count(d => d.IsOnline);
+            var totalDevices = allDevices.Count;
+            var onlineDevices = allDevices.Count(d => d.IsOnline);
             var offlineDevices = totalDevices - onlineDevices;
 
-            var deviceIds = devices.Select(d => d.Id).ToArray();
+            // Nếu người dùng chọn đích danh 1 thiết bị, chỉ lấy dữ liệu của thiết bị đó
+            var targetDevices = deviceId.HasValue && deviceId.Value != Guid.Empty
+                ? allDevices.Where(d => d.Id == deviceId.Value).ToList()
+                : allDevices;
+
+            var deviceIds = targetDevices.Select(d => d.Id).ToArray();
 
             // 1. Kiểm tra thiết bị đang tưới
             var activeLogs = await _irrigationLogRepository

@@ -37,7 +37,9 @@ namespace SmartFarm.WebAPI.Controllers
         [HttpGet("summary")]
         [ProducesResponseType(typeof(DashboardSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetSummary(CancellationToken cancellationToken)
+        public async Task<IActionResult> GetSummary(
+            [FromQuery] Guid? deviceId = null,
+            CancellationToken cancellationToken = default)
         {
             var subClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Guid.TryParse(subClaim, out var currentUserId);
@@ -48,7 +50,7 @@ namespace SmartFarm.WebAPI.Controllers
             // User thường chỉ lấy số liệu từ các thiết bị của mình; Admin xem toàn bộ
             Guid? filterOwnerId = isAdmin ? null : currentUserId;
 
-            var summary = await _dashboardService.GetSummaryAsync(filterOwnerId, cancellationToken);
+            var summary = await _dashboardService.GetSummaryAsync(filterOwnerId, deviceId, cancellationToken);
             return Ok(summary);
         }
 

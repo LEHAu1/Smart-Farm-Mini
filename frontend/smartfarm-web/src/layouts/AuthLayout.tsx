@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Sprout, Activity, Droplets, BellRing, Sparkles, Sun, Moon, Languages } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
+import { Sprout, Activity, Droplets, BellRing, Sparkles, Languages } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { ThemeSwitch } from '../components/common/ThemeSwitch';
 import { AppBackgroundScene } from '../components/layout/AppBackgroundScene';
 import { AuthPlantScene } from '../components/auth/AuthPlantScene';
 import type { PlantMood } from '../components/auth/auth-plant-mood';
@@ -34,7 +34,6 @@ export default function AuthLayout({
   bgVariant = 'sequoia-mist',
   isTransitioning = false,
 }: AuthLayoutProps) {
-  const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
 
   return (
@@ -218,19 +217,10 @@ export default function AuthLayout({
         {/* Top-Right Theme & Language Toolbar (Touch friendly, >=44px touch target) */}
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-2 z-20">
           {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl glass-button-secondary text-muted hover:text-ink focus-ring transition-colors shadow-xs touch-manipulation active:scale-95"
-            title={theme === 'dark' ? t('theme_light', 'Chế độ sáng') : t('theme_dark', 'Chế độ tối')}
-            aria-label={t('theme_toggle', 'Chuyển đổi giao diện sáng/tối')}
-          >
-            {theme === 'dark' ? (
-              <Sun className="size-4 sm:size-5 text-amber-400" />
-            ) : (
-              <Moon className="size-4 sm:size-5 text-slate-700 dark:text-slate-200" />
-            )}
-          </button>
+          {/* Theme Switch (Synced with AppLayout) */}
+          <div className="flex items-center px-1">
+            <ThemeSwitch size="6px" />
+          </div>
 
           {/* Language Toggle */}
           <button

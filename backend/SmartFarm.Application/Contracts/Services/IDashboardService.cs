@@ -7,7 +7,7 @@ namespace SmartFarm.Application.Contracts.Services
     /// </summary>
     public interface IDashboardService
     {
-        Task<DashboardSummaryDto> GetSummaryAsync(Guid? ownerId, CancellationToken cancellationToken = default);
+        Task<DashboardSummaryDto> GetSummaryAsync(Guid? ownerId, Guid? deviceId = null, CancellationToken cancellationToken = default);
     }
 }
 

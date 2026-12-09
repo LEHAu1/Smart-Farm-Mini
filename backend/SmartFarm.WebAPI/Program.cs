@@ -15,6 +15,9 @@ namespace SmartFarm.WebAPI
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            // Nạp cấu hình local (chứa secrets, không commit lên Git)
+            builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
             // 1. Đăng ký Application & Infrastructure Services (Clean Architecture DI)
             builder.Services.AddApplicationServices();
             builder.Services.AddInfrastructureServices(builder.Configuration);
@@ -90,9 +93,13 @@ namespace SmartFarm.WebAPI
 
             app.UseSwaggerDocumentation(app.Environment);
 
-            app.UseHttpsRedirection();
-
+            // CORS PHẢI nằm TRƯỚC HttpsRedirection và Routing/Auth để tránh lỗi Redirect trên Preflight OPTIONS request
             app.UseCors("DevelopmentCors");
+
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseHttpsRedirection();
+            }
 
             // Authentication PHẢI nằm TRƯỚC Authorization
             app.UseAuthentication();

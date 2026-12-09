@@ -54,12 +54,15 @@ namespace SmartFarm.Infrastructure.Mqtt
             _disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _telemetrySubscriptionGranted = false;
             _telemetrySubscriptionResult = null;
-
             var optionsBuilder = new MqttClientOptionsBuilder()
                 .WithClientId(_settings.ClientId)
                 .WithTcpServer(_settings.Host, _settings.Port)
-                .WithCredentials(_settings.Username, _settings.Password)
                 .WithKeepAlivePeriod(TimeSpan.FromSeconds(60));
+
+            if (!string.IsNullOrWhiteSpace(_settings.Username))
+            {
+                optionsBuilder.WithCredentials(_settings.Username, _settings.Password ?? string.Empty);
+            }
 
             if (_settings.UseTls)
                 optionsBuilder.WithTlsOptions(tls => tls.UseTls());

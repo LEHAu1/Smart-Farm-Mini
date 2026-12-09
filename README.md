@@ -49,25 +49,9 @@ Dự án kết hợp giữa phần cứng nhúng biên (**ESP32** với cơ ch�
   - Lệnh dừng khẩn cấp (Emergency Stop).
 
 ### 3.3 Cảnh báo & Lịch sử (Alerts & Auditing)
-- Backend có bộ đánh giá cảnh báo telemetry cho thiết bị offline, mực nước thấp và dữ liệu cũ của các cảm biến đang hỗ trợ; phân biệt xác nhận thủ công với điều kiện đã hồi phục.
-- Bộ đánh giá cảnh báo và bộ tổng hợp lịch sử theo giờ mặc định tắt trong Development. Muốn bật một worker cần cả cờ opt-in Development và cờ riêng của worker; trước khi resolve repository, ứng dụng kiểm tra migration history cùng các bảng/cột/index vật lý cần thiết. Chỉ bật sau khi được phê duyệt vì chúng ghi thêm dữ liệu.
+- Phát tín hiệu cảnh báo bất thường: cạn nước, thiết bị offline, cảm biến lỗi, nhiệt độ nước cao.
 - Lưu trữ nhật ký các lần tưới: thời gian bắt đầu, kết thúc, thời lượng, độ ẩm trước và sau khi tưới, lượng nước ước tính tiêu thụ.
 - Ghi vết hoạt động hệ thống qua System Logs.
-
-### 3.4 Phân tích lịch sử cảm biến
-- Trang `/sensors` dùng readings thô cho khoảng thời gian đến 7 ngày và dữ liệu tổng hợp theo giờ cho 30 ngày; API aggregate hỗ trợ tối đa 90 ngày.
-- Giờ không có dữ liệu được giữ thành khoảng trống. WaterLevel là trạng thái nhị phân từ phao; giờ chứa cả 0 và 100 được biểu diễn là giờ có chuyển trạng thái chưa xác định thứ tự, không phải phần trăm mức nước trung bình.
-- SoilMoisture tiếp tục hiển thị **Chưa hiệu chuẩn** khi không có số đo đã hiệu chuẩn; WaterTemperature chưa tích hợp phần cứng nên không được trình bày như số đo đang hoạt động.
-- Trong Development, worker aggregation/cảnh báo mặc định tắt. Để chạy monitoring runtime đã opt-in, dùng profile `http-monitoring`:
-
-  ```powershell
-  dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-profile http-monitoring
-  ```
-
-  Profile này bật aggregation và alert workers nhưng giữ command creation/dispatch tắt và không subscribe ACK. Profile `http`/`https` mặc định vẫn fail-closed. Worker cần schema guard thành công; không chạy migration tự động.
-
-Sprint 4 closure đã xác minh profile này trên Development: health Ready, telemetry MQTT GrantedQoS1 và workers báo Enabled. Xem `.ai/SMARTFARM_SPRINT4_LIVE_ACTIVATION_REPORT.md` để biết giới hạn kiểm thử Browser sau restart.
-- Frontend chỉ được trình bày SoilMoisture lịch sử từ mốc hiệu chuẩn trở đi khi đã xác nhận calibration. Sau khi có calibration thực nghiệm được phê duyệt, cấu hình `VITE_SOIL_MOISTURE_CALIBRATED=true` cùng `VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC` có timezone; không đặt mốc giả để làm hiện dữ liệu cũ.
 
 ---
 
@@ -203,19 +187,6 @@ git checkout develop
 > [!WARNING]
 > **Tuyệt đối không đưa chuỗi kết nối chứa mật khẩu thật hoặc khóa bí mật (Secret Key) vào các file được commit lên Git.**
 
-### Cấu hình MQTT cho Development telemetry-only
-
-`appsettings.Development.json` chứa các giá trị không bí mật cho EMQX Cloud và topic telemetry của `FARM-ESP32-001`. Backend MQTT password phải nằm riêng trong .NET User Secrets, không thêm vào `appsettings*.json`:
-
-```powershell
-dotnet user-secrets set "Mqtt:Password" "<EMQX backend password>" --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj
-```
-
-Trong Development, giữ `CommandQueue:CommandCreationEnabled=false`, `Mqtt:CommandDispatchEnabled=false` và `Mqtt:AcknowledgementTopicFilter` rỗng. `Mqtt:TelemetryTopicFilter` phải khớp topic telemetry thiết bị; `Mqtt:TelemetryDeviceCode` phải khớp `DeviceCode` đã đăng ký. Không dùng tài khoản Backend trên firmware.
-
-> [!IMPORTANT]
-> Backend Development dùng database trong `ConnectionStrings:DefaultConnection` và sẽ lưu telemetry mới vào database đó. Xác minh database đích trước khi bật MQTT. Backend không tự chạy migration khi khởi động; không dùng lệnh database update như một bước chạy ứng dụng thông thường.
-
 ---
 
 ## 10. Hướng dẫn chạy Backend (Web API)
@@ -229,8 +200,11 @@ dotnet build Smart_Farm_Mini.slnx
 
 ### 10.2 Khởi chạy Web API
 ```bash
-# Từ thư mục gốc repository; profile http đặt môi trường Development và cổng 5205
-dotnet run --project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --launch-profile http
+# Di chuyển vào thư mục Web API
+cd backend/SmartFarm.WebAPI
+
+# Chạy ứng dụng
+dotnet run
 ```
 
 Sau khi khởi chạy thành công, ứng dụng sẽ lắng nghe tại các cổng mặc định:
@@ -238,8 +212,6 @@ Sau khi khởi chạy thành công, ứng dụng sẽ lắng nghe tại các c�
 - **HTTPS:** `https://localhost:7272`
 - **Tài liệu Swagger UI:** `http://localhost:5205/swagger`
 - **Kiểm tra trạng thái hệ thống (Health Check):** `http://localhost:5205/health`
-
-Trước khi mở Dashboard, kiểm tra `http://127.0.0.1:5205/health/ready`. Xác nhận đúng `databaseName`, MQTT broker `Connected`, telemetry topic chính xác, subscription được cấp QoS 0/1, `commandCreationEnabled=false`, `commandDispatchEnabled=false` và ACK subscription đang tắt. Không chia sẻ hoặc ghi toàn bộ cấu hình runtime vào log.
 
 ---
 
@@ -325,22 +297,20 @@ Hệ thống giao diện người dùng được nâng cấp lên chuẩn thiế
 
 ### 15.1 Cách cài đặt và khởi chạy Frontend
 ```bash
-# Từ thư mục gốc repository
+# Di chuyển vào thư mục frontend
 cd frontend/smartfarm-web
 
 # Cài đặt thư viện phụ thuộc
-npm ci
+npm install
 
 # Khởi chạy máy chủ phát triển (Vite)
-npm run dev -- --strictPort
+npm run dev
 
 # Kiểm tra chất lượng và build production
 npm run typecheck
 npm test
 npm run build
 ```
-
-Frontend Development đọc `VITE_API_BASE_URL` từ `.env.local`; đặt giá trị thành `http://localhost:5205` và không commit file này. Không bật `VITE_E2E_MODE` hoặc `VITE_CONTROL_DISABLED` cho luồng Development thông thường. Các Fresh E2E launcher dùng Backend/database/cổng riêng (5206) và chỉ dành cho E2E.
 
 ### 15.2 Cấu hình Cảnh nền 3D (`design-tokens-3d.css`)
 Hệ thống token 3D được khai báo tập trung duy nhất tại `frontend/smartfarm-web/src/styles/design-tokens-3d.css`:

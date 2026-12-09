@@ -13,7 +13,7 @@ import type { PlantMood } from '../../components/auth/auth-plant-mood';
 import type { SylvaLivingWorldVariant } from '../../components/threeui/sylva-living-world/SylvaLivingWorldScene';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '480776599363-msu0jv4a0dl5js8h2kdn9nd4vo97ndga.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 const isRealGoogleClientId = Boolean(
   GOOGLE_CLIENT_ID &&
   !GOOGLE_CLIENT_ID.includes('YOUR_GOOGLE_CLIENT_ID') &&
@@ -230,7 +230,6 @@ export default function LoginPage() {
                   onError={() => {
                     setSubmitError('Đăng nhập Google thất bại hoặc bị hủy bỏ.');
                   }}
-                  useOneTap
                   shape="rectangular"
                   theme={isDark ? 'filled_black' : 'outline'}
                   size="large"
@@ -272,7 +271,7 @@ export default function LoginPage() {
           {/* Divider: Clean transparent background with subtle horizontal rules */}
           <div className="flex items-center gap-3 my-2.5 sm:my-3" aria-hidden="true">
             <div className="flex-1 h-px bg-slate-300 dark:bg-white/20" />
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100 text-shadow-contrast select-none">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-ink/80 select-none">
               {t('auth_or_divider', 'HOẶC TIẾP TỤC VỚI EMAIL')}
             </span>
             <div className="flex-1 h-px bg-slate-300 dark:bg-white/20" />
@@ -282,7 +281,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} noValidate aria-busy={isSubmitting} className="space-y-3 sm:space-y-3.5">
             {/* Email Field */}
             <div>
-              <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-1">
+              <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
                 {t('auth_email_label', 'Email')}
               </label>
               <div className="relative">
@@ -321,7 +320,7 @@ export default function LoginPage() {
             {/* Password Field */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+                <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-ink">
                   {t('auth_password_label', 'Mật khẩu')}
                 </label>
                 <span
@@ -401,7 +400,7 @@ export default function LoginPage() {
           </form>
 
           {/* Switch to Register */}
-          <div className="pt-2 text-center text-xs sm:text-sm text-slate-800 dark:text-slate-200">
+          <div className="pt-2 text-center text-xs sm:text-sm font-medium text-ink">
             {t('auth_no_account', 'Chưa có tài khoản?')}{' '}
             <Link to="/register" className="font-extrabold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 hover:underline inline-block py-1.5 px-1 touch-manipulation">
               {t('auth_register_now', 'Đăng ký ngay')}

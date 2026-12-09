@@ -162,11 +162,11 @@ export default function DevicesPage() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!addCode.trim()) {
-      setAddError(language === 'vi' ? 'Vui lòng nhập mã thiết bị.' : 'Device Code is required.');
+      setAddError(language === 'vi' ? 'Vui lòng nhập mã thiết bị.' : 'Please enter a device code.');
       return;
     }
     if (!addName.trim()) {
-      setAddError(language === 'vi' ? 'Vui lòng nhập tên thiết bị.' : 'Device Name is required.');
+      setAddError(language === 'vi' ? 'Vui lòng nhập tên thiết bị.' : 'Please enter a device name.');
       return;
     }
     if (!/^[A-Za-z0-9_-]{1,50}$/.test(addCode.trim())) {
@@ -406,7 +406,7 @@ export default function DevicesPage() {
         </div>
       ) : hasLoadError ? (
         <div role="alert" className="panel py-12 text-center">
-          <AlertCircle className="mx-auto size-10 text-rose-500 mb-2" />
+          <AlertCircle className="mx-auto size-10 text-rose-500/70 mb-2" />
           <p className="font-semibold text-ink">
             {language === 'vi' ? 'Không thể tải danh sách thiết bị.' : 'Could not load devices.'}
           </p>
@@ -688,7 +688,7 @@ export default function DevicesPage() {
               </div>
             )}
 
-            <form onSubmit={handleAdd} noValidate className="space-y-4">
+            <form onSubmit={handleAdd} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">
                   {language === 'vi' ? 'Mã định danh thiết bị (Device Code)' : 'Device Code'} *
@@ -697,7 +697,7 @@ export default function DevicesPage() {
                   type="text"
                   required
                   maxLength={50}
-                  pattern={'[\\-A-Za-z0-9_]{1,50}'}
+                  pattern="[A-Za-z0-9_-]{1,50}"
                   title={language === 'vi' ? 'Chỉ dùng chữ cái không dấu, chữ số, dấu gạch ngang và gạch dưới (tối đa 50 ký tự).' : 'Use letters, numbers, hyphens, or underscores (up to 50 characters).'}
                   placeholder={language === 'vi' ? 'Ví dụ: SF-NODE-01' : 'e.g. SF-NODE-01'}
                   value={addCode}
