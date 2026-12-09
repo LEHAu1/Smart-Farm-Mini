@@ -57,6 +57,7 @@ export default function DevicesPage() {
 
   const [devices, setDevices] = useState<DeviceDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<ActionFeedback | null>(null);
 
   // ── Detail drawer ──
@@ -88,13 +89,15 @@ export default function DevicesPage() {
   // 1. Load devices from REST API
   // ─────────────────────────────────────────────────────────
   const loadDevices = useCallback(async () => {
+    setIsLoading(true);
+    setHasLoadError(false);
     try {
       const { data } = await apiClient.get<PageResult<DeviceDto>>('/api/devices', {
         params: { pageNumber: 1, pageSize: 100 },
       });
       if (data?.items) setDevices(data.items);
     } catch {
-      // silent — keep empty state
+      setHasLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -400,6 +403,20 @@ export default function DevicesPage() {
             <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             <span>{language === 'vi' ? 'Đang tải danh sách thiết bị...' : 'Loading devices...'}</span>
           </div>
+        </div>
+      ) : hasLoadError ? (
+        <div role="alert" className="panel py-12 text-center">
+          <AlertCircle className="mx-auto size-10 text-rose-500/70 mb-2" />
+          <p className="font-semibold text-ink">
+            {language === 'vi' ? 'Không thể tải danh sách thiết bị.' : 'Could not load devices.'}
+          </p>
+          <button
+            type="button"
+            onClick={loadDevices}
+            className="mt-3 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-surface-hover"
+          >
+            {language === 'vi' ? 'Thử lại' : 'Retry'}
+          </button>
         </div>
       ) : devices.length === 0 ? (
         <div className="panel py-12 text-center text-muted">
