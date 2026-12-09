@@ -377,8 +377,8 @@ export default function DashboardPage() {
               {!controlsDisabled && (
                 <button
                   type="button"
-                  onClick={handleQuickIrrigate
-                disabled={isQuickIrrigating}
+                  onClick={handleQuickIrrigate}
+                  disabled={isQuickIrrigating}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/90 hover:bg-white text-emerald-950 px-5 py-2.5 text-xs sm:text-sm font-bold shadow-3d-raised transition-all active:scale-95 disabled:opacity-75 focus-ring cursor-pointer border border-white/40"
               >
                 {isQuickIrrigating ? (
