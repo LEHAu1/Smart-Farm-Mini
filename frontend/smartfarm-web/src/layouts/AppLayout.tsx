@@ -16,13 +16,11 @@ import {
   Menu,
   X,
   ChevronRight,
-  ChevronDown,
   Bell,
   AlertTriangle,
   PanelLeftClose,
   PanelLeftOpen,
   Languages,
-  Check,
 } from 'lucide-react';
 
 export default function AppLayout() {
@@ -54,9 +52,7 @@ export default function AppLayout() {
 
   // Header Dropdowns state
   const [isNotifOpen, setIsNotifOpen] = useState<boolean>(false);
-  const [isLangOpen, setIsLangOpen] = useState<boolean>(false);
   const notifRef = useRef<HTMLDivElement>(null);
-  const langMenuRef = useRef<HTMLDivElement>(null);
 
   // Notifications
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
@@ -67,14 +63,10 @@ export default function AppLayout() {
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setIsNotifOpen(false);
       }
-      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
-        setIsLangOpen(false);
-      }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setIsNotifOpen(false);
-        setIsLangOpen(false);
         setIsMobileOpen(false);
       }
     }
@@ -339,85 +331,33 @@ export default function AppLayout() {
           </div>
 
           {/* Right: Notification Popover, Theme, Language, User Dropdown */}
-          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
 
             {/* Theme Switch (Sun & Moon Day/Night Toggle) */}
-            <div className="flex items-center px-1">
-              <ThemeSwitch size="6px" />
+            <div className="flex items-center h-9">
+              <ThemeSwitch size="6.4px" />
             </div>
 
-            {/* Language Switcher Dropdown (Tiếng Việt & English) */}
-            <div ref={langMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsLangOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 p-1.5 px-2.5 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-ink hover:bg-surface focus-ring text-xs font-semibold shadow-3d-flat hover:shadow-3d-raised transition-all"
-                title={t('language_select', 'Chọn ngôn ngữ')}
-                aria-label={t('language_select', 'Chọn ngôn ngữ')}
-                aria-expanded={isLangOpen}
-              >
-                <Languages className="size-3.5 text-primary" />
-                <span className="uppercase font-bold tracking-wide">
-                  {language === 'vi' ? 'VI' : 'EN'}
-                </span>
-                <ChevronDown className="size-3 text-muted" />
-              </button>
-
-              {isLangOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-36 glass-modal rounded-2xl p-1.5 shadow-3d-floating z-50 animate-in fade-in-50 zoom-in-95"
-                  role="menu"
-                  aria-label={t('language_select', 'Chọn ngôn ngữ')}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLanguage('vi');
-                      setIsLangOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      language === 'vi'
-                        ? 'bg-primary-subtle text-primary font-bold'
-                        : 'text-ink hover:bg-canvas'
-                    }`}
-                    role="menuitem"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm">🇻🇳</span>
-                      <span>{t('vietnamese', 'Tiếng Việt')}</span>
-                    </span>
-                    {language === 'vi' && <Check className="size-3.5 text-primary" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLanguage('en');
-                      setIsLangOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                      language === 'en'
-                        ? 'bg-primary-subtle text-primary font-bold'
-                        : 'text-ink hover:bg-canvas'
-                    }`}
-                    role="menuitem"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm">🇬🇧</span>
-                      <span>{t('english', 'English')}</span>
-                    </span>
-                    {language === 'en' && <Check className="size-3.5 text-primary" />}
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* One-click Language Switcher (Tiếng Việt ↔ English) */}
+            <button
+              type="button"
+              onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
+              className="h-9 px-3 flex items-center justify-center gap-1.5 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-ink hover:bg-surface focus-ring text-xs font-semibold shadow-3d-flat hover:shadow-3d-raised transition-all active:scale-95"
+              title={language === 'vi' ? 'Chuyển sang Tiếng Anh (EN)' : 'Switch to Vietnamese (VI)'}
+              aria-label={t('language_select', 'Chuyển đổi ngôn ngữ')}
+            >
+              <Languages className="size-4 text-primary" />
+              <span className="uppercase font-bold tracking-wide">
+                {language === 'vi' ? 'VI' : 'EN'}
+              </span>
+            </button>
 
             {/* Notification Popover */}
             <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => setIsNotifOpen((prev) => !prev)}
-                className="relative p-2 rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-muted hover:bg-surface hover:text-ink shadow-3d-flat hover:shadow-3d-raised focus-ring transition-all"
+                className="relative h-9 w-9 flex items-center justify-center rounded-xl border border-line/80 bg-surface/60 backdrop-blur-xs text-muted hover:bg-surface hover:text-ink shadow-3d-flat hover:shadow-3d-raised focus-ring transition-all"
                 aria-label={`${t('notifications', 'Thông báo')} ${unreadAlerts.length > 0 ? `(${unreadAlerts.length} ${t('unread_alerts', 'chưa đọc')})` : ''}`}
                 aria-expanded={isNotifOpen}
               >

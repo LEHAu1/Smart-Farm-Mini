@@ -204,9 +204,9 @@ export const BotanicalForestBackground = React.memo(function BotanicalForestBack
             [1, 'rgba(0, 0, 0, 0)'],
           ]
         : [
-            [0, 'rgba(255, 251, 235, 1)'],
-            [0.22, 'rgba(253, 224, 71, 0.65)'],
-            [0.55, 'rgba(251, 191, 36, 0.22)'],
+            [0, 'rgba(254, 240, 138, 0.65)'],
+            [0.25, 'rgba(253, 224, 71, 0.28)'],
+            [0.6, 'rgba(251, 191, 36, 0.08)'],
             [1, 'rgba(0, 0, 0, 0)'],
           ]
     );
@@ -217,18 +217,18 @@ export const BotanicalForestBackground = React.memo(function BotanicalForestBack
       depthWrite: false,
     });
     const haloSprite = new THREE.Sprite(haloMat);
-    haloSprite.scale.set(isDark ? 14 : 18, isDark ? 14 : 18, 1);
+    haloSprite.scale.set(isDark ? 14 : 11, isDark ? 14 : 11, 1);
     celestialGroup.add(haloSprite);
 
     const outerBloomMat = new THREE.SpriteMaterial({
       map: haloTex,
       transparent: true,
-      opacity: isDark ? 0.42 : 0.52,
+      opacity: isDark ? 0.42 : 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const outerBloom = new THREE.Sprite(outerBloomMat);
-    outerBloom.scale.set(isDark ? 24 : 29, isDark ? 24 : 29, 1);
+    outerBloom.scale.set(isDark ? 24 : 17, isDark ? 24 : 17, 1);
     celestialGroup.add(outerBloom);
     scene.add(celestialGroup);
 
@@ -504,8 +504,8 @@ export const BotanicalForestBackground = React.memo(function BotanicalForestBack
       celestialGroup.position.y += (targetY - celestialGroup.position.y) * 0.035;
       orbMesh.rotation.y = t * 0.04;
       const pulse = 1 + Math.sin(t * 1.3) * 0.055;
-      haloSprite.scale.set((isDark ? 14 : 18) * pulse, (isDark ? 14 : 18) * pulse, 1);
-      outerBloom.scale.set((isDark ? 24 : 29) * pulse, (isDark ? 24 : 29) * pulse, 1);
+      haloSprite.scale.set((isDark ? 14 : 11) * pulse, (isDark ? 14 : 11) * pulse, 1);
+      outerBloom.scale.set((isDark ? 24 : 17) * pulse, (isDark ? 24 : 17) * pulse, 1);
 
       // Wind-swaying trees
       for (let i = 0; i < trees.length; i++) {
