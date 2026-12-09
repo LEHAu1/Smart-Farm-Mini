@@ -158,7 +158,14 @@ export default function DevicesPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addCode.trim() || !addName.trim()) return;
+    if (!addCode.trim()) {
+      setAddError(language === 'vi' ? 'Vui lòng nhập mã thiết bị.' : 'Please enter a device code.');
+      return;
+    }
+    if (!addName.trim()) {
+      setAddError(language === 'vi' ? 'Vui lòng nhập tên thiết bị.' : 'Please enter a device name.');
+      return;
+    }
     if (!/^[A-Za-z0-9_-]{1,50}$/.test(addCode.trim())) {
       setAddError(
         language === 'vi'

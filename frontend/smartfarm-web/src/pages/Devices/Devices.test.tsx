@@ -181,7 +181,7 @@ describe('Add Device form', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Thêm thiết bị mới' }));
     const codeInput = screen.getByPlaceholderText('Ví dụ: SF-NODE-01') as HTMLInputElement;
-    const deviceCodePattern = new RegExp(`^(?:${codeInput.pattern})$`, 'v');
+    const deviceCodePattern = new RegExp(`^(?:${codeInput.pattern})$`);
     expect(deviceCodePattern.test('SF-NODE-01')).toBe(true);
     expect(deviceCodePattern.test('FARM ESP32!')).toBe(false);
     await user.type(codeInput, 'FARM ESP32!');
