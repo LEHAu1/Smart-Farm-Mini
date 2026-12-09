@@ -56,7 +56,7 @@ export const SensorCard3D = React.memo(function SensorCard3D({
       return;
     }
 
-    const isReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isReduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (isReduced || previousValueRef.current === null) {
       setDisplayValue(value);
       previousValueRef.current = value;
