@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useSensorHub } from '../../hooks/useSensorHub';
 import { apiClient } from '../../services/api-client';
+import { sendPumpCommand } from '../../services/device-command-service';
 import type { DashboardSummaryDto } from '../../types/dashboard';
 import type { SensorTelemetryDto } from '../../types/sensor';
 import type { DeviceDto } from '../../types/device';
@@ -12,6 +13,7 @@ import { areDeviceControlsDisabled } from '../../config/control-mode';
 import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
+import { HeroPlantFallback } from '../../components/dashboard/HeroPlantFallback';
 import {
   Sprout,
   Droplets,
@@ -27,7 +29,11 @@ import {
   AlertTriangle,
   History,
   CheckCircle2,
+  Play,
+  Loader2,
 } from 'lucide-react';
+
+const HeroPlantScene = lazy(() => import('../../components/dashboard/HeroPlantScene'));
 
 interface SystemHealthData {
   backendStatus: string;
@@ -58,6 +64,9 @@ export default function DashboardPage() {
   const [lastTelemetryTime, setLastTelemetryTime] = useState<Date | null>(null);
   const [offlineDeviceFreshness, setOfflineDeviceFreshness] = useState<OfflineDeviceFreshness[]>([]);
   const [isTelemetryFlashing, setIsTelemetryFlashing] = useState<boolean>(false);
+  const [isIrrigating, setIsIrrigating] = useState(false);
+  const [isQuickIrrigating, setIsQuickIrrigating] = useState(false);
+  const [quickIrrigateNotice, setQuickIrrigateNotice] = useState('');
 
   // 1. Initial REST API loading
   useEffect(() => {
@@ -176,6 +185,31 @@ export default function DashboardPage() {
       unsubDeviceStatus();
     };
   }, [onTelemetry, onDeviceStatus]);
+
+  const handleQuickIrrigate = useCallback(async () => {
+    if (controlsDisabled || isQuickIrrigating) return;
+    setIsQuickIrrigating(true);
+    setQuickIrrigateNotice('');
+
+    try {
+      const { data } = await apiClient.get<{ items: Array<{ id: string }> }>('/api/Devices', {
+        params: { pageNumber: 1, pageSize: 5 },
+      });
+      const deviceId = data?.items?.[0]?.id;
+      if (!deviceId) {
+        throw new Error(language === 'vi' ? 'Chưa có thiết bị để tưới.' : 'No device is available to irrigate.');
+      }
+      await sendPumpCommand(deviceId, 'START_PUMP', { timeoutMs: 6000 });
+      setQuickIrrigateNotice(t('quick_irrigate_success', 'Đã kích hoạt lệnh tưới cây thành công!'));
+      setIsIrrigating(true);
+      setTimeout(() => setIsIrrigating(false), 5000);
+      setTimeout(() => setQuickIrrigateNotice(''), 7000);
+    } catch (error) {
+      setQuickIrrigateNotice(error instanceof Error ? error.message : (language === 'vi' ? 'Không thể gửi lệnh tưới.' : 'Could not send irrigation command.'));
+    } finally {
+      setIsQuickIrrigating(false);
+    }
+  }, [controlsDisabled, isQuickIrrigating, language, t]);
 
   const formatTimestamp = (date: Date) =>
     date.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US');
@@ -301,16 +335,20 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Hero Banner with Quick Actions */}
+      {/* ── 3. Hero Banner with 3D Three.js Plant Scene (Kính trong suốt 45-50% Emerald) ── */}
       <section
-        className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-900 p-6 text-white md:p-8 shadow-md"
+        className="relative overflow-hidden rounded-3xl bg-emerald-950/45 backdrop-blur-[var(--glass-blur)] backdrop-saturate-[var(--glass-saturate)] p-6 md:p-8 text-white shadow-3d-floating border border-emerald-400/30"
         aria-labelledby="welcome-title"
       >
-        <div className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-white/10 blur-2xl" />
+        {/* Soft Background Radial Light */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-600/25 via-emerald-800/15 to-transparent" />
+        <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 size-80 rounded-full bg-teal-400/15 blur-3xl" />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 items-center gap-6">
+          {/* Left Text & Actions */}
+          <div className="md:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-md border border-white/20 [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">
               <Radio className={`size-3.5 ${isConnected ? 'text-emerald-300 animate-pulse' : 'text-slate-300'}`} />
               <span>
                 {isConnected
@@ -318,37 +356,67 @@ export default function DashboardPage() {
                     ? 'DỮ LIỆU TỨC THỜI HOẠT ĐỘNG'
                     : 'LIVE REAL-TIME STREAMING'
                   : language === 'vi'
-                  ? 'CHỜ KẾT NỐI MÁY CHỦ'
-                  : 'CONNECTING TO SERVER'}
+                    ? 'CHỜ KẾT NỐI MÁY CHỦ'
+                    : 'CONNECTING TO SERVER'}
               </span>
             </div>
-            <h2 id="welcome-title" className="mt-3 text-xl font-bold md:text-2xl text-white">
+
+            <h2 id="welcome-title" className="text-xl md:text-3xl font-extrabold text-white tracking-tight leading-snug [text-shadow:0_2px_10px_rgba(0,0,0,0.65)]">
               {t('dashboard_banner_title', 'Bắt đầu từ một khu vườn nhỏ.')}
             </h2>
-            <p className="mt-2 text-xs md:text-sm leading-relaxed text-emerald-100/90">
+
+            <p className="text-xs md:text-sm leading-relaxed text-emerald-100 max-w-xl [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
               {t(
                 'dashboard_banner_desc',
                 'Hệ thống IoT cập nhật chỉ số đất, nước và không khí tức thời qua SignalR. Quản lý tưới tiêu chính xác cho từng chậu cây.'
               )}
             </p>
+
+            {/* Quick Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              {!controlsDisabled && (
+                <button
+                  type="button"
+                  onClick={handleQuickIrrigate
+                disabled={isQuickIrrigating}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/90 hover:bg-white text-emerald-950 px-5 py-2.5 text-xs sm:text-sm font-bold shadow-3d-raised transition-all active:scale-95 disabled:opacity-75 focus-ring cursor-pointer border border-white/40"
+              >
+                {isQuickIrrigating ? (
+                  <Loader2 className="size-4 animate-spin text-emerald-800" />
+                ) : (
+                  <Play className="size-4 fill-emerald-900" />
+                )}
+                <span>
+                  {isQuickIrrigating
+                    ? t('quick_irrigating', 'Đang tưới…')
+                    : t('quick_irrigate', 'Bật tưới nhanh')}
+                </span>
+                </button>
+              )}
+
+              <Link
+                to="/sensors"
+                className="glass-button-secondary inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all focus-ring"
+              >
+                <span>{t('view_sensors', 'Xem cảm biến chi tiết')}</span>
+                <ArrowRight className="size-4" />
+              </Link>
+            </div>
+
+            {/* Quick Irrigation Feedback Toast Notice */}
+            {quickIrrigateNotice && (
+              <p className="text-xs font-semibold text-emerald-200 animate-in fade-in duration-200 flex items-center gap-1.5 pt-1">
+                <CheckCircle2 className="size-3.5 text-emerald-300" />
+                <span>{quickIrrigateNotice}</span>
+              </p>
+            )}
           </div>
 
-          <div className="flex flex-col gap-2 shrink-0">
-            {!controlsDisabled && (
-              <Link
-                to="/irrigation"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900 hover:bg-emerald-50 transition-colors shadow-xs"
-              >
-                <span>{language === 'vi' ? 'Bật tưới nhanh' : 'Quick Irrigate'}</span>
-              </Link>
-            )}
-            <Link
-              to="/sensors"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors"
-            >
-              <span>{language === 'vi' ? 'Xem cảm biến chi tiết' : 'View Sensor Telemetry'}</span>
-              <ArrowRight className="size-4" />
-            </Link>
+          {/* Right 3D Interactive Scene (Three.js with Fallback) */}
+          <div className="md:col-span-5 flex items-center justify-center min-h-[220px]">
+            <Suspense fallback={<HeroPlantFallback isIrrigating={isIrrigating} />}>
+              <HeroPlantScene isIrrigating={isIrrigating} />
+            </Suspense>
           </div>
         </div>
       </section>
