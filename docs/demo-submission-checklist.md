@@ -3,7 +3,7 @@
 **Cập nhật:** 09/12/2026
 **Mục đích:** Chuẩn bị demo telemetry-only và hoàn thiện báo cáo học thuật. Cập nhật status theo bằng chứng cuối trước ngày nộp.
 
-> **Release closure Phase 7 (09/12/2026):** Gói nộp cuối là `output/docx/SmartFarmMini_Academic_Report_FINAL.docx`, `output/pdf/SmartFarmMini_Academic_Report_FINAL.pdf`, `output/pdf/SmartFarmMini_Final_Presentation.pdf` và nguồn HTML. Các nhận xét cũ bên dưới về DOCX chưa render hoặc Browser picker còn BLOCKED thuộc các vòng Phase 4/5 trước đó và đã được thay thế bởi kết quả Phase 7. Browser Screen Capture software PASS; ESP32-CAM vật lý vẫn NOT VERIFIED. Launcher clean start/shutdown/restart PASS; thiết bị telemetry hiện Offline nên readings trên dashboard là dữ liệu lịch sử. Trường học thuật vẫn là placeholder theo yêu cầu operator.
+> **Release closure Phase 7 (09/12/2026):** Gói nộp gồm báo cáo DOCX/PDF, presentation PDF/HTML, demo guide, video checklist và evidence đã cập nhật sau telemetry recovery. Recovery acceptance của `FARM-ESP32-001` PASS qua ba chu kỳ và đối chiếu MQTT/SQL/REST/Dashboard/SignalR; phép đọc SQL muộn hơn thấy Offline với LastSeen `2026-12-09T07:11:18.2873217Z`. Operator cho biết điện thoại cung cấp mạng/hotspot hết pin; cần xác nhận Online trước khi quay live. Browser Screen Capture software PASS; ESP32-CAM vật lý NOT VERIFIED. Trường học thuật vẫn để placeholder theo yêu cầu operator. Credential incident chưa đóng; không xuất bản từ xa.
 
 ## 1. Presentation outline
 
@@ -11,10 +11,9 @@
 
 - Báo cáo học thuật Markdown: `docs/project-report-draft.md` (đầy đủ nội dung draft; còn placeholder thông tin sinh viên/trường và cần rà theo rubric).
 - Slide Phase 4 đã xác minh, được giữ nguyên: `docs/phase4-presentation.html` và `output/pdf/SmartFarmMini_Phase4_Presentation_FINAL.pdf`.
-- Slide HTML 9 trang: `docs/phase5-presentation.html`; kịch bản 7 phút: `docs/phase5-speaker-script.md`; outline/evidence notes: `docs/phase4-presentation-outline.md`. Plant source local: `docs/demo-assets/screen-capture-plant-demo.html`; HTTP E2E PASS, Browser picker/preview/gallery acceptance BLOCKED.
-- PDF trình chiếu 9 slide và PDF Phase 5 final acceptance report đã render/kiểm tra trực quan. DOCX học thuật được cập nhật nội dung nhưng chưa render; academic-report PDF review cũ chưa đồng bộ và không dùng làm bản nộp cuối. PDF Phase 4 giữ nguyên; Phase 5 DRAFT PDF cũ không dùng.
-- DOCX học thuật đã được cập nhật trạng thái migration #8–#12 và Browser E2E nhưng chưa thể render từng trang do không có Word/LibreOffice. Bản PDF riêng của Phase 5 acceptance và slide deck đã được render từ HTML và kiểm tra bằng ảnh trang. Kiểm tra DOCX qua Word theo mẫu trước khi nộp.
-- Không có `python-pptx`, PowerPoint, Pandoc hoặc LibreOffice; HTML là nguồn slide có thể chỉnh sửa, PDF là bản trình chiếu đã render. Không tạo PPTX.
+- Presentation Phase 7: `docs/phase7-final-presentation.html` and `output/pdf/SmartFarmMini_Final_Presentation.pdf`; kịch bản 7 phút: `docs/phase7-speaker-script.md`; hướng dẫn khởi chạy: `docs/phase7-demo-guide.md`. Plant source local: `docs/demo-assets/screen-capture-plant-demo.html`; Browser picker/preview/gallery/Stop acceptance PASS, nội dung software-only.
+- DOCX học thuật được tái tạo từ Markdown và PDF được export bằng Microsoft Word; bản final 19 trang đã render thành contact sheet và rà trực quan. Appendix D bổ sung cả recovery evidence và lần quan sát Offline muộn hơn; placeholder danh tính được giữ.
+- Presentation PDF final được render lại từ HTML qua Edge print-to-PDF, đúng 10 slide, đã rà contact sheet. HTML vẫn là nguồn có thể chỉnh sửa; không tạo PPTX.
 - Sáu sơ đồ SVG: `docs/phase4-diagrams/`; requirement/evidence matrix: `docs/phase4-evidence-traceability.md`.
 - Không có wiring diagram vì chưa xác minh pinout/relay wiring. Không mô tả camera vật lý, soil calibration hoặc actuator như đã nghiệm thu.
 
@@ -25,7 +24,7 @@
 5. Backend/database: Clean Architecture, auth/owner scope, telemetry persistence, aggregate/alerts.
 6. Giao diện: Login, Dashboard, Devices, Sensors, Alerts và camera synthetic đã có authenticated Browser MCP evidence trên fixture; gắn nhãn rõ, không trình bày là hardware.
 7. MQTT/SignalR: topic/payload, QoS 1 và realtime.
-8. Camera software: private provider proxy, synthetic snapshots và Browser Screen Capture do người dùng chọn; Screen Capture chỉ là demo software-only, không phải ESP32 footage. HTTP upload E2E PASS trên disposable runtime; Browser native-picker acceptance còn BLOCKED.
+8. Camera software: private provider proxy, synthetic snapshots và Browser Screen Capture do người dùng chọn; Screen Capture chỉ là demo software-only, không phải ESP32 footage. HTTP upload E2E và Browser native-picker/preview/gallery/Stop acceptance PASS trên disposable runtime.
 9. Irrigation: rule/log/command software hiện có; pump controls disabled; physical control NO-GO.
 10. Test results, giới hạn, hướng phát triển và kết luận.
 
@@ -63,7 +62,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 - [ ] Sensors history/aggregate chart.
 - [ ] Alerts list/summary/filter.
 - [x] Camera list/detail đã được kiểm tra bằng Browser MCP với nhãn synthetic/test rõ; physical ESP32-CAM DEFERRED / NOT VERIFIED.
-- [ ] Screen Capture demo: HTTP upload/validation/ownership/gallery/image endpoints đã E2E PASS trên disposable runtime. Browser MCP chưa hoàn tất native picker/preview/capture UI/reload gallery/track cleanup; status BLOCKED, không báo Browser PASS. Plant page dùng ảnh AI-generated local, no network/no telemetry.
+- [x] Screen Capture demo: Browser MCP đã xác nhận chọn plant-demo tab, preview, capture/gallery và Stop/track cleanup trên disposable runtime; nội dung là ảnh minh họa local, không phải ESP32-CAM footage.
 - [ ] Test summary/CI và SQL fixture evidence, không kèm dữ liệu cá nhân.
 - [ ] Mỗi ảnh ghi ngày giờ, source revision, test environment và người xác nhận.
 - [ ] Không đưa JWT, refresh token, credentials, private camera image hay database backup vào Git/report.
@@ -79,7 +78,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 | History/aggregation | PASS theo Sprint 4 evidence | API/SQL comparison + UI | Nêu giới hạn range và UTC semantics. |
 | Alerts | PASS theo Sprint 4 evidence | worker logs + SQL/UI | Ghi rõ source revision. |
 | Camera API/UI | Phase 3 Browser MCP PASS cho UI và synthetic provider; snapshot/preview và stream một frame đã quan sát | `.ai/SMARTFARM_DEADLINE_DELIVERY_PHASE3_REPORT.md`; camera screenshot | Không tương đương camera vật lý hay continuous stream. |
-| Browser Screen Capture demo | HTTP E2E PASS trên disposable runtime; native Browser MCP acceptance BLOCKED | `ScreenCaptureDemo.tsx`, `docs/demo-assets/screen-capture-plant-demo.html` và test tương ứng sau khi QA chạy; cần screenshot không chứa dữ liệu nhạy cảm | Plant page dùng ảnh AI-generated lưu cục bộ, local clock/elapsed, không gọi mạng/không có telemetry. Người dùng chủ động chọn tab qua `getDisplayMedia`; preview và JPEG upload là demo software-only, không được gọi là ESP32-CAM footage/status. |
+| Browser Screen Capture demo | Browser MCP acceptance PASS trên disposable runtime | Phase 7 report và camera gallery screenshot | Plant page dùng ảnh lưu cục bộ, local clock/elapsed, không gọi mạng/không có telemetry. Người dùng chủ động chọn tab qua `getDisplayMedia`; preview và JPEG upload là demo software-only, không được gọi là ESP32-CAM footage/status. |
 | Camera SQL migration | PASS trên disposable DB | isolated fixture/TRX | Chưa apply live. |
 | ESP32-CAM firmware | PlatformIO build + independent build PASS | sanitized output + commit | Không flash. |
 | Physical ESP32-CAM | DEFERRED / NOT VERIFIED | Xác minh model/board, serial boot, endpoint và snapshot/stream sau phê duyệt riêng | Operator từng báo thiết bị trên COM4; Windows từ chối mở cổng và không có boot confirmation. Chưa flash. Screen Capture không thay thế bằng chứng này. |
@@ -133,7 +132,7 @@ Speaker notes chi tiết 9 slide, tổng thời lượng 7 phút, nằm trong `d
 - [ ] Đối chiếu ERD với migration/schema hiện hành.
 - [ ] Chỉ chèn screenshot đã được phép và redact dữ liệu cá nhân.
 - [ ] Cập nhật manual/automatic irrigation status sau tích hợp; ghi riêng source, automated tests, isolated runtime và physical evidence.
-- [x] Cập nhật Browser/camera/hardware status bằng Phase 3 evidence; physical ESP32-CAM DEFERRED / NOT VERIFIED. Screen Capture software fallback acceptance còn chờ QA/Browser.
+- [x] Cập nhật Browser/camera/hardware status bằng Phase 7 Browser MCP evidence; physical ESP32-CAM DEFERRED / NOT VERIFIED. Screen Capture software acceptance PASS.
 - [ ] Ghi limitations, test skipped và blockers.
 - [ ] Chạy regression cuối phù hợp source revision.
 - [ ] Quét secrets, token, database files, test artifacts, private camera images trước nộp.

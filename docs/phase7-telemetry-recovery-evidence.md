@@ -40,3 +40,9 @@ Their `ReceivedAtUtc` values increased within each cycle. Separate SQL polling s
 **GO** for the agreed telemetry-only and synthetic Screen Capture demo. This is not evidence of ESP32-CAM physical video, calibrated soil moisture, pump/relay operation, or automatic irrigation. Automatic irrigation remains dry-run only; actuator control remains NO-GO.
 
 Test credential security closure remains **NOT VERIFIED**: rotate the test account password whose value appeared in a browser snapshot before reusing that account. The specific exposed JWT was not individually inspected or invalidated. Do not publish a PR until the credential incident is closed and remote publication is approved.
+
+## Later closeout observation — 09/12/2026
+
+At 07:23:14 UTC, Backend health still reported Ready on the exact disposable clone with MQTT Connected, telemetryReady true, command creation/dispatch disabled, and acknowledgement subscription disabled. A read-only SQL query showed the latest received sample at 07:11:18.289 UTC and `IsOnline=false`; Browser Device Detail also showed Offline with Last Seen 14:11:18 local time. The operator reported that the phone supplying network/hotspot had run out of battery. That is the operator-reported explanation, not an independently measured root cause. This later observation does not invalidate the measured reconnect acceptance above. Check live status before recording; use the screenshot below only as a dated offline fallback.
+
+![Device Detail at package closeout showing Offline and the last-seen time](demo-evidence/phase7-device-detail-offline-closeout-20261209.jpg)
