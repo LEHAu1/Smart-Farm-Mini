@@ -12,7 +12,7 @@
 | Demo startup/shutdown scripts | **PASS sau hotfix** | PowerShell 5.1 parse pass. Launcher chờ đủ health conditions; bỏ cờ Vite 8 `--cacheDir` không hợp lệ và shutdown ghi manifest được trên PowerShell 5.1. Shutdown chỉ dừng process khớp PID/start time/command line trong manifest. |
 | Startup / shutdown / restart | **PASS** | Launcher khởi động Backend/Frontend/plant source và health/HTTP preflight đạt. Shutdown dừng đúng 3 process trong manifest và giải phóng ba cổng. Khởi động lần hai thành công; runtime hiện đang chạy. |
 | Demo DB identity/runtime | **PASS** | `SmartFarmPhase6Independent_228dfdcbfd154b248b97f559a561ad38`, Ready; 12 migrations; MQTT TLS 8883 Connected; telemetry SUBACK GrantedQoS1. |
-| Physical telemetry | **BLOCKED — thiết bị Offline tại lần đóng release** | SQL clone còn dữ liệu lịch sử: AirTemperature 30.80 °C, AirHumidity 76.10%, WaterLevel 100%; `LastSeenAtUtc=2026-12-08T15:18:24Z`, `IsOnline=0`. UI hiển thị Offline, dữ liệu cũ và timestamp; không ghi nhận reading ESP32 mới trong lần chạy này. |
+| Physical telemetry | **PASS — đã xác minh lại sau khi ESP32 reconnect (09/12/2026)** | Trạng thái Offline và dữ liệu cũ trong lần đóng trước đã được thay bằng chuỗi telemetry mới trong mục “Post-reconnect acceptance” bên dưới. |
 | CSV export | **PASS** | Browser tải 646 AirTemperature rows; header `timestampUtc,value,minValue,maxValue,sampleCount,unit`; 646/646 bộ timestamp/value/unit khớp truy vấn SQL chỉ đọc. Soil export bị tắt khi chưa hiệu chuẩn. |
 | Screen Capture lifecycle | **PASS có giới hạn** | Operator chọn plant-demo tab trong native picker; preview hiện. Một ảnh demo được upload và hiện trong gallery; database clone có 4 snapshot `SCREEN_CAPTURE`. Sau Stop: `video.srcObject=null`, không còn track và UI inactive. Nguồn là minh họa local, không phải ESP32-CAM. |
 | Synthetic vs physical camera | **PASS phân biệt** | Camera provider synthetic, Offline, không gắn device; không có claim về ESP32-CAM vật lý. |
@@ -60,7 +60,7 @@
 
 ## Final verdict
 
-- `DEMO_READY`: **CONDITIONAL** — clean start/shutdown/restart, authenticated UI, history/CSV, and Screen Capture software are verified; live device telemetry is unavailable because the device is Offline.
+- `DEMO_READY`: **GO** cho demo telemetry-only và Screen Capture synthetic đã thống nhất — thiết bị đã reconnect và luồng telemetry được xác minh end-to-end. Không bao gồm ESP32-CAM vật lý hay điều khiển actuator.
 - `LIVE_MIGRATION`: **NOT RUN; separate approval required**.
 - `REMOTE_PR_AND_CI`: **NOT PUBLISHED / NOT RUN**.
 - `TOKEN_SPECIFIC_EXPIRY`: **NOT VERIFIED**.
@@ -79,3 +79,13 @@
 - Thiết bị không gửi telemetry mới: lần cuối trong SQL là `2026-12-08T15:18:24Z`, `IsOnline=0`. Camera vật lý, soil calibration và actuator vẫn chưa xác minh.
 - Secret scan candidate diff không tìm thấy JWT/private key/literal credential assignment. JWT cụ thể đã lộ chưa được decode hoặc individually invalidated. Browser autofill đưa một test password vào snapshot output; trường đã xóa và mật khẩu không dùng lại. Rotate mật khẩu tài khoản test nếu tài khoản còn được giữ.
 - Không push/PR/CI. Cần một phê duyệt gộp cho thao tác xuất bản từ xa.
+
+## Post-reconnect telemetry acceptance — 09/12/2026
+
+- Operator báo `FARM-ESP32-001` đã reconnect. Kiểm tra health cuối: `Ready`; database đúng `SmartFarmPhase6Independent_228dfdcbfd154b248b97f559a561ad38`; MQTT Connected qua TLS/8883; topic `smartfarm/device/FARM-ESP32-001/telemetry` có `GrantedQoS1`; telemetry readiness true; command creation, dispatch và ACK subscription đều false.
+- SQL read-only trên đúng database clone ghi nhận `IsOnline=1`. Ba mẫu liên tiếp trong thời gian lấy mẫu: LastSeen `06:52:01.6889962Z`, `06:52:11.9867020Z`, `06:52:22.3363182Z`; mỗi mẫu mới cách khoảng 10 giây và có reading AirTemperature, AirHumidity, WaterLevel với `ReceivedAtUtc` tăng dần.
+- Hậu kiểm mới nhất: LastSeen `07:00:02.2086581Z`; SQL có AirTemperature `25.00 °C`, AirHumidity `62.40%`, WaterLevel `100.00%`, cùng chu kỳ `RecordedAtUtc=07:00:01Z`. REST `GET /api/devices/{deviceId}/sensors/latest` trả HTTP 200 và cùng bộ giá trị ở chu kỳ ngay trước đó (`06:59:51Z`): `25.0 °C`, `62.4%`, `100%`.
+- Browser MCP hiển thị Sensors `Online` và “Thời gian thực”. Không reload trang, AirHumidity đổi từ `61.3%` sang `61.4%` sau 12 giây trong khi SignalR đã Connected. Dashboard tiếp tục cập nhật lên `25.1 °C`, `61.6%`, “Đủ nước”; Device Detail hiển thị `Online (MQTT)` và Last Seen `13:58:52 9/12/2026`.
+- Screenshot Browser MCP đã lưu, không có trường đăng nhập hay credential: [Dashboard sau reconnect](../docs/demo-evidence/phase7-telemetry-recovered-dashboard-20261209.jpg), [Device Detail sau reconnect](../docs/demo-evidence/phase7-telemetry-recovered-device-detail-20261209.jpg).
+- **Security closure vẫn BLOCKED:** không có bằng chứng tài khoản test có mật khẩu từng lộ đã được đổi; token đã lộ chưa được xác minh individually invalidated. JWT policy có lifetime 15 phút, nhưng không dùng policy đó làm bằng chứng xác minh token cụ thể. Không xuất bản từ xa cho đến khi hoàn tất xử lý credential và được duyệt publish.
+- **Final scope verdict:** `DEMO_READY=GO` cho telemetry-only + Screen Capture dùng plant demo tổng hợp; `PHYSICAL_CAMERA=NOT VERIFIED`; `SOIL_CALIBRATION=NOT VERIFIED`; `ACTUATOR_CONTROL=NO-GO`; `AUTOMATIC_IRRIGATION=DRY-RUN ONLY`. Không migration, không MQTT command và không thao tác relay/bơm.

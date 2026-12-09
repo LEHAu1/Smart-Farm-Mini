@@ -3,6 +3,8 @@
 **Automated source-test date:** 08/12/2026 (Asia/Saigon); **runtime closeout:** 09/12/2026
 **Tested source revision:** `f2afda4a6621c06f1492e6bcbcd6954a62121000`.
 
+**Post-reconnect runtime acceptance:** 09/12/2026 — `FARM-ESP32-001` Online; consecutive telemetry, SQL persistence, REST parity, and SignalR dashboard updates PASS on the isolated Phase 6 clone. See [telemetry recovery evidence](phase7-telemetry-recovery-evidence.md).
+
 ## Automated regression
 
 | Suite | Result | Scope |
@@ -54,6 +56,17 @@ Independent builds emitted six and three `C4996 strcpy` deprecation warnings; al
 - The camera remains synthetic, Offline, and unlinked to the physical device. Screen Capture is a user-selected browser source, not ESP32-CAM footage.
 - One dry-run irrigation evaluation was recorded as blocked by missing/stale soil calibration, with no command created. The test rule was disabled after evaluation.
 - Five historical Pending commands were preserved; no command was created or published.
+
+## Post-reconnect telemetry evidence — 09/12/2026
+
+The earlier statement that the device was Offline is a historical snapshot from the first clean-start closeout. After the operator reconnected the controller, final acceptance was rerun against the same disposable clone only.
+
+- Health was Ready for `SmartFarmPhase6Independent_228dfdcbfd154b248b97f559a561ad38`; EMQX TLS/8883 Connected; the exact device telemetry topic had `GrantedQoS1`; command creation, dispatch, and ACK subscription were disabled.
+- SQL reported `FARM-ESP32-001` Online. Three consecutive `LastSeenAtUtc` samples advanced at `06:52:01.688Z`, `06:52:11.986Z`, and `06:52:22.336Z`; all three natural cycles stored AirTemperature, AirHumidity, and WaterLevel.
+- Latest SQL state at `07:00:02.208Z`: `25.00 °C`, `62.40%`, WaterLevel `100%`. REST `sensors/latest` returned HTTP 200 and the same values from the immediately preceding ten-second sample at `06:59:51Z`.
+- Browser MCP Sensors view changed AirHumidity from `61.3%` to `61.4%` during a 12-second wait without page reload. Dashboard then showed `25.1 °C`, `61.6%`, “Đủ nước”; Device Detail showed Online and a recently advancing Last Seen timestamp.
+- Updated Browser MCP screenshots: [Dashboard](demo-evidence/phase7-telemetry-recovered-dashboard-20261209.jpg) and [Device Detail](demo-evidence/phase7-telemetry-recovered-device-detail-20261209.jpg). They contain no credential fields.
+- Telemetry-only demo verdict: **GO** for the agreed scope. This does not verify physical ESP32-CAM, calibrated soil moisture, or actuator behavior. Command creation/dispatch remain disabled; automatic irrigation remains dry-run only.
 
 ## Security and remaining observations
 
