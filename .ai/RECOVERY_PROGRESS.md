@@ -19,3 +19,11 @@
 - Reused same disposable clone774eb6cd; complete domain fixture state hash unchanged;36506inheritedrows/source5commands/migrations unchanged;0fixturecommands/active logs/enabled rules. No reprovisioning; ordinary QA-owner login tokens permitted.
 - Independent source/UI QA and actual runtime/data-guard QA PASS before separate local commit. Temporary5373/5418 closed with exact identity guards; original Phase7HEAD335b4087/oldservices unchanged. No remote operations/promotion/hardware actions.
 - Date blocker closed for this tested software scope; see `docs/qa/history-date-filter-acceptance-20261211.md`. NU1902 separately assessed in `docs/qa/NU1902_ASSESSMENT_20261211.md`; no upgrades/suppression, security remediation requires its own approval. Physical NO-GO remains. This checkpoint accompanies the separate date-fix commit; final HEAD is available from Git.
+
+## Identity/.NET security maintenance — 2026-12-11
+
+- Verified security worktree `codex/identity-security-1016`, baseline HEAD `c31489bab2fee8c0088d88f594693fd81eaba31a`; release ancestry `integration/deadline-delivery` retained.
+- Approved package pins applied: Identity.EntityFrameworkCore, EF Core SQL Server and Design `10.0.16`; ASP.NET Core runtime pinned `10.0.16`; SDK pinned to `10.0.405` with latestPatch roll-forward.
+- Official SDK installed user-locally. Restore/build and vulnerable-package audit pass; targeted auth/token regressions 21/21 pass; EF model has no pending changes.
+- Testing Backend loaded CoreCLR, Identity EF/Core and EF SQL Server `10.0.16`, returned Ready for the exact disposable fixture with MQTT, command creation/dispatch, ACK and workers disabled. Fixture counts and constraints unchanged; no migration/write/live DB action.
+- See `.ai/IDENTITY_SECURITY_PATCH_REPORT.md`. Local commit will be created only after the final staged review; no remote operation is authorized or performed.
