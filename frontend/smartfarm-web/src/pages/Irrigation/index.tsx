@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { isAxiosError } from 'axios';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useSensorHub } from '../../hooks/useSensorHub';
 import { apiClient } from '../../services/api-client';
@@ -221,7 +222,9 @@ export default function IrrigationPage() {
       setRules((prev) => prev.filter((item) => item.id !== rule.id));
       setFeedbackMessage({ type: 'success', text: language === 'vi' ? 'Đã xóa cấu hình mô phỏng.' : 'Simulation rule deleted.' });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi xóa cấu hình mô phỏng.';
+      const msg = isAxiosError<{ error?: string }>(err) && typeof err.response?.data?.error === 'string'
+        ? err.response.data.error
+        : err instanceof Error ? err.message : 'Lỗi khi xóa cấu hình mô phỏng.';
       setFeedbackMessage({ type: 'error', text: msg });
     }
   };

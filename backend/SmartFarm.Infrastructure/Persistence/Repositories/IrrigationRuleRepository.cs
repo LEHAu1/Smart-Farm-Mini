@@ -67,6 +67,15 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
             {
                 throw new IrrigationRuleConflictException();
             }
+            catch (DbUpdateException exception) when (
+                _context.ChangeTracker.Entries<IrrigationRule>().Any(entry => entry.State == EntityState.Deleted) &&
+                exception.GetBaseException() is SqlException { Number: 547 } sqlException &&
+                sqlException.Message.Contains("FK_IrrigationEvaluationHistory_IrrigationRules_RuleId", StringComparison.OrdinalIgnoreCase))
+            {
+                // Keep evaluation audit records: deleting their rule is a business conflict.
+                throw new IrrigationRuleConflictException(
+                    "Quy tắc đã có lịch sử đánh giá và không thể xóa. Hãy tắt quy tắc để giữ lại lịch sử.");
+            }
         }
 
         private static bool IsActiveRuleUniqueConflict(DbUpdateException exception) =>
