@@ -2,6 +2,8 @@
 
 Branch: `codex/phase7-browser-acceptance`, based on preserved Phase7 `335b4087f4797d1481f59dc3d0d1ef57761a6a2c`.
 
+Follow-up: the date-filter defect recorded below was separately authorized and corrected after commit07d7518. See [local-calendar date-filter acceptance](history-date-filter-acceptance-20261211.md) for26targeted cases, Browser MCP evidence and independent PASS. Original failure screenshots remain historical evidence. No Phase7 promotion or dependency upgrade followed; NU1902 and physical NO-GO remain separate.
+
 Only approved patch SHA256 `A7356A5E3B3C29BA8A756FDF676E30F4638497A11465AB0E49856E7784A9CF7F` was applied. Five source/test files,43insertions/5deletions; no broad feature merge, runtime configuration, dependency or migration changes. Original Phase7 branch/worktree remains unchanged. Acceptance evidence/documentation is additional to those five files; evidence-folder attributes preserve raw captured bytes across Git checkouts.
 
 ## Results
@@ -38,7 +40,7 @@ Final state: alert manually resolved; device offline/disabled; both logs remain 
 
 Runtime used frontend5373/API5418 on127.0.0.1 only, clone-specific private storage, MQTT/dispatch/ACK intake/command creation/manual/evaluator/alert/aggregation writers disabled, dryRun=true and VITE_CONTROL_DISABLED=true. Existing telemetry demo was not replaced. Protected launchers have identical Git/source content; checkout CRLF/LF may differ between worktrees without a logical guard change.
 
-## Promotion decision
+## Initial promotion decision (commit07d7518)
 
 The two approved fixes are verified for a local scoped commit. Overall business acceptance/promotion is held by the preexisting history date-filter defect: `frontend/smartfarm-web/src/pages/History/index.tsx:57–58` converts both date-only bounds to UTC midnight; repository applies an inclusive upper timestamp, excluding later times on the selected end date. A separate authorized change should define local-calendar-day semantics and test boundaries; it is outside this exact patch scope and was not fixed here.
 

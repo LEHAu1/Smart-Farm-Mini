@@ -1,0 +1,9 @@
+{
+  "existingDomainFixtureStateUnchanged": true,
+  "oldStateSHA256": "b5101dac18c55b759c62e46c5f0fe0293a5814cb75d7f82b88e3532fd3602410",
+  "newStateSHA256": "b5101dac18c55b759c62e46c5f0fe0293a5814cb75d7f82b88e3532fd3602410",
+  "authRefreshTokens": "New QA-owner login tokens are permitted; not part of this domain-state comparison",
+  "inheritedRowsUnchanged": true,
+  "sourceCommandsUnchanged": true,
+  "migrationHistoryUnchanged": true
+}

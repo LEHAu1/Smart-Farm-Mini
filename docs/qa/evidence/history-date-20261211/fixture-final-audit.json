@@ -1,0 +1,73 @@
+{
+  "status": "PASS",
+  "database": "SmartFarmPhase7BrowserQA_20261211_774eb6cd",
+  "originalSourceCommandIntegrity": true,
+  "migrationIntegrity": true,
+  "inheritedRowDifferences": [],
+  "inheritedRowCount": 36506,
+  "state": {
+    "device": {
+      "Id": "553ac0d2-62b5-41fc-9985-c36174bd04ad",
+      "OwnerId": "4068913e-34d8-4d31-b7a7-4d0a83347946",
+      "IsActive": false,
+      "IsOnline": false,
+      "IsDeleted": false
+    },
+    "alert": [
+      {
+        "Id": "6b303e14-973c-43c6-93f4-465843a439d6",
+        "IsResolved": true,
+        "ResolvedAtUtc": "2026-12-11T01:44:50.4437136+00:00",
+        "ResolutionType": 1
+      }
+    ],
+    "logs": [
+      {
+        "Id": "30460397-8fab-4425-a3b0-906d68d87714",
+        "Mode": 1,
+        "Status": 3,
+        "StartedAtUtc": "2026-12-09T05:00:00+00:00",
+        "CompletedAtUtc": "2026-12-09T05:00:11+00:00",
+        "DurationSeconds": 11,
+        "DeviceReportedCompleted": false,
+        "Note": "TEST ONLY synthetic terminal history; no pump operated"
+      },
+      {
+        "Id": "8c664356-c61b-4974-8cb0-a65d428eb7d5",
+        "Mode": 2,
+        "Status": 3,
+        "StartedAtUtc": "2026-12-10T05:00:00+00:00",
+        "CompletedAtUtc": "2026-12-10T05:00:23+00:00",
+        "DurationSeconds": 23,
+        "DeviceReportedCompleted": false,
+        "Note": "TEST ONLY synthetic terminal history; no pump operated"
+      }
+    ],
+    "rules": [
+      {
+        "Id": "bff571ba-5b70-46fa-8b8c-424143ab19ea",
+        "Name": "QA audited rule TEST ONLY",
+        "IsEnabled": false
+      }
+    ],
+    "cameras": [
+      {
+        "Id": "bee57a2e-7c74-4a32-a450-6fedc76b73fa",
+        "IsEnabled": false,
+        "IsDeleted": true,
+        "AssociatedDeviceId": null
+      }
+    ],
+    "fixtureSnapshots": 1,
+    "fixtureCommands": 0,
+    "enabledRules": 0,
+    "activeLogs": 0,
+    "ownerClaims": [
+      {
+        "ClaimType": "http://schemas.microsoft.com/ws/2008/06/identity/claims/role",
+        "ClaimValue": "User"
+      }
+    ]
+  },
+  "atUtc": "2026-12-11T11:05:25.130018+00:00"
+}

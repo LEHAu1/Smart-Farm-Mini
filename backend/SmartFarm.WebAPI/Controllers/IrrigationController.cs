@@ -241,6 +241,7 @@ namespace SmartFarm.WebAPI.Controllers
             [FromQuery] IrrigationMode? mode = null,
             [FromQuery] DateTimeOffset? fromUtc = null,
             [FromQuery] DateTimeOffset? toUtc = null,
+            [FromQuery] DateTimeOffset? toExclusiveUtc = null,
             [FromQuery] int pageNumber = 1,
             [FromQuery] int pageSize = 20,
             CancellationToken cancellationToken = default)
@@ -259,7 +260,7 @@ namespace SmartFarm.WebAPI.Controllers
             Guid? filterOwnerId = isAdmin ? null : userId;
 
             var result = await _irrigationService.GetLogsPagedAsync(
-                filterOwnerId, deviceId, mode, pageNumber, pageSize, fromUtc, toUtc, cancellationToken);
+                filterOwnerId, deviceId, mode, pageNumber, pageSize, fromUtc, toUtc, toExclusiveUtc, cancellationToken);
 
             return Ok(result);
         }
