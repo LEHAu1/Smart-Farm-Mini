@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using OpenCvSharp;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using SmartFarm.Application.Contracts.Services;
@@ -230,8 +231,22 @@ internal sealed class SyntheticCameraTestProvider : ICameraProvider
 
     private static byte[] CreateLabeledJpeg()
     {
-        // Deterministic 1x1 test pixel with an embedded JPEG COM label. The browser also badges this provider as TEST ONLY.
-        var image = Convert.FromBase64String("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQL/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AT8A/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwE//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyH/2gAMAwEAAgADAAAAEB//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/EH//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/EH//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/EH//2Q==");
+        // Deterministic synthetic plant illustration used only by the explicit Testing provider.
+        // It is not a photograph and must never be used as evidence about a real plant.
+        using var canvas = new Mat(512, 512, MatType.CV_8UC3, new Scalar(228, 240, 231));
+        Cv2.Rectangle(canvas, new Point(0, 430), new Point(511, 511), new Scalar(125, 157, 119), -1);
+        Cv2.Line(canvas, new Point(256, 420), new Point(258, 171), new Scalar(52, 105, 43), 13, LineTypes.AntiAlias);
+        Cv2.Ellipse(canvas, new Point(188, 301), new Size(112, 42), -32, 0, 360, new Scalar(57, 139, 62), -1, LineTypes.AntiAlias);
+        Cv2.Ellipse(canvas, new Point(330, 273), new Size(103, 39), 27, 0, 360, new Scalar(72, 155, 66), -1, LineTypes.AntiAlias);
+        Cv2.Ellipse(canvas, new Point(205, 214), new Size(92, 36), -25, 0, 360, new Scalar(67, 151, 72), -1, LineTypes.AntiAlias);
+        Cv2.Ellipse(canvas, new Point(304, 190), new Size(80, 32), 28, 0, 360, new Scalar(79, 167, 76), -1, LineTypes.AntiAlias);
+        Cv2.Line(canvas, new Point(116, 344), new Point(244, 265), new Scalar(177, 210, 144), 3, LineTypes.AntiAlias);
+        Cv2.Line(canvas, new Point(262, 316), new Point(395, 245), new Scalar(183, 214, 148), 3, LineTypes.AntiAlias);
+        Cv2.Line(canvas, new Point(139, 246), new Point(240, 212), new Scalar(183, 214, 148), 3, LineTypes.AntiAlias);
+        Cv2.Line(canvas, new Point(263, 207), new Point(356, 174), new Scalar(187, 218, 151), 3, LineTypes.AntiAlias);
+        Cv2.Rectangle(canvas, new Point(198, 419), new Point(317, 505), new Scalar(117, 91, 63), -1, LineTypes.AntiAlias);
+        Cv2.Rectangle(canvas, new Point(188, 415), new Point(327, 434), new Scalar(147, 111, 73), -1, LineTypes.AntiAlias);
+        Cv2.ImEncode(".jpg", canvas, out var image);
         var label = System.Text.Encoding.ASCII.GetBytes("SMART FARM SYNTHETIC TEST ONLY");
         var segment = new byte[label.Length + 4];
         segment[0] = 0xFF;

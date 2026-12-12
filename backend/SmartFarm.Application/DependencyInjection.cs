@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.Services;
+using SmartFarm.Application.PlantDoctor;
 
 namespace SmartFarm.Application
 {
@@ -24,6 +25,7 @@ namespace SmartFarm.Application
             services.AddScoped<IAlertService, AlertService>();
             services.AddScoped<IAlertEvaluationService, AlertEvaluationService>();
             services.AddScoped<ICameraService, CameraService>();
+            services.AddScoped<IPlantDoctorService, PlantDoctorService>();
 
             // ── Device Command ────────────────────────────────────────
             services.AddScoped<IDeviceCommandService, DeviceCommandService>();

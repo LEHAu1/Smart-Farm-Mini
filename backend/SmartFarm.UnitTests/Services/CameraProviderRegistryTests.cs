@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
+using OpenCvSharp;
 using SmartFarm.Application.Services;
 using SmartFarm.Infrastructure.CameraIntegration;
 
@@ -137,7 +138,11 @@ public sealed class CameraProviderRegistryTests
         using (var bytes = new MemoryStream())
         {
             await snapshot.Content.CopyToAsync(bytes);
-            Assert.Contains("SMART FARM SYNTHETIC TEST ONLY", Encoding.ASCII.GetString(bytes.ToArray()), StringComparison.Ordinal);
+            var imageBytes = bytes.ToArray();
+            Assert.Contains("SMART FARM SYNTHETIC TEST ONLY", Encoding.ASCII.GetString(imageBytes), StringComparison.Ordinal);
+            var quality = new SmartFarm.Infrastructure.PlantDoctor.OpenCvPlantImageAnalyzer().Analyze(imageBytes);
+            Assert.Equal((512, 512), (quality.Width, quality.Height));
+            Assert.Equal("Usable", quality.Quality);
         }
         var stream = await provider.OpenStreamAsync(CancellationToken.None);
         await using (stream.Lifetime)

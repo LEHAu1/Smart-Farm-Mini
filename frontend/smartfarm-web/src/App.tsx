@@ -25,6 +25,7 @@ import ProfilePage from './pages/Profile';
 import SettingsPage from './pages/Settings';
 import NotFoundPage from './pages/NotFound';
 import CamerasPage from './pages/Cameras';
+import PlantDoctorPage from './pages/PlantDoctor';
 import CameraDetailPage from './pages/Cameras/CameraDetail';
 import { lazy, Suspense } from 'react';
 
@@ -90,6 +91,7 @@ export default function App() {
             {/* Devices & Device-scoped routes */}
             <Route path="/devices" element={<DevicesPage />} />
             <Route path="/cameras" element={<CamerasPage />} />
+            <Route path="/plant-doctor" element={<PlantDoctorPage />} />
             <Route path="/cameras/:cameraId" element={<CameraDetailPage />} />
             <Route path="/devices/:deviceId" element={<DeviceDetailPlaceholder />} />
             <Route path="/devices/:deviceId/sensors" element={<DeviceDetailPlaceholder />} />

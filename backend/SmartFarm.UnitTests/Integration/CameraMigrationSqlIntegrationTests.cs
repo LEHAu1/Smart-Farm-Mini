@@ -41,8 +41,10 @@ public sealed class CameraMigrationSqlIntegrationTests
 
         Assert.Equal(databaseName, await context.Database.SqlQueryRaw<string>("SELECT DB_NAME() AS [Value]").SingleAsync());
         var applied = await context.Database.GetAppliedMigrationsAsync();
-        Assert.Equal(9, applied.Count());
-        Assert.Contains(applied, migration => migration.EndsWith("_AddCameraMonitoring", StringComparison.Ordinal));
+        var expected = context.Database.GetMigrations().ToArray();
+        Assert.Equal(expected, applied);
+        var cameraMigrationIndex = Array.FindIndex(expected, migration => migration.EndsWith("_AddCameraMonitoring", StringComparison.Ordinal));
+        Assert.True(cameraMigrationIndex > 0, "The camera migration must have a preceding migration for rollback verification.");
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.CameraSnapshots', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_Cameras_Devices_AssociatedDeviceId_OwnerId') THEN 1 ELSE 0 END AS bit)"));
 
@@ -77,11 +79,13 @@ public sealed class CameraMigrationSqlIntegrationTests
         }
 
         var migrations = context.Database.GetService<IMigrator>();
-        var prior = applied.ElementAt(applied.Count() - 2);
+        var prior = expected[cameraMigrationIndex - 1];
         await migrations.MigrateAsync(prior);
         Assert.False(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+        Assert.False(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.PlantProfiles', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         await migrations.MigrateAsync();
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+        Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.PlantProfiles', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.PlantDoctorScans', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.PlantDoctorAlerts', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.PlantDoctorChatMessages', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
     }
 
     private static AppUser CreateUser(Guid id) => new()
