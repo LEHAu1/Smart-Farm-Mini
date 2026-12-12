@@ -185,8 +185,8 @@ try {
       $state.proxy=Get-StartedIdentity $proxy $node $proxyScript
       Write-RuntimeState $state
       if ([string]::IsNullOrWhiteSpace([string]$state.proxy.commandLine)) { throw 'Proxy process identity could not be recorded; runtime state is retained for manual inspection.' }
-      $home=Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$proxyPort/" -TimeoutSec 8
-      if($home.StatusCode -ne 200){throw 'Frontend proxy smoke failed.'}
+      $homeResponse=Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$proxyPort/" -TimeoutSec 8
+      if($homeResponse.StatusCode -ne 200){throw 'Frontend proxy smoke failed.'}
       $state.status='Ready';Write-RuntimeState $state
     } finally { foreach($key in $prior.Keys){[Environment]::SetEnvironmentVariable($key,$prior[$key],'Process')} ; $jwtSecret=$null; $connection=$null }
 } catch {
