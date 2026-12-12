@@ -46,6 +46,12 @@ const sceneInlineScriptHashes = [
   "'sha256-OSBXF+BoTHodQOT2rLWwGkoDHMk1CYxMnuylH/SPWiA='",
   "'sha256-Oi1Aoc2dTI+k4YIl8vlwy9EoJDu0aWu68u4BU3jlMbQ='",
   "'sha256-yTmZICE51USAqoOySEbNR6J0E7xAlbISCVna+5wC+7A='",
+  "'sha256-KRUAEY8h6/RXd0oImeERd9IIQ2ApvzHCb6/qibFWups='",
+  "'sha256-xp5ftji3uD1Irjj6poQbxgjD0ZcRY+02hvHy1CH4dwk='",
+  "'sha256-M/QWKAFhB9oOsWUhBMOsOHczvQ+x2gVu1lJIvJ4WSAg='",
+  "'sha256-x/CCKpEjscW1kLsy04G09YwzhfMygOpfX6LlQ1ewLhY='",
+  "'sha256-MSyPxWc+jemr+yT2ziC6EDWkqOU2OCDJ6uazYFfvcpo='",
+  "'sha256-qPmo2VeCQAcBx+rgjOe88wvVx2/0daF+kWvfv8lxIJM='",
 ].join(' ');
 const contentSecurityPolicy = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' ${sceneInlineScriptHashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${websocketOrigin.origin}; frame-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests`;
 
@@ -57,8 +63,8 @@ const mime = new Map([
 ]);
 function isPrivatePath(pathname) {
   const normalized = pathname.toLowerCase();
-  return normalized === '/swagger' || normalized.startsWith('/swagger/') ||
-    normalized === '/openapi' || normalized.startsWith('/openapi/') || normalized === '/openapi.json';
+  const blockedRoots = ['/swagger', '/openapi', '/api-docs', '/docs', '/private', '/snapshots'];
+  return normalized === '/openapi.json' || blockedRoots.some((root) => normalized === root || normalized.startsWith(`${root}/`));
 }
 
 function securityHeaders(res, isHtml = false) {
@@ -128,10 +134,11 @@ function proxyApi(req, res) {
 }
 
 function serveFile(req, res, pathname) {
-  if (isPrivatePath(pathname) || pathname.startsWith('/.')) { res.writeHead(404); res.end(); return; }
   let requested;
   try { requested = decodeURIComponent(pathname === '/' ? '/index.html' : pathname); }
   catch { securityHeaders(res); res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Malformed URL path.'); return; }
+  const normalizedPath = path.posix.normalize(requested.replace(/\\/g, '/'));
+  if (isPrivatePath(normalizedPath) || normalizedPath.startsWith('/.')) { securityHeaders(res); res.writeHead(404); res.end(); return; }
   const resolved = path.resolve(root, `.${requested}`);
   if (!resolved.startsWith(`${root}${path.sep}`) && resolved !== path.join(root, 'index.html')) { res.writeHead(404); res.end(); return; }
   const candidate = fs.existsSync(resolved) && fs.statSync(resolved).isFile() ? resolved : path.join(root, 'index.html');

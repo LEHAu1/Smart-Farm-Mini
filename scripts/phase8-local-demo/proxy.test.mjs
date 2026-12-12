@@ -83,6 +83,12 @@ test('local demo proxy hides readiness metadata and preserves same-origin SPA se
     assert.match(csp, /'sha256-OSBXF\+BoTHodQOT2rLWwGkoDHMk1CYxMnuylH\/SPWiA='/);
     assert.match(csp, /'sha256-Oi1Aoc2dTI\+k4YIl8vlwy9EoJDu0aWu68u4BU3jlMbQ='/);
     assert.match(csp, /'sha256-yTmZICE51USAqoOySEbNR6J0E7xAlbISCVna\+5wC\+7A='/);
+    assert.match(csp, /'sha256-KRUAEY8h6\/RXd0oImeERd9IIQ2ApvzHCb6\/qibFWups='/);
+    assert.match(csp, /'sha256-xp5ftji3uD1Irjj6poQbxgjD0ZcRY\+02hvHy1CH4dwk='/);
+    assert.match(csp, /'sha256-M\/QWKAFhB9oOsWUhBMOsOHczvQ\+x2gVu1lJIvJ4WSAg='/);
+    assert.match(csp, /'sha256-x\/CCKpEjscW1kLsy04G09YwzhfMygOpfX6LlQ1ewLhY='/);
+    assert.match(csp, /'sha256-MSyPxWc\+jemr\+yT2ziC6EDWkqOU2OCDJ6uazYFfvcpo='/);
+    assert.match(csp, /'sha256-qPmo2VeCQAcBx\+rgjOe88wvVx2\/0daF\+kWvfv8lxIJM='/);
     assert.match(csp, /connect-src 'self' wss:\/\/demo\.example\.test(?:;| )/);
     assert.doesNotMatch(csp, /accounts\.google\.com|connect-src[^;]*\b(?:ws|wss):(?:;|\s)/i);
     assert.doesNotMatch(csp, /script-src[^;]*'unsafe-(?:inline|eval)'/);
@@ -96,9 +102,18 @@ test('local demo proxy hides readiness metadata and preserves same-origin SPA se
     assert.doesNotMatch(await hidden.text(), /databaseName|mqttHost|commandDispatchEnabled/i);
     assert.equal((await fetch(`${base}/swagger/index.html`)).status, 404);
     assert.equal((await fetch(`${base}/swagger/`)).status, 404);
+    assert.equal((await fetch(`${base}/swaggerish`)).status, 200, 'unrelated SPA paths must keep working');
     assert.equal((await fetch(`${base}/openapi/v1.json`)).status, 404);
     assert.equal((await fetch(`${base}/openapi.json`)).status, 404);
     assert.equal((await fetch(`${base}/OpenAPI.json`)).status, 404);
+    for (const privateRoute of [
+      '/api-docs', '/api-docs/index.html', '/docs', '/private/', '/snapshots/test.jpg',
+      '/%61pi-docs/index.html', '/docs%2Fsecret', '/private%5Cfolder', '/%2e%2e/private',
+    ]) {
+      const response = await fetch(`${base}${privateRoute}`);
+      assert.equal(response.status, 404, `${privateRoute} must not fall through to the SPA document`);
+      assert.doesNotMatch(response.headers.get('content-type') ?? '', /text\/html/i);
+    }
 
     const forwarded = await fetch(`${base}/api/identity`, { headers: {
       'cf-connecting-ip': '203.0.113.41',
