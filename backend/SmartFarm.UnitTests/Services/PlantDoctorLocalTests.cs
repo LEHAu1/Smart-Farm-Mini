@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using OpenCvSharp;
 using Microsoft.Extensions.Options;
 using SmartFarm.Application.PlantDoctor;
@@ -86,6 +87,96 @@ public sealed class PlantDoctorLocalTests
     }
 
     [Fact]
+    public async Task OllamaAdapterRequestsConciseDeterministicStructuredOutput()
+    {
+        const string content = "{\"summary\":\"Uncertain.\",\"observations\":[],\"recommendations\":[],\"confidence\":0,\"uncertain\":true,\"sourceIds\":[],\"telemetryEvidenceIds\":[]}";
+        var handler = new StubHttpHandler(content);
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:11434/") };
+        var model = CreateModel(client);
+
+        await model.ChatAsync("fern", "[]", "question", [], CancellationToken.None);
+
+        using var request = JsonDocument.Parse(handler.RequestBody!);
+        var root = request.RootElement;
+        var schema = root.GetProperty("format").GetProperty("properties");
+        Assert.Equal(500, schema.GetProperty("summary").GetProperty("maxLength").GetInt32());
+        Assert.Equal(3, schema.GetProperty("observations").GetProperty("maxItems").GetInt32());
+        Assert.Equal(180, schema.GetProperty("observations").GetProperty("items").GetProperty("maxLength").GetInt32());
+        Assert.Equal(3, schema.GetProperty("recommendations").GetProperty("maxItems").GetInt32());
+        Assert.Equal(0, schema.GetProperty("sourceIds").GetProperty("maxItems").GetInt32());
+        Assert.Equal(0, schema.GetProperty("telemetryEvidenceIds").GetProperty("maxItems").GetInt32());
+        Assert.False(schema.GetProperty("sourceIds").GetProperty("items").TryGetProperty("enum", out _));
+        Assert.False(schema.GetProperty("telemetryEvidenceIds").GetProperty("items").TryGetProperty("enum", out _));
+        Assert.Equal(0, root.GetProperty("options").GetProperty("temperature").GetDouble());
+        Assert.Contains("ending at a complete sentence", root.GetProperty("messages")[0].GetProperty("content").GetString());
+    }
+
+    [Fact]
+    public async Task OllamaAdapterSchemaAllowsOnlyEvidenceIdsSuppliedToThatRequest()
+    {
+        const string output = "{\"summary\":\"Insufficient evidence.\",\"observations\":[],\"recommendations\":[],\"confidence\":0,\"uncertain\":true,\"sourceIds\":[],\"telemetryEvidenceIds\":[]}";
+        var handler = new StubHttpHandler(output);
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:11434/") };
+        var model = CreateModel(client);
+        var sources = new[] { new PlantKnowledgeChunk("psu-diagnosis", "Diagnosis", "Use evidence.", "https://example.test") };
+
+        await model.ChatAsync("fern", "[{\"id\":\"reading-1\"}]", "question", sources, CancellationToken.None);
+
+        using var request = JsonDocument.Parse(handler.RequestBody!);
+        var properties = request.RootElement.GetProperty("format").GetProperty("properties");
+        Assert.Equal("psu-diagnosis", properties.GetProperty("sourceIds").GetProperty("items").GetProperty("enum")[0].GetString());
+        Assert.Equal("reading-1", properties.GetProperty("telemetryEvidenceIds").GetProperty("items").GetProperty("enum")[0].GetString());
+    }
+
+    [Fact]
+    public async Task OllamaAdapterRejectsOutputAboveConciseResponseBounds()
+    {
+        var output = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            summary = new string('x', 501),
+            observations = Array.Empty<string>(),
+            recommendations = Array.Empty<string>(),
+            confidence = 0d,
+            uncertain = true,
+            sourceIds = Array.Empty<string>(),
+            telemetryEvidenceIds = Array.Empty<string>()
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var model = CreateModel(FakeClient(output));
+
+        await Assert.ThrowsAsync<LocalModelUnavailableException>(() => model.ChatAsync("fern", "[]", "question", [], CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task OllamaAdapterRejectsIncompleteSummarySentence()
+    {
+        const string output = "{\"summary\":\"The image is insufficient to assess plant health\",\"observations\":[],\"recommendations\":[],\"confidence\":0,\"uncertain\":true,\"sourceIds\":[],\"telemetryEvidenceIds\":[]}";
+        var model = CreateModel(FakeClient(output));
+
+        await Assert.ThrowsAsync<LocalModelUnavailableException>(() => model.ChatAsync("fern", "[]", "question", [], CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task OllamaAdapterTrimsAnIncompleteTrailingFragmentToLastSentence()
+    {
+        const string output = "{\"summary\":\"The image is inconclusive. Additional unsupported fragment\",\"observations\":[],\"recommendations\":[],\"confidence\":0,\"uncertain\":true,\"sourceIds\":[],\"telemetryEvidenceIds\":[]}";
+        var model = CreateModel(FakeClient(output));
+
+        var assessment = await model.ChatAsync("fern", "[]", "question", [], CancellationToken.None);
+
+        Assert.Equal("The image is inconclusive.", assessment.Summary);
+        Assert.True(assessment.Uncertain);
+    }
+
+    [Fact]
+    public async Task OllamaAdapterRejectsTruncatedGeneration()
+    {
+        const string output = "{\"summary\":\"Incomplete\",\"observations\":[],\"recommendations\":[],\"confidence\":0,\"uncertain\":true,\"sourceIds\":[],\"telemetryEvidenceIds\":[]}";
+        var model = CreateModel(FakeClient(output, "length"));
+
+        await Assert.ThrowsAsync<LocalModelUnavailableException>(() => model.ChatAsync("fern", "[]", "question", [], CancellationToken.None));
+    }
+
+    [Fact]
     public async Task OllamaAdapterRejectsUnretrievedCitation()
     {
         const string content = "{\"summary\":\"Maybe.\",\"observations\":[],\"recommendations\":[],\"confidence\":0.2,\"uncertain\":true,\"sourceIds\":[\"made-up\"],\"telemetryEvidenceIds\":[]}";
@@ -139,20 +230,25 @@ public sealed class PlantDoctorLocalTests
         Assert.Throws<InvalidOperationException>(() => CreateModel(FakeClient("{}"), "remote-model:latest"));
     }
 
-    private static HttpClient FakeClient(string output) => new(new StubHttpHandler(output)) { BaseAddress = new Uri("http://127.0.0.1:11434/") };
+    private static HttpClient FakeClient(string output, string? doneReason = null) => new(new StubHttpHandler(output, doneReason)) { BaseAddress = new Uri("http://127.0.0.1:11434/") };
     private static OllamaLocalPlantModel CreateModel(HttpClient client, string? modelTag = null)
     {
         var options = Options.Create(new PlantDoctorModelOptions { ModelTag = modelTag ?? PlantDoctorModelOptions.DefaultModelTag });
         return new OllamaLocalPlantModel(client, options);
     }
 
-    private sealed class StubHttpHandler(string output) : HttpMessageHandler
+    private sealed class StubHttpHandler(string output, string? doneReason = null) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        public string? RequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            RequestBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("{\"message\":{\"content\":" + System.Text.Json.JsonSerializer.Serialize(output) + "}}", Encoding.UTF8, "application/json")
-            });
+                Content = new StringContent("{\"message\":{\"content\":" + System.Text.Json.JsonSerializer.Serialize(output) + "},\"done_reason\":" + System.Text.Json.JsonSerializer.Serialize(doneReason) + "}", Encoding.UTF8, "application/json")
+            };
+        }
     }
 
     private sealed class BlockingStubHttpHandler : HttpMessageHandler
@@ -170,7 +266,7 @@ public sealed class PlantDoctorLocalTests
 
         public void Complete() => completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent("{\"message\":{\"content\":\"{\\\"summary\\\":\\\"ok\\\",\\\"observations\\\":[],\\\"recommendations\\\":[],\\\"confidence\\\":0.2,\\\"uncertain\\\":true,\\\"sourceIds\\\":[],\\\"telemetryEvidenceIds\\\":[]}\"}}", Encoding.UTF8, "application/json")
+            Content = new StringContent("{\"message\":{\"content\":\"{\\\"summary\\\":\\\"ok.\\\",\\\"observations\\\":[],\\\"recommendations\\\":[],\\\"confidence\\\":0.2,\\\"uncertain\\\":true,\\\"sourceIds\\\":[],\\\"telemetryEvidenceIds\\\":[]}\"}}", Encoding.UTF8, "application/json")
         });
     }
 }

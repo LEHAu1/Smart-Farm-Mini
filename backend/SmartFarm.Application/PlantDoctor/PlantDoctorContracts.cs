@@ -3,6 +3,8 @@ using SmartFarm.Domain.Enums;
 
 namespace SmartFarm.Application.PlantDoctor;
 
+public sealed class LocalModelUnavailableException(string message) : Exception(message);
+
 public sealed record PlantProfileInput(string Name, string Species, string? Variety, string? CareNotes,
     decimal? PreferredTemperatureMinC, decimal? PreferredTemperatureMaxC,
     decimal? PreferredHumidityMinPercent, decimal? PreferredHumidityMaxPercent);

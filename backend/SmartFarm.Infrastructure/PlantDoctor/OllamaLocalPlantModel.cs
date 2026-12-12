@@ -8,7 +8,8 @@ namespace SmartFarm.Infrastructure.PlantDoctor;
 /// <summary>Qwen3-VL adapter pinned to Ollama loopback. No configurable remote endpoint, redirects, tools, or command path.</summary>
 public sealed class OllamaLocalPlantModel : ILocalPlantModel
 {
-    public const string PromptRevision = "plant-doctor-v1";
+    public const string PromptRevision = "plant-doctor-v8";
+    private const int InferenceTimeoutSeconds = 240;
     private static readonly Uri Endpoint = new("http://127.0.0.1:11434/api/chat");
     private static readonly SemaphoreSlim InferenceGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { MaxDepth = 16 };
@@ -44,28 +45,32 @@ public sealed class OllamaLocalPlantModel : ILocalPlantModel
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(90));
+            timeout.CancelAfter(TimeSpan.FromSeconds(InferenceTimeoutSeconds));
             var sourceBlock = string.Join("\n", sources.Select(s => $"[{s.Id}] {s.Title}: {s.Text}"));
             var content = $"Task: {instruction}\nPlant profile: {Clip(profile, 2000)}\nTelemetry evidence: {Clip(telemetry, 4000)}\nRetrieved local sources:\n{sourceBlock}\nUser message: {Clip(userMessage ?? string.Empty, 1500)}";
+            var allowedTelemetryIds = ParseTelemetryIds(telemetry);
             // Base64 expansion happens only after the request has acquired the single inference slot.
             var user = new OllamaMessage("user", content, jpeg is null ? null : [Convert.ToBase64String(jpeg.Value.Span)]);
             var request = new OllamaRequest(ModelTag, false,
-                [new OllamaMessage("system", "You are a cautious plant observation assistant, not a diagnostic authority. Return only the requested JSON schema. Do not invent measurements, citations, or species facts."), user],
-                Schema, new OllamaOptions(4096, 512, 0.1));
+                [new OllamaMessage("system", "You are a cautious plant observation assistant, not a diagnostic authority. Return only the requested JSON schema. Write a concise summary of at most 500 characters, ending at a complete sentence. Use at most three concise observations and recommendations, each at most 180 characters. Cite only exact source or telemetry IDs supplied in this request; return an empty citation array when none applies. Never invent measurements, citations, or species facts."), user],
+                CreateSchema(sources, allowedTelemetryIds), new OllamaOptions(4096, 512, 0));
             using var response = await httpClient.PostAsJsonAsync(Endpoint, request, JsonOptions, timeout.Token);
-            if (!response.IsSuccessStatusCode) throw new LocalModelUnavailableException("Local model request failed.");
+            if (!response.IsSuccessStatusCode) throw new LocalModelUnavailableException($"Local model request returned HTTP {(int)response.StatusCode}.");
             await using var responseStream = await response.Content.ReadAsStreamAsync(timeout.Token);
             var responseBytes = await ReadBoundedAsync(responseStream, 32_768, timeout.Token);
             var envelope = JsonSerializer.Deserialize<OllamaResponse>(responseBytes, JsonOptions);
+            if (string.Equals(envelope?.DoneReason, "length", StringComparison.OrdinalIgnoreCase))
+                throw new LocalModelUnavailableException("Local model response was truncated by its generation limit.");
             if (envelope?.Message?.Content is not { Length: > 0 and <= 12_000 } output) throw new LocalModelUnavailableException("Local model returned no usable output.");
             var result = JsonSerializer.Deserialize<PlantModelAssessment>(output, JsonOptions)
                 ?? throw new LocalModelUnavailableException("Local model output did not match the expected structure.");
+            result = result with { Summary = TrimToLastCompleteSentence(result.Summary) };
             Validate(result, sources, ParseTelemetryIds(telemetry));
             return result;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new LocalModelUnavailableException("Local inference exceeded the 90 second limit.");
+            throw new LocalModelUnavailableException($"Local inference exceeded the {InferenceTimeoutSeconds} second limit.");
         }
         catch (JsonException)
         {
@@ -76,10 +81,15 @@ public sealed class OllamaLocalPlantModel : ILocalPlantModel
 
     private static void Validate(PlantModelAssessment result, IReadOnlyList<PlantKnowledgeChunk> sources, IReadOnlySet<string> telemetryIds)
     {
-        if (string.IsNullOrWhiteSpace(result.Summary) || result.Summary.Length > 1000 || result.Observations.Count > 8 || result.Recommendations.Count > 8 ||
-            result.Observations.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 300) || result.Recommendations.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 300) ||
-            !double.IsFinite(result.Confidence) || result.Confidence is < 0 or > 1 || result.SourceIds.Count > 4 || result.TelemetryEvidenceIds.Count > 12)
-            throw new LocalModelUnavailableException("Local model output failed bounds validation.");
+        if (string.IsNullOrWhiteSpace(result.Summary)) throw new LocalModelUnavailableException("Assessment summary was empty.");
+        if (result.Summary.Length > 500) throw new LocalModelUnavailableException("Assessment summary exceeded the 500-character limit.");
+        if (!EndsWithSentencePunctuation(result.Summary)) throw new LocalModelUnavailableException("Assessment summary was not a complete sentence.");
+        if (result.Observations.Count > 3) throw new LocalModelUnavailableException("Assessment exceeded the three-observation limit.");
+        if (result.Recommendations.Count > 3) throw new LocalModelUnavailableException("Assessment exceeded the three-recommendation limit.");
+        if (result.Observations.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 180)) throw new LocalModelUnavailableException("An observation was empty or exceeded the 180-character limit.");
+        if (result.Recommendations.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 180)) throw new LocalModelUnavailableException("A recommendation was empty or exceeded the 180-character limit.");
+        if (!double.IsFinite(result.Confidence) || result.Confidence is < 0 or > 1) throw new LocalModelUnavailableException("Assessment confidence was outside its allowed range.");
+        if (result.SourceIds.Count > 4 || result.TelemetryEvidenceIds.Count > 12) throw new LocalModelUnavailableException("Assessment exceeded its evidence-reference limits.");
         var allowed = sources.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         if (result.SourceIds.Any(id => !allowed.Contains(id)) || result.SourceIds.Distinct(StringComparer.Ordinal).Count() != result.SourceIds.Count ||
             result.TelemetryEvidenceIds.Any(id => !telemetryIds.Contains(id)) ||
@@ -107,6 +117,20 @@ public sealed class OllamaLocalPlantModel : ILocalPlantModel
         catch (JsonException) { return new HashSet<string>(StringComparer.Ordinal); }
     }
 
+    private static bool EndsWithSentencePunctuation(string value) => value.TrimEnd().EndsWith(".", StringComparison.Ordinal) ||
+        value.TrimEnd().EndsWith("!", StringComparison.Ordinal) || value.TrimEnd().EndsWith("?", StringComparison.Ordinal) ||
+        value.TrimEnd().EndsWith("…", StringComparison.Ordinal);
+
+    private static string TrimToLastCompleteSentence(string value)
+    {
+        var summary = value.Trim();
+        if (EndsWithSentencePunctuation(summary)) return summary;
+        var lastBoundary = Math.Max(Math.Max(summary.LastIndexOf('.'), summary.LastIndexOf('!')),
+            Math.Max(summary.LastIndexOf('?'), summary.LastIndexOf('…')));
+        if (lastBoundary < 0) throw new LocalModelUnavailableException("Assessment summary had no complete sentence.");
+        return summary[..(lastBoundary + 1)].TrimEnd();
+    }
+
     private static string Clip(string? value, int max) => string.IsNullOrEmpty(value) ? string.Empty : value[..Math.Min(value.Length, max)];
     private static async Task<byte[]> ReadBoundedAsync(Stream stream, int limit, CancellationToken ct)
     {
@@ -120,24 +144,37 @@ public sealed class OllamaLocalPlantModel : ILocalPlantModel
             await output.WriteAsync(buffer.AsMemory(0, read), ct);
         }
     }
-    private static readonly object Schema = new
+    private static object CreateSchema(IReadOnlyList<PlantKnowledgeChunk> sources, IReadOnlySet<string> telemetryIds)
     {
-        type = "object", additionalProperties = false,
-        properties = new
+        var sourceIds = sources.Select(source => source.Id).ToArray();
+        var allowedTelemetryIds = telemetryIds.ToArray();
+        object sourceItemSchema = sourceIds.Length > 0
+            ? new { type = "string", @enum = sourceIds }
+            : new { type = "string", maxLength = 80 };
+        object telemetryItemSchema = allowedTelemetryIds.Length > 0
+            ? new { type = "string", @enum = allowedTelemetryIds }
+            : new { type = "string", maxLength = 100 };
+        return new
         {
-            summary = new { type = "string" }, observations = new { type = "array", items = new { type = "string" } },
-            recommendations = new { type = "array", items = new { type = "string" } }, confidence = new { type = "number", minimum = 0, maximum = 1 },
-            uncertain = new { type = "boolean" }, sourceIds = new { type = "array", items = new { type = "string" } },
-            telemetryEvidenceIds = new { type = "array", items = new { type = "string" } }
-        }, required = new[] { "summary", "observations", "recommendations", "confidence", "uncertain", "sourceIds", "telemetryEvidenceIds" }
-    };
+            type = "object", additionalProperties = false,
+            properties = new
+            {
+                summary = new { type = "string", maxLength = 500 },
+                observations = new { type = "array", maxItems = 3, items = new { type = "string", maxLength = 180 } },
+                recommendations = new { type = "array", maxItems = 3, items = new { type = "string", maxLength = 180 } },
+                confidence = new { type = "number", minimum = 0, maximum = 1 },
+                uncertain = new { type = "boolean" },
+                sourceIds = new { type = "array", maxItems = sourceIds.Length == 0 ? 0 : 4, items = sourceItemSchema },
+                telemetryEvidenceIds = new { type = "array", maxItems = allowedTelemetryIds.Length == 0 ? 0 : 12, items = telemetryItemSchema }
+            }, required = new[] { "summary", "observations", "recommendations", "confidence", "uncertain", "sourceIds", "telemetryEvidenceIds" }
+        };
+    }
     private sealed record OllamaRequest(string Model, bool Stream, IReadOnlyList<OllamaMessage> Messages, object Format, OllamaOptions Options);
     private sealed record OllamaMessage(string Role, string Content, string[]? Images = null);
     private sealed record OllamaOptions([property: System.Text.Json.Serialization.JsonPropertyName("num_ctx")] int NumCtx,
         [property: System.Text.Json.Serialization.JsonPropertyName("num_predict")] int NumPredict,
         [property: System.Text.Json.Serialization.JsonPropertyName("temperature")] double Temperature);
-    private sealed record OllamaResponse(OllamaResponseMessage? Message);
+    private sealed record OllamaResponse(OllamaResponseMessage? Message,
+        [property: System.Text.Json.Serialization.JsonPropertyName("done_reason")] string? DoneReason);
     private sealed record OllamaResponseMessage(string? Content);
 }
-
-public sealed class LocalModelUnavailableException(string message) : Exception(message);

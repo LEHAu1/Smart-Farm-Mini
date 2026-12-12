@@ -45,7 +45,7 @@ namespace SmartFarm.Infrastructure
             services.AddHttpClient<ILocalPlantModel, OllamaLocalPlantModel>(client =>
                 {
                     client.BaseAddress = new Uri("http://127.0.0.1:11434/");
-                    client.Timeout = TimeSpan.FromSeconds(95);
+                    client.Timeout = TimeSpan.FromSeconds(245);
                 })
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false });
             services.Configure<PlantDoctorModelOptions>(configuration.GetSection(PlantDoctorModelOptions.SectionName));

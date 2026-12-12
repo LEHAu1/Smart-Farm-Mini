@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.PlantDoctor;
 using SmartFarm.Domain.Entities;
@@ -8,10 +9,12 @@ using SmartFarm.Domain.Enums;
 namespace SmartFarm.Application.Services;
 
 public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICameraService cameras,
-    IPlantImageAnalyzer imageAnalyzer, IPlantKnowledgeRetriever knowledge, ILocalPlantModel model, TimeProvider clock) : IPlantDoctorService
+    IPlantImageAnalyzer imageAnalyzer, IPlantKnowledgeRetriever knowledge, ILocalPlantModel model, TimeProvider clock,
+    ILogger<PlantDoctorService>? logger = null) : IPlantDoctorService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan HistoryWindow = TimeSpan.FromDays(7);
+    private const string OllamaPromptRevision = "plant-doctor-v8";
 
     public async Task<IReadOnlyList<PlantProfileView>> GetProfilesAsync(Guid ownerId, CancellationToken ct)
     {
@@ -96,8 +99,16 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
                 if (assessment.Uncertain) status = PlantDoctorScanStatus.Uncertain;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch
+            catch (LocalModelUnavailableException ex)
             {
+                // Adapter exceptions contain only fixed, sanitized reason strings; never log prompts, image data, or model output.
+                logger?.LogWarning("Local Plant Doctor inference was rejected: {Reason}", ex.Message);
+                status = PlantDoctorScanStatus.Uncertain;
+                assessment = Uncertain("Local model was unavailable or its response failed validation. Treat this scan as inconclusive.");
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning("Local Plant Doctor inference failed with {ExceptionType}.", ex.GetType().Name);
                 status = PlantDoctorScanStatus.Uncertain;
                 assessment = Uncertain("Local model was unavailable or its response failed validation. Treat this scan as inconclusive.");
             }
@@ -107,7 +118,7 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
             quality.Brightness, changeScore, assessment.Confidence, quality.Width, quality.Height, quality.Quality,
             assessment.Uncertain, assessment.Summary,
             JsonSerializer.Serialize(assessment.Observations, Json), JsonSerializer.Serialize(assessment.Recommendations, Json),
-            JsonSerializer.Serialize(assessment.SourceIds, Json), telemetryJson, model.ModelTag, "plant-doctor-v1",
+            JsonSerializer.Serialize(assessment.SourceIds, Json), telemetryJson, model.ModelTag, OllamaPromptRevision,
             (int)Math.Min(timer.ElapsedMilliseconds, 600_000), now);
         await repository.AddScanAsync(scan, ct);
         return Map(scan, quality, assessment, evidence, knowledge.Resolve(assessment.SourceIds));
