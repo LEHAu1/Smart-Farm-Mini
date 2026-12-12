@@ -45,6 +45,7 @@ const sceneInlineScriptHashes = [
   "'sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE='",
   "'sha256-OSBXF+BoTHodQOT2rLWwGkoDHMk1CYxMnuylH/SPWiA='",
   "'sha256-Oi1Aoc2dTI+k4YIl8vlwy9EoJDu0aWu68u4BU3jlMbQ='",
+  "'sha256-yTmZICE51USAqoOySEbNR6J0E7xAlbISCVna+5wC+7A='",
 ].join(' ');
 const contentSecurityPolicy = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' ${sceneInlineScriptHashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${websocketOrigin.origin}; frame-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests`;
 

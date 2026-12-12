@@ -82,6 +82,7 @@ test('local demo proxy hides readiness metadata and preserves same-origin SPA se
     assert.match(csp, /'sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE='/);
     assert.match(csp, /'sha256-OSBXF\+BoTHodQOT2rLWwGkoDHMk1CYxMnuylH\/SPWiA='/);
     assert.match(csp, /'sha256-Oi1Aoc2dTI\+k4YIl8vlwy9EoJDu0aWu68u4BU3jlMbQ='/);
+    assert.match(csp, /'sha256-yTmZICE51USAqoOySEbNR6J0E7xAlbISCVna\+5wC\+7A='/);
     assert.match(csp, /connect-src 'self' wss:\/\/demo\.example\.test(?:;| )/);
     assert.doesNotMatch(csp, /accounts\.google\.com|connect-src[^;]*\b(?:ws|wss):(?:;|\s)/i);
     assert.doesNotMatch(csp, /script-src[^;]*'unsafe-(?:inline|eval)'/);
