@@ -109,8 +109,17 @@ public sealed class CameraMigrationSqlIntegrationTests
             TryCreateProfileAsync("Concurrent quota A"),
             TryCreateProfileAsync("Concurrent quota B"));
         Assert.Single(concurrentCreates, created => created);
+        Guid persistedProfileId;
         await using (var verifyContext = new SmartFarmDbContext(options))
+        {
             Assert.Equal(1, await verifyContext.PlantProfiles.CountAsync(profile => profile.OwnerId == ownerId && !profile.IsDeleted));
+            persistedProfileId = await verifyContext.PlantProfiles.Where(profile => profile.OwnerId == ownerId).Select(profile => profile.Id).SingleAsync();
+        }
+        await using (var otherOwnerContext = new SmartFarmDbContext(options))
+        {
+            var repository = new PlantDoctorRepository(otherOwnerContext);
+            Assert.Null(await repository.GetProfileAsync(persistedProfileId, otherOwnerId, CancellationToken.None));
+        }
     }
 
     private static AppUser CreateUser(Guid id) => new()

@@ -100,9 +100,11 @@ namespace SmartFarm.WebAPI
             {
                 options.AddPolicy("DevelopmentCors", policy =>
                 {
-                    policy.WithOrigins(
-                            "http://127.0.0.1:5173",
-                            "http://localhost:5173")
+                    var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+                    var allowedOrigins = CorsOriginPolicy.GetAllowedOrigins(
+                        builder.Environment.EnvironmentName,
+                        configuredOrigins);
+                    policy.WithOrigins(allowedOrigins)
                           .AllowAnyMethod()
                           .AllowAnyHeader()
                           .AllowCredentials();

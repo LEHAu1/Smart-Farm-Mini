@@ -7,6 +7,10 @@ describe('resolveApiBaseUrl', () => {
       .toBe('http://127.0.0.1:5206');
   });
 
+  it('supports same-origin production routing through a reverse proxy', () => {
+    expect(resolveApiBaseUrl({ configuredBaseUrl: '/' })).toBe('');
+  });
+
   it('fails closed instead of falling back when Fresh E2E requires an explicit API URL', () => {
     expect(() => resolveApiBaseUrl({ requireConfiguredBaseUrl: true }))
       .toThrow('VITE_API_BASE_URL must be explicit');

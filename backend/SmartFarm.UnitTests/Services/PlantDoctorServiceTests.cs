@@ -43,9 +43,9 @@ public sealed class PlantDoctorServiceTests
 
         var cameras = new Mock<ICameraService>();
         cameras.Setup(x => x.GetSnapshotAsync(cameraId, previousSnapshotId, owner, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((new CameraSnapshotDto(previousSnapshotId, cameraId, jpeg.Length, previousTime), "previous.jpg"));
+            .ReturnsAsync((new CameraSnapshotDto(previousSnapshotId, cameraId, jpeg.Length, previousTime, "test-fixture"), "previous.jpg"));
         cameras.Setup(x => x.GetSnapshotAsync(cameraId, currentSnapshotId, owner, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((new CameraSnapshotDto(currentSnapshotId, cameraId, jpeg.Length, now), "current.jpg"));
+            .ReturnsAsync((new CameraSnapshotDto(currentSnapshotId, cameraId, jpeg.Length, now, "test-fixture"), "current.jpg"));
         cameras.Setup(x => x.GetAsync(cameraId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CameraDto(cameraId, owner, deviceId, "Garden", "local", "Test", true, "Online", now, now));
         cameras.Setup(x => x.OpenSnapshotAsync("previous.jpg", It.IsAny<CancellationToken>())).ReturnsAsync(() => new MemoryStream(jpeg));
@@ -140,6 +140,41 @@ public sealed class PlantDoctorServiceTests
     }
 
     [Fact]
+    public async Task ChatUsesLatestScanAsClearlyUnverifiedHistoryContext()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var owner = Guid.NewGuid(); var profileId = Guid.NewGuid();
+        var profile = new PlantProfile(owner, Guid.NewGuid(), "Tomato", "Solanum lycopersicum", null, null, null, null, null, null, now.AddMinutes(-1));
+        var priorScan = new PlantDoctorScan(owner, profileId, Guid.NewGuid(), Guid.NewGuid(), PlantDoctorScanMode.Manual,
+            PlantDoctorScanStatus.Uncertain, 80, 120, 1, 0.4, 128, 128, "Usable", true, "Brown spots were recorded.",
+            "[\"Brown discoloration appears on the leaf.\"]", "[]", "[]", "[]", "qwen3-vl:2b-instruct-q4_K_M", "plant-doctor-v9", 4000, now.AddMinutes(-2));
+        var repo = new Mock<IPlantDoctorRepository>();
+        repo.Setup(x => x.GetProfileAsync(profileId, owner, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        repo.Setup(x => x.GetRecentReadingsAsync(profile.DeviceId, It.IsAny<DateTimeOffset>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<SensorReading>());
+        repo.Setup(x => x.GetRecentScansAsync(profileId, owner, 1, It.IsAny<CancellationToken>())).ReturnsAsync([priorScan]);
+        repo.Setup(x => x.AddChatMessagesAsync(It.IsAny<PlantDoctorChatMessage>(), It.IsAny<PlantDoctorChatMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        string? modelContext = null; string? retrievalQuery = null;
+        var source = new PlantKnowledgeChunk("plant-diagnosis", "Plant diagnosis", "Compare leaf symptoms with reliable evidence.", "https://example.test/diagnosis");
+        var knowledge = new Mock<IPlantKnowledgeRetriever>();
+        knowledge.Setup(x => x.Retrieve(It.IsAny<string>(), It.IsAny<int>())).Callback<string, int>((query, _) => retrievalQuery = query).Returns([source]);
+        var model = new Mock<ILocalPlantModel>(); model.SetupGet(x => x.ModelTag).Returns("qwen3-vl:2b-instruct-q4_K_M");
+        model.Setup(x => x.ChatAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<PlantKnowledgeChunk>>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, IReadOnlyList<PlantKnowledgeChunk>, CancellationToken>((context, _, _, _, _) => modelContext = context)
+            .ReturnsAsync(new PlantModelAssessment("The prior scan is inconclusive.", [], [], 0.4, true, [], []));
+        var service = new PlantDoctorService(repo.Object, Mock.Of<ICameraService>(), Mock.Of<IPlantImageAnalyzer>(), knowledge.Object, model.Object, TimeProvider.System);
+
+        var response = await service.ChatAsync(owner, profileId, "Can the recent photo confirm a disease?", CancellationToken.None);
+
+        Assert.True(response.Uncertain);
+        Assert.Contains("Brown spots were recorded", modelContext, StringComparison.Ordinal);
+        Assert.Contains("unverified context, not an image attached to this chat", modelContext, StringComparison.Ordinal);
+        Assert.Contains("prior scan record", modelContext, StringComparison.Ordinal);
+        Assert.Contains("Brown spots", retrievalQuery, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ManualScanPersistsRuleAlertsWithoutCreatingAnyCommandDependency()
     {
         var now = DateTimeOffset.UtcNow;
@@ -165,7 +200,7 @@ public sealed class PlantDoctorServiceTests
         var cameraId = Guid.NewGuid(); var snapshotId = Guid.NewGuid();
         var cameraService = new Mock<ICameraService>();
         cameraService.Setup(x => x.GetSnapshotAsync(cameraId, snapshotId, owner, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((new CameraSnapshotDto(snapshotId, cameraId, 200, now), "snap.jpg"));
+            .ReturnsAsync((new CameraSnapshotDto(snapshotId, cameraId, 200, now, "test-fixture"), "snap.jpg"));
         cameraService.Setup(x => x.GetAsync(cameraId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CameraDto(cameraId, owner, deviceId, "Garden", "local", "Test", true, "Online", now, now));
         using var image = new Mat(128, 128, MatType.CV_8UC3, Scalar.All(70));

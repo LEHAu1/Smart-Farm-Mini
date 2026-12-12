@@ -35,9 +35,10 @@ namespace SmartFarm.WebAPI.Middlewares
             {
                 var method = SanitizeForLog(context.Request.Method);
                 var path = SanitizeForLog(context.Request.Path.Value);
-                // Exclude exception messages and attached request data from logs.
-                _logger.LogError("Unhandled request failure: {Method} {Path}; exception type {ExceptionType}",
-                    method, path, ex.GetType().Name);
+                // Keep a correlation handle and safe category for operations, without logging
+                // exception text, request data, headers, query strings or stack traces.
+                _logger.LogError("Unhandled request failure: {Method} {Path}; exception type {ExceptionType}; trace {TraceId}",
+                    method, path, ex.GetType().Name, context.TraceIdentifier);
                 await HandleExceptionAsync(context, ex);
             }
         }
@@ -62,7 +63,6 @@ namespace SmartFarm.WebAPI.Middlewares
                 IrrigationRuleConflictException => HttpStatusCode.Conflict,
                 DomainException => HttpStatusCode.BadRequest,
                 ArgumentException => HttpStatusCode.BadRequest,
-                // Existing application and infrastructure services use this type for business conflicts.
                 InvalidOperationException => HttpStatusCode.BadRequest,
                 KeyNotFoundException => HttpStatusCode.NotFound,
                 UnauthorizedAccessException => HttpStatusCode.Unauthorized,
@@ -81,13 +81,27 @@ namespace SmartFarm.WebAPI.Middlewares
                     IrrigationRuleConflictException => "IRRIGATION_RULE_CONFLICT",
                     _ => null
                 },
-                error = statusCode == HttpStatusCode.InternalServerError ? "Đã có lỗi hệ thống xảy ra." : exception.Message,
+                error = SafeErrorMessage(exception, statusCode),
                 details = (string?)null,
-                timestampUtc = DateTimeOffset.UtcNow
+                timestampUtc = DateTimeOffset.UtcNow,
+                traceId = context.TraceIdentifier
             };
 
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             await context.Response.WriteAsync(JsonSerializer.Serialize(response, options));
         }
+
+        private static string SafeErrorMessage(Exception exception, HttpStatusCode statusCode) => exception switch
+        {
+            DeviceCommandCreationDisabledException => "Device command creation is disabled.",
+            IrrigationRuleConflictException => "The irrigation rule conflicts with an existing rule.",
+            DomainException => "The request violates an application rule.",
+            ArgumentException => "The request contains an invalid value.",
+            InvalidOperationException => "The requested operation cannot be completed.",
+            KeyNotFoundException => "The requested resource was not found.",
+            UnauthorizedAccessException or SecurityException => "The request is not authorized.",
+            _ when statusCode == HttpStatusCode.InternalServerError => "Đã có lỗi hệ thống xảy ra.",
+            _ => "The request could not be completed."
+        };
     }
 }

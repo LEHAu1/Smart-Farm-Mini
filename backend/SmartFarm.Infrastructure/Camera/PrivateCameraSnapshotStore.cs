@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
-using StbImageNext;
+using OpenCvSharp;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.Services;
 
@@ -101,7 +101,7 @@ public sealed class PrivateCameraSnapshotStore : ICameraSnapshotStore
 internal static class JpegImageValidator
 {
     private const int MaxDimension = 8192;
-    private const long MaxPixels = 40_000_000;
+    private const long MaxPixels = 16_000_000;
 
     public static void ValidateAndDecode(byte[] bytes)
     {
@@ -153,9 +153,9 @@ internal static class JpegImageValidator
         {
             // Decode to one grayscale byte per pixel. Dimension checks above run first to
             // keep decoder allocation bounded for hostile or malformed inputs.
-            var decoded = ImageResult.FromMemory(bytes, ColorComponents.Grey);
-            if (decoded.Width != expectedWidth || decoded.Height != expectedHeight ||
-                decoded.Data.Length != (long)decoded.Width * decoded.Height)
+            using var decoded = Cv2.ImDecode(bytes, ImreadModes.Grayscale);
+            if (decoded.Empty() || decoded.Cols != expectedWidth || decoded.Rows != expectedHeight ||
+                decoded.Total() != (long)decoded.Cols * decoded.Rows)
                 Reject("JPEG pixel data could not be decoded.");
         }
         catch (CameraImageRejectedException) { throw; }

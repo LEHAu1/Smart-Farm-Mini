@@ -76,6 +76,12 @@ Sprint 4 closure đã xác minh profile này trên Development: health Ready, te
 - Snapshot JPEG được lưu trong thư mục private ngoài web root; SQL chỉ lưu metadata. API kiểm tra owner, giới hạn kích thước/thời gian/kết nối; không tự xóa lịch sử khi đầy quota.
 - Firmware tham chiếu cho ESP32-CAM AI-Thinker/OV2640 có build software, nhưng chưa xác minh board vật lý hoặc stream thật. Xem `firmware/esp32-camera/README.md`; mọi kiểm thử giả lập phải được đánh dấu là test provider.
 
+### 3.6 Plant Doctor — local AI, thử nghiệm
+- Plant Doctor là công cụ tham khảo, không xác nhận bệnh cây và không điều khiển tưới/bơm. Mặc định dùng Ollama loopback với `qwen3-vl:2b-instruct-q4_K_M`; không dùng API trả phí hay model cloud.
+- Trên host kiểm thử RTX 3050 Laptop 6 GiB / 11.71 GiB RAM, có inference thật và browser flow trên ảnh Commons, nhưng semantic grounding **chưa đạt**. Model đã thêm mô tả cảnh không được ảnh chứng minh và citations chỉ được kiểm tra theo ID, chưa theo entailment. Không dùng đầu ra làm chẩn đoán nông học.
+- Phase 8 hiện là **local-only acceptance candidate** trên database LocalDB dùng một lần. Không phải cấu hình production hoặc database đã được làm sạch cho demo công khai. Chi tiết, cách dựng và giới hạn: [Phase 8 local demo guide](docs/phase8-local-ai-demo.md).
+- Bản kiểm thử dùng .NET SDK 10.0.405 cùng runtime 10.0.16 đã xác minh riêng; môi trường phát triển khác cần cài đúng .NET 10.0.16 runtime và Node.js theo `frontend/smartfarm-web/package.json`. Không thay đổi SDK toàn máy.
+
 ---
 
 ## 4. Kiến trúc tổng thể (Overall Architecture & Data Flow)

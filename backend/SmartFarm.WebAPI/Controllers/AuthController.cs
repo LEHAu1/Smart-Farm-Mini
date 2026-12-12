@@ -78,6 +78,21 @@ namespace SmartFarm.WebAPI.Controllers
             return NoContent();
         }
 
+        /// <summary>Thu hồi mọi refresh session thuộc tài khoản đang xác thực.</summary>
+        [HttpPost("logout-all")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> LogoutAll(CancellationToken cancellationToken)
+        {
+            var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!Guid.TryParse(subject, out var userId))
+                return Unauthorized();
+
+            var revoked = await _authService.RevokeAllSessionsAsync(userId, cancellationToken);
+            return Ok(new { revokedSessions = revoked });
+        }
+
         /// <summary>
         /// Lấy thông tin tài khoản hiện tại (Yêu cầu đăng nhập)
         /// </summary>

@@ -34,9 +34,10 @@ public class GlobalExceptionMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenBusinessConflictUsesInvalidOperationException_ReturnsBadRequest()
+    public async Task InvokeAsync_WhenInvalidOperationOccurs_ReturnsSafeBadRequestWithTraceId()
     {
-        var logger = Mock.Of<ILogger<GlobalExceptionMiddleware>>();
+        var logLines = new List<string>();
+        var logger = new CapturingLogger(logLines);
         var environment = new Mock<IWebHostEnvironment>();
         environment.SetupGet(value => value.EnvironmentName).Returns(Environments.Production);
         var middleware = new GlobalExceptionMiddleware(
@@ -44,6 +45,7 @@ public class GlobalExceptionMiddlewareTests
             logger,
             environment.Object);
         var context = new DefaultHttpContext();
+        context.TraceIdentifier = "safe-trace-123";
         context.Response.Body = new MemoryStream();
 
         await middleware.InvokeAsync(context);
@@ -51,7 +53,11 @@ public class GlobalExceptionMiddlewareTests
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
         context.Response.Body.Position = 0;
         using var response = await JsonDocument.ParseAsync(context.Response.Body);
-        Assert.Contains("DEVICE-01", response.RootElement.GetProperty("error").GetString());
+        Assert.Equal("The requested operation cannot be completed.", response.RootElement.GetProperty("error").GetString());
+        Assert.Equal("safe-trace-123", response.RootElement.GetProperty("traceId").GetString());
+        Assert.DoesNotContain("DEVICE-01", response.RootElement.GetRawText());
+        Assert.Contains(logLines, line => line.Contains("safe-trace-123", StringComparison.Ordinal));
+        Assert.DoesNotContain("DEVICE-01", string.Join("\n", logLines));
     }
 
     [Fact]
@@ -91,5 +97,13 @@ public class GlobalExceptionMiddlewareTests
         context.Response.Body.Position = 0;
         using var response = await JsonDocument.ParseAsync(context.Response.Body);
         Assert.Equal("IRRIGATION_RULE_CONFLICT", response.RootElement.GetProperty("code").GetString());
+    }
+
+    private sealed class CapturingLogger(ICollection<string> sink) : ILogger<GlobalExceptionMiddleware>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => sink.Add(formatter(state, exception));
     }
 }

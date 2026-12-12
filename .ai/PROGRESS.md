@@ -173,3 +173,23 @@ Pump/relay control vẫn disabled; automatic irrigation chưa hoạt động. Kh
 - Camera remote publish bị automatic approval review từ chối; không bypass. Project report còn là draft. Soil calibration, camera physical verification và actuator verification chưa làm.
 - `DEMO_READY=CONDITIONAL` cho telemetry/software; `CAMERA_SOFTWARE_COMPLETE=PASS có giới hạn`; `MANUAL_IRRIGATION_SOFTWARE_COMPLETE=PASS cho workflow fail-closed`; `AUTOMATIC_IRRIGATION_SOFTWARE_COMPLETE=NO`; `FINAL_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
 - Next: phục hồi Browser bridge, hoàn thiện report/evidence, mở approval path cho push/PR, giữ toàn bộ command/actuator flags disabled.
+
+## Phase 8 interrupted recovery — 12/12/2026
+
+- Current local branch: `codex/phase8-release-candidate`; accepted Phase 7/security integration merge commit `594218a`. Phase 8 completion changes are staged separately for local commit. Full preservation state is in `.ai/PHASE8_RECOVERY_CHECKPOINT.md`.
+- Patched SDK/runtime verified (SDK 10.0.405; .NET/ASP.NET Core 10.0.16). Current WebAPI vulnerability audit: no vulnerable packages. Request logging is sanitized and tested.
+- Backend suite after session-revocation change: **379 passed, 31 skipped**. Authenticated logout-all + disposable SQL test: **2/2 passed**. Browser MCP logout-all returned 200; exact disposable DB reports 0 active refresh sessions for the tested account. Remove the obsolete autofill entry locally.
+- Frontend baseline **175/175**, typecheck and production build PASS; large Sylva chunk warning remains. Local guarded proxy/runtime was verified; only launcher-owned API/proxy processes were stopped after checks.
+- Plant Doctor local inference works on Qwen3-VL 2B Q4, but real-image/RAG semantic grounding **FAIL/NO-GO** because unsupported scene/disease claims were observed. Process-local AI limits do not establish public abuse resistance.
+- Disposable SQL migration/rollback and session-isolation evidence PASS. No SmartFarmMiniDb access, live migration, firmware, MQTT command, actuator, DNS or tunnel action.
+- Public demo **BLOCKED**: no sanitized public DB, semantic grounding failure, process-recovery/body/connection/CSP/retention gaps, and no domain/DNS/Tunnel/external HTTPS verification. DNS/Tunnel requires separate explicit approval after blockers close.
+- Actuator command/dispatch/ACK remain disabled; automatic irrigation is dry-run only; ACTUATOR_CONTROL remains **NO-GO**.
+
+## Phase 8 final local closure — 12/12/2026
+
+- Phase 7/security integration merge `594218a7d26561e1b89b6d8097a3ebbf64c5dea0` and Phase 8 local completion are committed on `codex/phase8-release-candidate`; final HEAD is recorded in `.ai/PHASE8_RECOVERY_CHECKPOINT.md`. No push, PR, DNS, Named Tunnel or public exposure occurred.
+- Final local evidence remains: Backend 379 passed/31 skipped; logout-all focused SQL/controller tests 2/2, independently rerun; Frontend 175/175 with typecheck/build PASS; package audits found no vulnerable packages in the checked projects. WebGL and Google OAuth console findings remain separate technical issues.
+- Plant Doctor is an experimental local advisory only. Real-image runs showed unsupported scene/disease claims and citations were not semantically grounded; public diagnosis remains **NO-GO**. Sparse inference timings and point-in-time RAM figures are not a capacity/reliability benchmark.
+- Security closure for the affected disposable account: all refresh sessions were revoked and independently confirmed inactive; the previously exposed access token had expired. Remove any obsolete saved autofill entry in Chrome Password Manager. PDF/DOCX binary content was not OCR-scanned, so publication secret review is incomplete.
+- Public deployment remains **NO-GO**: no sanitized public database, no verified distributed abuse controls, process/proxy hardening gaps, and no domain/DNS/Tunnel/HTTPS/external SignalR verification. Any exposure requires resolving blockers and separate operator authorization.
+- Local demo processes were stopped. No live DB, firmware, MQTT command, actuator, cloud, DNS, or remote Git action was performed. `ACTUATOR_CONTROL: NO-GO`; automatic irrigation remains dry-run only.

@@ -15,7 +15,7 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan HistoryWindow = TimeSpan.FromDays(7);
     private const int MaximumActiveProfilesPerOwner = 20;
-    private const string OllamaPromptRevision = "plant-doctor-v8";
+    private const string OllamaPromptRevision = "plant-doctor-v9";
 
     public async Task<IReadOnlyList<PlantProfileView>> GetProfilesAsync(Guid ownerId, CancellationToken ct)
     {
@@ -156,11 +156,16 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
         var now = clock.GetUtcNow();
         var readings = await repository.GetRecentReadingsAsync(profile.DeviceId, now - HistoryWindow, 500, ct);
         var evidence = BuildEvidence(readings);
-        var sources = knowledge.Retrieve($"{profile.Species} {profile.Name} {message}");
+        var recentScans = await repository.GetRecentScansAsync(profileId, ownerId, 1, ct) ?? Array.Empty<PlantDoctorScan>();
+        var latestScan = recentScans.FirstOrDefault();
+        var previousVisualEvidence = latestScan is null
+            ? string.Empty
+            : string.Join(' ', new[] { latestScan.Summary }.Concat(Deserialize<string[]>(latestScan.ObservationsJson)));
+        var sources = knowledge.Retrieve($"{profile.Species} {profile.Name} {previousVisualEvidence} {message}");
         PlantModelAssessment result;
         try
         {
-            result = await model.ChatAsync(ProfileContext(profile), FormatTelemetry(evidence), message.Trim(), sources, ct);
+            result = await model.ChatAsync(ChatProfileContext(profile, latestScan), FormatTelemetry(evidence), message.Trim(), sources, ct);
             ValidateEvidence(result, sources, evidence);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -223,6 +228,13 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
         return JsonSerializer.Serialize(evidence.OrderBy(x => x.Type).Select(x => new { x.Type, x.Value, x.Unit }), Json);
     }
     private static string ProfileContext(PlantProfile p) => $"Name={p.Name}; species={p.Species}; variety={p.Variety}; careNotes={p.CareNotes}; preferredTemperatureC={p.PreferredTemperatureMinC}..{p.PreferredTemperatureMaxC}; preferredHumidityPercent={p.PreferredHumidityMinPercent}..{p.PreferredHumidityMaxPercent}. Soil calibration is unverified; do not derive watering advice from SoilMoisture.";
+    private static string ChatProfileContext(PlantProfile profile, PlantDoctorScan? latestScan)
+    {
+        var context = ProfileContext(profile);
+        if (latestScan is null) return context;
+        var observations = Deserialize<string[]>(latestScan.ObservationsJson).Take(3);
+        return context + $"\nLatest prior visual scan (UTC {latestScan.CreatedAtUtc:O}; status={latestScan.Status}; uncertain={latestScan.IsUncertain}) is model-generated, unverified context, not an image attached to this chat. It records: {latestScan.Summary} {string.Join(" ", observations)}. Describe it only as a prior scan record; do not claim to see the image in this chat or treat the scan as a confirmed diagnosis.";
+    }
     private static void ValidateEvidence(PlantModelAssessment assessment, IReadOnlyList<PlantKnowledgeChunk> sources, IReadOnlyList<PlantTelemetryEvidence> telemetry)
     {
         if (assessment.SourceIds.Any(id => sources.All(s => !string.Equals(s.Id, id, StringComparison.Ordinal))) || assessment.TelemetryEvidenceIds.Any(id => telemetry.All(t => !string.Equals(t.Id, id, StringComparison.Ordinal))))

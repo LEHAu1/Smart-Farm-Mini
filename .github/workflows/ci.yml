@@ -34,8 +34,10 @@ jobs:
           cache-dependency-path: frontend/smartfarm-web/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Audit Frontend dependencies
+        run: npm audit --audit-level=high
       - name: Test
-        run: npm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+        run: npm test -- --no-file-parallelism --maxWorkers=2 --reporter=default --reporter=junit --outputFile=test-results/junit.xml
       - name: Typecheck and build
         run: npm run build
       - name: Upload test evidence
@@ -62,9 +64,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.405'
+      - name: Verify SDK and patched runtime
+        shell: bash
+        run: |
+          test "$(dotnet --version)" = "10.0.405"
+          dotnet --list-runtimes | grep -F "Microsoft.AspNetCore.App 10.0.16 "
+          dotnet --list-runtimes | grep -F "Microsoft.NETCore.App 10.0.16 "
       - name: Restore
-        run: dotnet restore Smart_Farm_Mini.slnx
+        run: dotnet restore Smart_Farm_Mini.slnx -warnaserror:NU1901,NU1902,NU1903,NU1904
       - name: Build
         run: dotnet build Smart_Farm_Mini.slnx --configuration Release --no-restore
       - name: Test

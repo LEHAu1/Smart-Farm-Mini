@@ -193,4 +193,13 @@ Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.
 - [ ] Remote push/PR only through an authorized approval path. Previous push was rejected; do not retry or bypass.
 - [ ] No live database changes, MQTT command publication, firmware flash, or pump/relay operation in the current checkpoint.
 
+## Phase 8 release blockers — 12/12/2026
+- [ ] Improve Plant Doctor evidence grounding; add semantic source-entailment and adversarial prompt/image evaluation before public exposure. Current real-image assessment is NO-GO.
+- [ ] Add public-grade distributed AI request/resource budgets or disable Plant Doctor in any public fallback release.
+- [ ] Harden deployment process identity/startup cleanup, proxy request/body limits, CSP, snapshot/log retention and rehearse rollback.
+- [ ] Prepare a sanitized demo database and restricted account policy; current Phase 8 LocalDB is acceptance/test data.
+- [ ] Complete binary screenshot/PDF review with OCR or human inspection; current text-pattern scan is partial only.
+- [ ] Verify custom domain/Cloudflare account, external HTTPS, SignalR/WebSocket and public authentication only after separate approval for Named Tunnel/DNS activation.
+- [ ] Remove the obsolete rotated-password autofill entry from Chrome Password Manager.
+
 ---

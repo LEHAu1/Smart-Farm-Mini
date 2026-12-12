@@ -220,6 +220,19 @@ public class BackendEndpointsTests
     }
 
     [Fact]
+    public async Task LogoutAll_RevokesSessionsForAuthenticatedUserOnly()
+    {
+        _auth.Setup(service => service.RevokeAllSessionsAsync(_userId, CancellationToken.None)).ReturnsAsync(3);
+        var controller = WithUser(new AuthController(_auth.Object));
+
+        var result = await controller.LogoutAll(CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(3, ok.Value!.GetType().GetProperty("revokedSessions")!.GetValue(ok.Value));
+        _auth.Verify(service => service.RevokeAllSessionsAsync(_userId, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
     public async Task ProfileActions_WithInvalidUserId_DoNotCallAuthService()
     {
         var controller = WithUser(new AuthController(_auth.Object), subject: "invalid");
