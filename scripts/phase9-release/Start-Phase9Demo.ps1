@@ -49,8 +49,22 @@ function Write-RuntimeState($Value) {
     $temporary = "$stateFile.$([guid]::NewGuid().ToString('N')).tmp"
     $json = $Value | ConvertTo-Json -Depth 7
     [IO.File]::WriteAllText($temporary, $json, (New-Object System.Text.UTF8Encoding($false)))
-    if (Test-Path -LiteralPath $stateFile) { [IO.File]::Replace($temporary, $stateFile, $null) }
+    if (Test-Path -LiteralPath $stateFile) {
+        $backup = "$stateFile.$([guid]::NewGuid().ToString('N')).bak"
+        try { [IO.File]::Replace($temporary, $stateFile, $backup) }
+        finally { Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }
+    }
     else { [IO.File]::Move($temporary, $stateFile) }
+}
+
+function Convert-ProcessCreationTimeToUtc($Value) {
+    if ($Value -is [DateTime]) { return $Value.ToUniversalTime() }
+    return [Management.ManagementDateTimeConverter]::ToDateTime([string]$Value).ToUniversalTime()
+}
+
+function Convert-RecordedCreationTimeToUtc($Value) {
+    if ($Value -is [DateTime]) { return $Value.ToUniversalTime() }
+    return [DateTimeOffset]::Parse([string]$Value).UtcDateTime
 }
 
 function Get-StartedIdentity($Process, [string]$ExpectedExe, [string]$ExpectedArgument) {
@@ -67,8 +81,8 @@ function Stop-RecordedProcess($Entry, [string]$Reason) {
     if ($null -eq $Entry -or $null -eq $Entry.pid) { return 'No PID recorded.' }
     $cim = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$Entry.pid)" -ErrorAction SilentlyContinue
     if ($null -eq $cim) { return 'Process already exited.' }
-    $processCreated = [Management.ManagementDateTimeConverter]::ToDateTime($cim.CreationDate).ToUniversalTime()
-    $recordedCreated = [DateTimeOffset]::Parse([string]$Entry.createdUtc).UtcDateTime
+    $processCreated = Convert-ProcessCreationTimeToUtc $cim.CreationDate
+    $recordedCreated = Convert-RecordedCreationTimeToUtc $Entry.createdUtc
     if ($cim.ExecutablePath -ne $Entry.exe -or [Math]::Abs(($processCreated-$recordedCreated).TotalSeconds) -gt 2 -or
         [string]::IsNullOrWhiteSpace([string]$Entry.commandLine) -or $cim.CommandLine -ne $Entry.commandLine -or
         $cim.CommandLine -notlike "*$($Entry.expectedArgument)*") {
@@ -83,7 +97,7 @@ function Stop-RecordedProcess($Entry, [string]$Reason) {
     $verify = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$Entry.pid)" -ErrorAction SilentlyContinue
     if ($null -eq $verify) { return "Exited during graceful-close wait (PID $($Entry.pid))." }
     if ($verify.ExecutablePath -ne $Entry.exe -or $verify.CommandLine -ne $Entry.commandLine -or
-        [Math]::Abs(([Management.ManagementDateTimeConverter]::ToDateTime($verify.CreationDate).ToUniversalTime()-$recordedCreated).TotalSeconds) -gt 2) {
+        [Math]::Abs(((Convert-ProcessCreationTimeToUtc $verify.CreationDate)-$recordedCreated).TotalSeconds) -gt 2) {
         throw "Process identity changed while stopping PID $($Entry.pid); refusing force termination."
     }
     Stop-Process -Id ([int]$Entry.pid) -Force -ErrorAction Stop
