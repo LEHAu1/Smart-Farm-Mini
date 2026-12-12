@@ -14,6 +14,7 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan HistoryWindow = TimeSpan.FromDays(7);
+    private const int MaximumActiveProfilesPerOwner = 20;
     private const string OllamaPromptRevision = "plant-doctor-v8";
 
     public async Task<IReadOnlyList<PlantProfileView>> GetProfilesAsync(Guid ownerId, CancellationToken ct)
@@ -29,7 +30,8 @@ public sealed class PlantDoctorService(IPlantDoctorRepository repository, ICamer
         var profile = new PlantProfile(ownerId, deviceId, input.Name, input.Species, input.Variety, input.CareNotes,
             input.PreferredTemperatureMinC, input.PreferredTemperatureMaxC, input.PreferredHumidityMinPercent,
             input.PreferredHumidityMaxPercent, clock.GetUtcNow());
-        await repository.AddProfileAsync(profile, ct);
+        if (!await repository.TryAddProfileWithinQuotaAsync(profile, MaximumActiveProfilesPerOwner, ct))
+            throw new PlantDoctorServiceException("PLANT_PROFILE_LIMIT", "This account has reached its active plant profile limit.", 429);
         return Map(profile);
     }
 

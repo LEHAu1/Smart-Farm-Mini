@@ -7,8 +7,9 @@ namespace SmartFarm.Infrastructure.PlantDoctor;
 public sealed class PlantDoctorModelOptions
 {
     public const string SectionName = "PlantDoctor:Ollama";
-    public const string DefaultModelTag = "qwen3-vl:4b-instruct";
-    public const string LowMemoryModelTag = "qwen3-vl:2b-instruct-q4_K_M";
+    public const string DefaultModelTag = "qwen3-vl:2b-instruct-q4_K_M";
+    public const string LowMemoryModelTag = DefaultModelTag;
+    public int KeepAliveSeconds { get; set; } = 120;
 
     public string ModelTag { get; set; } = DefaultModelTag;
 

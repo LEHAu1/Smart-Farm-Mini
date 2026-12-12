@@ -29,9 +29,9 @@ public sealed record PlantChatView(Guid Id, string Role, string Content, bool Un
 public interface IPlantDoctorRepository
 {
     Task<bool> IsOwnedActiveDeviceAsync(Guid deviceId, Guid ownerId, CancellationToken ct);
+    Task<bool> TryAddProfileWithinQuotaAsync(PlantProfile profile, int maximumActiveProfiles, CancellationToken ct);
     Task<PlantProfile?> GetProfileAsync(Guid profileId, Guid ownerId, CancellationToken ct);
     Task<IReadOnlyList<PlantProfile>> GetProfilesAsync(Guid ownerId, CancellationToken ct);
-    Task AddProfileAsync(PlantProfile profile, CancellationToken ct);
     Task SaveProfileAsync(PlantProfile profile, CancellationToken ct);
     Task<IReadOnlyList<SensorReading>> GetRecentReadingsAsync(Guid deviceId, DateTimeOffset sinceUtc, int take, CancellationToken ct);
     Task<IReadOnlyList<PlantDoctorScan>> GetRecentScansAsync(Guid profileId, Guid ownerId, int take, CancellationToken ct);

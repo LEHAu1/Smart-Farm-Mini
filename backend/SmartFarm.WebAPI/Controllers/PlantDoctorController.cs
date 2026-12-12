@@ -2,9 +2,11 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SmartFarm.Application.PlantDoctor;
 using SmartFarm.Application.Services;
 using SmartFarm.Domain.Entities;
+using SmartFarm.WebAPI.Security;
 
 namespace SmartFarm.WebAPI.Controllers;
 
@@ -39,6 +41,7 @@ public sealed class PlantDoctorController(IPlantDoctorService service) : Control
     }
 
     [HttpPost("profiles/{profileId:guid}/cameras/{cameraId:guid}/snapshots/{snapshotId:guid}/scan")]
+    [EnableRateLimiting(PlantDoctorRateLimitPolicy.Name)]
     public async Task<IActionResult> Scan(Guid profileId, Guid cameraId, Guid snapshotId,
         [FromQuery] PlantDoctorScanMode mode = PlantDoctorScanMode.Manual, CancellationToken ct = default)
     {
@@ -78,6 +81,7 @@ public sealed class PlantDoctorController(IPlantDoctorService service) : Control
     }
 
     [HttpPost("profiles/{profileId:guid}/chat")]
+    [EnableRateLimiting(PlantDoctorRateLimitPolicy.Name)]
     public async Task<IActionResult> Chat(Guid profileId, [FromBody] PlantChatRequest request, CancellationToken ct)
     {
         if (!TryOwner(out var owner)) return Unauthorized();

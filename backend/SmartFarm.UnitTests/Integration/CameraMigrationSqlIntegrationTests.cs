@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using SmartFarm.Domain.Entities;
 using SmartFarm.Infrastructure.Identity;
 using SmartFarm.Infrastructure.Persistence.Data;
+using SmartFarm.Infrastructure.PlantDoctor;
 
 namespace SmartFarm.UnitTests.Integration;
 
@@ -86,6 +87,22 @@ public sealed class CameraMigrationSqlIntegrationTests
         await migrations.MigrateAsync();
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.Cameras', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
         Assert.True(await ScalarBool(context, "SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.PlantProfiles', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.PlantDoctorScans', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.PlantDoctorAlerts', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.PlantDoctorChatMessages', N'U') IS NOT NULL THEN 1 ELSE 0 END AS bit)"));
+
+        async Task<bool> TryCreateProfileAsync(string name)
+        {
+            await using var attemptContext = new SmartFarmDbContext(options);
+            var repository = new PlantDoctorRepository(attemptContext);
+            var profile = new PlantProfile(ownerId, deviceId, name, "Ocimum basilicum", null, null,
+                null, null, null, null, DateTimeOffset.UtcNow);
+            return await repository.TryAddProfileWithinQuotaAsync(profile, 1, CancellationToken.None);
+        }
+
+        var concurrentCreates = await Task.WhenAll(
+            TryCreateProfileAsync("Concurrent quota A"),
+            TryCreateProfileAsync("Concurrent quota B"));
+        Assert.Single(concurrentCreates, created => created);
+        await using (var verifyContext = new SmartFarmDbContext(options))
+            Assert.Equal(1, await verifyContext.PlantProfiles.CountAsync(profile => profile.OwnerId == ownerId && !profile.IsDeleted));
     }
 
     private static AppUser CreateUser(Guid id) => new()

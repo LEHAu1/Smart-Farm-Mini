@@ -72,7 +72,46 @@ public sealed class PlantDoctorServiceTests
         var service = Create(repo.Object);
         await Assert.ThrowsAsync<PlantDoctorServiceException>(() => service.CreateProfileAsync(Guid.NewGuid(),
             new PlantProfileInput("Basil", "Ocimum basilicum", null, null, null, null, null, null), Guid.NewGuid(), CancellationToken.None));
-        repo.Verify(x => x.AddProfileAsync(It.IsAny<PlantProfile>(), It.IsAny<CancellationToken>()), Times.Never);
+        repo.Verify(x => x.TryAddProfileWithinQuotaAsync(It.IsAny<PlantProfile>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ProfileCreationEnforcesPerOwnerActiveProfileQuota()
+    {
+        var owner = Guid.NewGuid();
+        var deviceId = Guid.NewGuid();
+        var repo = new Mock<IPlantDoctorRepository>();
+        repo.Setup(x => x.IsOwnedActiveDeviceAsync(deviceId, owner, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        repo.Setup(x => x.TryAddProfileWithinQuotaAsync(It.IsAny<PlantProfile>(), 20, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var service = Create(repo.Object);
+
+        var error = await Assert.ThrowsAsync<PlantDoctorServiceException>(() => service.CreateProfileAsync(owner,
+            new PlantProfileInput("Basil", "Ocimum basilicum", null, null, null, null, null, null), deviceId, CancellationToken.None));
+
+        Assert.Equal("PLANT_PROFILE_LIMIT", error.Code);
+        Assert.Equal(429, error.StatusCode);
+        repo.Verify(x => x.TryAddProfileWithinQuotaAsync(It.IsAny<PlantProfile>(), 20, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProfileCreationPersistsWhenOwnerQuotaAllowsIt()
+    {
+        var owner = Guid.NewGuid();
+        var deviceId = Guid.NewGuid();
+        PlantProfile? persisted = null;
+        var repo = new Mock<IPlantDoctorRepository>();
+        repo.Setup(x => x.IsOwnedActiveDeviceAsync(deviceId, owner, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        repo.Setup(x => x.TryAddProfileWithinQuotaAsync(It.IsAny<PlantProfile>(), 20, It.IsAny<CancellationToken>()))
+            .Callback<PlantProfile, int, CancellationToken>((profile, _, _) => persisted = profile)
+            .ReturnsAsync(true);
+
+        var response = await Create(repo.Object).CreateProfileAsync(owner,
+            new PlantProfileInput("Basil", "Ocimum basilicum", null, null, null, null, null, null), deviceId, CancellationToken.None);
+
+        Assert.NotNull(persisted);
+        Assert.Equal(owner, persisted!.OwnerId);
+        Assert.Equal(deviceId, response.DeviceId);
+        Assert.Equal(persisted.Id, response.Id);
     }
 
     [Fact]

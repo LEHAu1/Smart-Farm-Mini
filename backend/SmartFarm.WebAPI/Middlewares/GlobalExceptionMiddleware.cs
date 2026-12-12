@@ -35,7 +35,9 @@ namespace SmartFarm.WebAPI.Middlewares
             {
                 var method = SanitizeForLog(context.Request.Method);
                 var path = SanitizeForLog(context.Request.Path.Value);
-                _logger.LogError(ex, "Lỗi chưa được xử lý khi thực hiện request: {Method} {Path}", method, path);
+                // Exclude exception messages and attached request data from logs.
+                _logger.LogError("Unhandled request failure: {Method} {Path}; exception type {ExceptionType}",
+                    method, path, ex.GetType().Name);
                 await HandleExceptionAsync(context, ex);
             }
         }
@@ -74,7 +76,7 @@ namespace SmartFarm.WebAPI.Middlewares
                 status = (int)statusCode,
                 code = exception is DeviceCommandCreationDisabledException ? "DEVICE_COMMANDS_DISABLED" : null,
                 error = statusCode == HttpStatusCode.InternalServerError ? "Đã có lỗi hệ thống xảy ra." : exception.Message,
-                details = _environment.IsDevelopment() && statusCode == HttpStatusCode.InternalServerError ? exception.ToString() : null,
+                details = (string?)null,
                 timestampUtc = DateTimeOffset.UtcNow
             };
 

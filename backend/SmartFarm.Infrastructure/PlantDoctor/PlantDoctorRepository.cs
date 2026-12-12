@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using SmartFarm.Application.PlantDoctor;
 using SmartFarm.Domain.Entities;
 using SmartFarm.Infrastructure.Persistence.Data;
@@ -9,11 +10,31 @@ public sealed class PlantDoctorRepository(SmartFarmDbContext db) : IPlantDoctorR
 {
     public Task<bool> IsOwnedActiveDeviceAsync(Guid deviceId, Guid ownerId, CancellationToken ct) =>
         db.Devices.AnyAsync(d => d.Id == deviceId && d.OwnerId == ownerId && d.IsActive && !d.IsDeleted, ct);
+    public async Task<bool> TryAddProfileWithinQuotaAsync(PlantProfile profile, int maximumActiveProfiles, CancellationToken ct)
+    {
+        if (maximumActiveProfiles < 1) throw new ArgumentOutOfRangeException(nameof(maximumActiveProfiles));
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var resource = $"PlantProfileQuota:{profile.OwnerId:D}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock @Resource={resource}, @LockMode=N'Exclusive', @LockOwner=N'Transaction', @LockTimeout=5000;
+            IF @lockResult < 0 THROW 51000, 'Plant profile quota lock unavailable.', 1;
+            """, ct);
+        var count = await db.PlantProfiles.CountAsync(p => p.OwnerId == profile.OwnerId && !p.IsDeleted, ct);
+        if (count >= maximumActiveProfiles)
+        {
+            await transaction.RollbackAsync(ct);
+            return false;
+        }
+        await db.PlantProfiles.AddAsync(profile, ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
     public Task<PlantProfile?> GetProfileAsync(Guid id, Guid ownerId, CancellationToken ct) =>
         db.PlantProfiles.FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == ownerId, ct);
     public async Task<IReadOnlyList<PlantProfile>> GetProfilesAsync(Guid ownerId, CancellationToken ct) =>
         await db.PlantProfiles.AsNoTracking().Where(p => p.OwnerId == ownerId).OrderBy(p => p.Name).ThenBy(p => p.Id).ToListAsync(ct);
-    public async Task AddProfileAsync(PlantProfile profile, CancellationToken ct) { await db.PlantProfiles.AddAsync(profile, ct); await db.SaveChangesAsync(ct); }
     public Task SaveProfileAsync(PlantProfile profile, CancellationToken ct) => db.SaveChangesAsync(ct);
     public async Task<IReadOnlyList<SensorReading>> GetRecentReadingsAsync(Guid deviceId, DateTimeOffset sinceUtc, int take, CancellationToken ct) =>
         await db.SensorReadings.AsNoTracking().Where(x => x.DeviceId == deviceId && x.RecordedAtUtc >= sinceUtc)
