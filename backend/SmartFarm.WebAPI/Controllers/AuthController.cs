@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.Auth;
+using SmartFarm.WebAPI.Security;
 using System.Security.Claims;
 
 namespace SmartFarm.WebAPI.Controllers
@@ -12,20 +16,35 @@ namespace SmartFarm.WebAPI.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly IConfiguration _configuration;
+        private readonly IHostEnvironment _environment;
 
-        public AuthController(IAuthService authService)
+        public AuthController(IAuthService authService, IConfiguration configuration, IHostEnvironment environment)
         {
             _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+            _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+            _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         }
 
         /// <summary>
         /// Đăng ký tài khoản người dùng mới với quyền User
         /// </summary>
         [HttpPost("register")]
+        [EnableRateLimiting(AuthEndpointRateLimitPolicy.Name)]
         [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
         {
+            if (!AuthRegistrationPolicy.IsEnabled(_configuration, _environment))
+            {
+                // Use 404 so public callers cannot use this route to probe account state.
+                return NotFound(new ProblemDetails
+                {
+                    Status = StatusCodes.Status404NotFound,
+                    Title = "Registration is unavailable"
+                });
+            }
+
             var result = await _authService.RegisterAsync(request, cancellationToken);
             return Ok(result);
         }
@@ -34,6 +53,7 @@ namespace SmartFarm.WebAPI.Controllers
         /// Đăng nhập và nhận JWT Access Token (15 phút) cùng Refresh Token (30 ngày)
         /// </summary>
         [HttpPost("login")]
+        [EnableRateLimiting(AuthEndpointRateLimitPolicy.Name)]
         [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
@@ -46,6 +66,7 @@ namespace SmartFarm.WebAPI.Controllers
         /// Đăng nhập bằng Google ID Token (OAuth 2.0 / OpenID Connect)
         /// </summary>
         [HttpPost("google")]
+        [EnableRateLimiting(AuthEndpointRateLimitPolicy.Name)]
         [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -59,6 +80,7 @@ namespace SmartFarm.WebAPI.Controllers
         /// Cấp lại Access Token mới bằng Refresh Token (Token Rotation)
         /// </summary>
         [HttpPost("refresh-token")]
+        [EnableRateLimiting(AuthEndpointRateLimitPolicy.Name)]
         [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)

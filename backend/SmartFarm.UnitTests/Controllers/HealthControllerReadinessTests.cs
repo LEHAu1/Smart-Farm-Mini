@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SmartFarm.Application.Common.Configurations;
+using SmartFarm.Application.PlantDoctor;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.WebAPI.Controllers;
@@ -98,6 +99,9 @@ public class HealthControllerReadinessTests
         using var body = JsonDocument.Parse(JsonSerializer.Serialize(unavailable.Value));
         Assert.False(body.RootElement.GetProperty("commandDispatchEnabled").GetBoolean());
         Assert.False(body.RootElement.GetProperty("commandCreationEnabled").GetBoolean());
+        Assert.False(body.RootElement.GetProperty("registrationEnabled").GetBoolean());
+        Assert.False(body.RootElement.GetProperty("plantDoctorImageAssessmentEnabled").GetBoolean());
+        Assert.False(body.RootElement.GetProperty("plantDoctorChatEnabled").GetBoolean());
         Assert.True(body.RootElement.GetProperty("alertEngineEnabled").GetBoolean());
         Assert.False(body.RootElement.GetProperty("sensorAggregationEnabled").GetBoolean());
         Assert.Equal("Enabled", body.RootElement.GetProperty("alertEngineStatus").GetString());

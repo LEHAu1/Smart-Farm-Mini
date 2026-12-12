@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SmartFarm.Application.Common.Configurations;
@@ -20,6 +22,7 @@ using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Application.Services;
 using SmartFarm.WebAPI.Controllers;
+using SmartFarm.WebAPI.Security;
 
 namespace SmartFarm.UnitTests.Controllers;
 
@@ -194,7 +197,7 @@ public class BackendEndpointsTests
         var request = new UpdateProfileRequest { DisplayName = "Smart Farm", PhoneNumber = "0900000000" };
         var profile = new UserProfileDto { Id = _userId, DisplayName = request.DisplayName, PhoneNumber = request.PhoneNumber };
         _auth.Setup(service => service.UpdateProfileAsync(_userId, request, CancellationToken.None)).ReturnsAsync(profile);
-        var controller = WithUser(new AuthController(_auth.Object));
+        var controller = WithUser(CreateAuthController());
 
         var result = await controller.UpdateProfile(request, CancellationToken.None);
 
@@ -212,7 +215,7 @@ public class BackendEndpointsTests
         };
         _auth.Setup(service => service.ChangePasswordAsync(_userId, request, CancellationToken.None))
             .Returns(Task.CompletedTask);
-        var controller = WithUser(new AuthController(_auth.Object));
+        var controller = WithUser(CreateAuthController());
 
         var result = await controller.ChangePassword(request, CancellationToken.None);
 
@@ -223,7 +226,7 @@ public class BackendEndpointsTests
     public async Task LogoutAll_RevokesSessionsForAuthenticatedUserOnly()
     {
         _auth.Setup(service => service.RevokeAllSessionsAsync(_userId, CancellationToken.None)).ReturnsAsync(3);
-        var controller = WithUser(new AuthController(_auth.Object));
+        var controller = WithUser(CreateAuthController());
 
         var result = await controller.LogoutAll(CancellationToken.None);
 
@@ -233,9 +236,20 @@ public class BackendEndpointsTests
     }
 
     [Fact]
+    public async Task Register_WhenPublicRegistrationDisabled_ReturnsNotFoundWithoutCreatingAccount()
+    {
+        var controller = WithUser(CreateAuthController(registrationEnabled: false, environmentName: "Production"));
+
+        var result = await controller.Register(new RegisterRequest(), CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status404NotFound, Assert.IsType<NotFoundObjectResult>(result).StatusCode);
+        _auth.Verify(service => service.RegisterAsync(It.IsAny<RegisterRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ProfileActions_WithInvalidUserId_DoNotCallAuthService()
     {
-        var controller = WithUser(new AuthController(_auth.Object), subject: "invalid");
+        var controller = WithUser(CreateAuthController(), subject: "invalid");
 
         var update = await controller.UpdateProfile(new UpdateProfileRequest(), CancellationToken.None);
         var change = await controller.ChangePassword(new ChangePasswordRequest(), CancellationToken.None);
@@ -497,5 +511,18 @@ public class BackendEndpointsTests
             HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
         };
         return controller;
+    }
+
+    private AuthController CreateAuthController(bool registrationEnabled = true, string environmentName = "Development")
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [AuthRegistrationPolicy.ConfigurationKey] = registrationEnabled.ToString()
+            })
+            .Build();
+        var environment = new Mock<IHostEnvironment>();
+        environment.SetupGet(value => value.EnvironmentName).Returns(environmentName);
+        return new AuthController(_auth.Object, configuration, environment.Object);
     }
 }

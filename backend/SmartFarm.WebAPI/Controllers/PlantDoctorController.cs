@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using SmartFarm.Application.PlantDoctor;
 using SmartFarm.Application.Services;
 using SmartFarm.Domain.Entities;
@@ -14,7 +15,7 @@ namespace SmartFarm.WebAPI.Controllers;
 [Authorize]
 [Route("api/plant-doctor")]
 [Produces("application/json")]
-public sealed class PlantDoctorController(IPlantDoctorService service) : ControllerBase
+public sealed class PlantDoctorController(IPlantDoctorService service, IOptions<PlantDoctorReleaseOptions> releaseOptions) : ControllerBase
 {
     [HttpGet("profiles")]
     public async Task<IActionResult> Profiles(CancellationToken ct) => TryOwner(out var owner) ? Ok(await service.GetProfilesAsync(owner, ct)) : Unauthorized();
@@ -46,6 +47,8 @@ public sealed class PlantDoctorController(IPlantDoctorService service) : Control
         [FromQuery] PlantDoctorScanMode mode = PlantDoctorScanMode.Manual, CancellationToken ct = default)
     {
         if (!TryOwner(out var owner)) return Unauthorized();
+        if (!releaseOptions.Value.EnableImageAssessment)
+            return DisabledFeature("PLANT_DOCTOR_IMAGE_DISABLED", "Image assessment is disabled in this release configuration.");
         try { return Ok(await service.ScanAsync(owner, profileId, cameraId, snapshotId, mode, ct)); }
         catch (PlantDoctorServiceException e) { return Problem(statusCode: e.StatusCode, title: e.Code, detail: e.Message); }
         catch (InvalidDataException e) { return Problem(statusCode: 422, title: "IMAGE_REJECTED", detail: e.Message); }
@@ -85,11 +88,18 @@ public sealed class PlantDoctorController(IPlantDoctorService service) : Control
     public async Task<IActionResult> Chat(Guid profileId, [FromBody] PlantChatRequest request, CancellationToken ct)
     {
         if (!TryOwner(out var owner)) return Unauthorized();
+        if (!releaseOptions.Value.EnableChat)
+            return DisabledFeature("PLANT_DOCTOR_CHAT_DISABLED", "Plant Doctor chat is disabled in this release configuration.");
         try { return Ok(await service.ChatAsync(owner, profileId, request.Message, ct)); }
         catch (PlantDoctorServiceException e) { return Problem(statusCode: e.StatusCode, title: e.Code, detail: e.Message); }
     }
 
     private bool TryOwner(out Guid ownerId) => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out ownerId) && ownerId != Guid.Empty;
+
+    private ObjectResult DisabledFeature(string code, string detail) => Problem(
+        statusCode: StatusCodes.Status503ServiceUnavailable,
+        title: code,
+        detail: detail);
 }
 
 public sealed record CreatePlantProfileRequest([Required] Guid DeviceId, [Required] PlantProfileInput Profile);

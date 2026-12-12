@@ -5,6 +5,7 @@ import { GoogleOAuthProvider, GoogleLogin, type CredentialResponse } from '@reac
 import AuthLayout from '../../layouts/AuthLayout';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { isPublicRegistrationEnabled } from '../../config/feature-flags';
 import { useTheme } from '../../contexts/ThemeContext';
 import { loginDemo, loginWithGoogle } from '../../services/auth-service';
 import { validateLogin } from '../../utils/validate-login';
@@ -401,12 +402,12 @@ export default function LoginPage() {
           </form>
 
           {/* Switch to Register */}
-          <div className="pt-2 text-center text-xs sm:text-sm text-slate-800 dark:text-slate-200">
+          {isPublicRegistrationEnabled() && <div className="pt-2 text-center text-xs sm:text-sm text-slate-800 dark:text-slate-200">
             {t('auth_no_account', 'Chưa có tài khoản?')}{' '}
             <Link to="/register" className="font-extrabold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 hover:underline inline-block py-1.5 px-1 touch-manipulation">
               {t('auth_register_now', 'Đăng ký ngay')}
             </Link>
-          </div>
+          </div>}
         </div>
       </AuthLayout>
     </GoogleOAuthProvider>

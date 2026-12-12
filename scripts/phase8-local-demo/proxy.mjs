@@ -1,5 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
+import { Transform } from 'node:stream';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,12 @@ const host = process.env.PHASE8_PROXY_HOST ?? '127.0.0.1';
 const port = Number(process.env.PHASE8_PROXY_PORT ?? '5288');
 const backendPort = Number(process.env.PHASE8_BACKEND_PORT ?? '5287');
 const root = path.resolve(process.env.PHASE8_FRONTEND_DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/smartfarm-web/dist'));
+const maxRequestBytes = 6 * 1024 * 1024;
+const maxConcurrentRequests = 64;
+const maxSignalRConnections = 32;
+const trustCloudflareClientIp = process.env.PHASE9_TRUST_CLOUDFLARE_CLIENT_IP === 'true';
+let activeRequests = 0;
+let activeSignalRConnections = 0;
 
 if (host !== '127.0.0.1' || !Number.isInteger(port) || port < 1024 || port > 65535 ||
     !Number.isInteger(backendPort) || backendPort < 1024 || backendPort > 65535 || port === backendPort) {
@@ -26,18 +33,44 @@ function isPrivatePath(pathname) {
     pathname === '/openapi' || pathname.startsWith('/openapi/');
 }
 
-function securityHeaders(res) {
+function securityHeaders(res, isHtml = false) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
   res.setHeader('Cache-Control', 'no-store');
+  if (isHtml) {
+    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: https://accounts.google.com; frame-src 'self' https://accounts.google.com; worker-src 'self' blob:; upgrade-insecure-requests");
+  }
+}
+
+function safeUpstreamHeaders(headers, hostname, remoteAddress) {
+  const forwarded = { ...headers, host: hostname };
+  for (const key of Object.keys(forwarded)) {
+    const lower = key.toLowerCase();
+    if (lower === 'forwarded' || lower === 'x-real-ip' || lower === 'cf-connecting-ip' || lower.startsWith('x-forwarded-')) delete forwarded[key];
+  }
+  if (trustCloudflareClientIp) {
+    const clientIp = headers['cf-connecting-ip'] === undefined
+      ? String(remoteAddress ?? '').trim()
+      : String(headers['cf-connecting-ip']).trim();
+    if (!net.isIP(clientIp)) return null;
+    forwarded['x-forwarded-for'] = clientIp;
+    forwarded['x-forwarded-proto'] = 'https';
+  }
+  return forwarded;
 }
 
 function proxyApi(req, res) {
+  const upstreamHeaders = safeUpstreamHeaders(req.headers, `127.0.0.1:${backendPort}`, req.socket.remoteAddress);
+  if (upstreamHeaders === null) { securityHeaders(res); res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Trusted client address is missing or invalid.'); return; }
+  const declaredLength = req.headers['content-length'] === undefined ? null : Number(req.headers['content-length']);
+  if ((declaredLength !== null && (!Number.isSafeInteger(declaredLength) || declaredLength < 0 || declaredLength > maxRequestBytes))) {
+    securityHeaders(res); res.writeHead(413, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Request body too large.'); return;
+  }
   const upstream = http.request({
     hostname: '127.0.0.1', port: backendPort, method: req.method, path: req.url,
-    headers: { ...req.headers, host: `127.0.0.1:${backendPort}` }, timeout: 245_000,
+    headers: upstreamHeaders, timeout: 245_000,
   }, (upstreamRes) => {
     securityHeaders(res);
     res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
@@ -48,17 +81,33 @@ function proxyApi(req, res) {
     if (!res.headersSent) { securityHeaders(res); res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }); }
     res.end('Local API unavailable.');
   });
-  req.pipe(upstream);
+  let received = 0;
+  let exceeded = false;
+  const bodyLimit = new Transform({
+    transform(chunk, encoding, callback) {
+      received += chunk.length;
+      if (received > maxRequestBytes) { exceeded = true; callback(new Error('Request body exceeds the local demo limit.')); return; }
+      callback(null, chunk);
+    },
+  });
+  bodyLimit.on('error', () => {
+    upstream.destroy();
+    if (!res.headersSent) { securityHeaders(res); res.writeHead(exceeded ? 413 : 400, { 'Connection': 'close', 'Content-Type': 'text/plain; charset=utf-8' }); res.shouldKeepAlive = false; res.end(exceeded ? 'Request body too large.' : 'Invalid request body.'); }
+    else res.destroy();
+  });
+  req.pipe(bodyLimit).pipe(upstream);
 }
 
 function serveFile(req, res, pathname) {
   if (isPrivatePath(pathname) || pathname.startsWith('/.')) { res.writeHead(404); res.end(); return; }
-  const requested = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
+  let requested;
+  try { requested = decodeURIComponent(pathname === '/' ? '/index.html' : pathname); }
+  catch { securityHeaders(res); res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Malformed URL path.'); return; }
   const resolved = path.resolve(root, `.${requested}`);
   if (!resolved.startsWith(`${root}${path.sep}`) && resolved !== path.join(root, 'index.html')) { res.writeHead(404); res.end(); return; }
   const candidate = fs.existsSync(resolved) && fs.statSync(resolved).isFile() ? resolved : path.join(root, 'index.html');
   const type = mime.get(path.extname(candidate).toLowerCase()) ?? 'application/octet-stream';
-  securityHeaders(res);
+  securityHeaders(res, type.startsWith('text/html'));
   if (candidate !== path.join(root, 'index.html') && /-[A-Za-z0-9_-]{8,}\./.test(path.basename(candidate)))
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.setHeader('Content-Type', type);
@@ -67,6 +116,14 @@ function serveFile(req, res, pathname) {
 }
 
 const server = http.createServer((req, res) => {
+  if (activeRequests >= maxConcurrentRequests) {
+    securityHeaders(res); res.writeHead(503, { 'Retry-After': '2', 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Local demo is busy.'); return;
+  }
+  activeRequests++;
+  let released = false;
+  const release = () => { if (!released) { activeRequests--; released = true; } };
+  res.once('close', release);
+  res.once('finish', release);
   let pathname;
   try { pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname; }
   catch { res.writeHead(400); res.end(); return; }
@@ -85,21 +142,33 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, client, head) => {
   const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
   if (!pathname.startsWith('/hubs/')) { client.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); client.destroy(); return; }
+  if (activeSignalRConnections >= maxSignalRConnections) { client.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 2\r\n\r\n'); client.destroy(); return; }
+  activeSignalRConnections++;
+  let released = false;
+  const release = () => { if (!released) { activeSignalRConnections--; released = true; } };
+  client.once('close', release);
   const upstream = net.connect(backendPort, '127.0.0.1', () => {
+    const forwarded = safeUpstreamHeaders(req.headers, `127.0.0.1:${backendPort}`, req.socket.remoteAddress);
+    if (forwarded === null) { client.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); client.destroy(); upstream.destroy(); release(); return; }
     upstream.write(`${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`);
-    for (const [name, value] of Object.entries(req.headers)) {
+    for (const [name, value] of Object.entries(forwarded)) {
       if (value !== undefined) upstream.write(`${name}: ${Array.isArray(value) ? value.join(', ') : value}\r\n`);
     }
     upstream.write('\r\n');
     if (head.length) upstream.write(head);
     upstream.pipe(client); client.pipe(upstream);
   });
-  upstream.on('error', () => client.destroy());
+  const connectTimer = setTimeout(() => upstream.destroy(new Error('SignalR upstream connection timed out.')), 10_000);
+  upstream.once('connect', () => clearTimeout(connectTimer));
+  upstream.on('error', () => { release(); client.destroy(); });
+  upstream.once('close', release);
   client.on('error', () => upstream.destroy());
 });
 
 server.requestTimeout = 245_000;
 server.headersTimeout = 15_000;
+server.keepAliveTimeout = 5_000;
+server.maxRequestsPerSocket = 1000;
 server.listen(port, host, () => process.stdout.write(`Phase 8 local proxy ready at http://${host}:${port}\n`));
 process.on('SIGINT', () => server.close(() => process.exit(0)));
 process.on('SIGTERM', () => server.close(() => process.exit(0)));

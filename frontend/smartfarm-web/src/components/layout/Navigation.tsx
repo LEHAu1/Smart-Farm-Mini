@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import type { TranslationKey } from '../../locales/translations';
+import { isPlantDoctorEnabled } from '../../config/feature-flags';
 import {
   LayoutDashboard,
   Cpu,
@@ -45,10 +46,13 @@ export interface NavigationProps {
 
 export default function Navigation({ isCollapsed = false, onItemClick }: NavigationProps) {
   const { t } = useLanguage();
+  const visibleItems = isPlantDoctorEnabled()
+    ? navigationItems
+    : navigationItems.filter(({ path }) => path !== '/plant-doctor');
 
   return (
     <nav aria-label={t('nav_dashboard', 'Điều hướng chính')} className="space-y-1">
-      {navigationItems.map(({ path, key, defaultLabel, icon: Icon, badge }) => {
+      {visibleItems.map(({ path, key, defaultLabel, icon: Icon, badge }) => {
         const label = t(key, defaultLabel);
         return (
           <NavLink

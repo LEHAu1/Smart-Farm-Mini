@@ -1,5 +1,6 @@
 using SmartFarm.Application;
 using SmartFarm.Application.Contracts.Services;
+using SmartFarm.Application.PlantDoctor;
 using SmartFarm.Infrastructure;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.WebAPI.Extensions;
@@ -7,6 +8,7 @@ using SmartFarm.WebAPI.Hubs;
 using SmartFarm.WebAPI.BackgroundServices;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using SmartFarm.WebAPI.Middlewares;
 using SmartFarm.WebAPI.Security;
 using System.Threading.RateLimiting;
@@ -55,23 +57,26 @@ namespace SmartFarm.WebAPI
 
             // 3. Đăng ký Controllers
             builder.Services.AddControllers();
+            builder.Services.Configure<PlantDoctorReleaseOptions>(builder.Configuration.GetSection(PlantDoctorReleaseOptions.SectionName));
             builder.Services.AddSignalR();
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.AddPolicy(PlantDoctorRateLimitPolicy.Name, PlantDoctorRateLimitPolicy.CreatePartition);
+                options.AddPolicy(AuthEndpointRateLimitPolicy.Name, AuthEndpointRateLimitPolicy.CreatePartition);
                 options.OnRejected = async (context, _) =>
                 {
                     context.HttpContext.Response.ContentType = "application/problem+json";
                     await context.HttpContext.Response.WriteAsJsonAsync(new
                     {
                         type = "about:blank",
-                        title = "Plant Doctor request limit reached",
+                        title = "Request rate limit reached",
                         status = StatusCodes.Status429TooManyRequests,
-                        detail = "Please wait before requesting another scan or chat response."
+                        detail = "Please wait before trying again."
                     }, cancellationToken: context.HttpContext.RequestAborted);
                 };
             });
+            builder.Services.Configure<ForwardedHeadersOptions>(TrustedForwardedHeadersPolicy.Configure);
             builder.Services.AddSingleton<MqttMessageHandler>();
             builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
             builder.Services.AddSingleton<PendingCommandDispatcher>();
@@ -114,8 +119,12 @@ namespace SmartFarm.WebAPI
             var app = builder.Build();
 
             // 6. Cấu hình HTTP Request Pipeline
+            // Process forwarding metadata only when the immediate peer is our loopback proxy.
+            // This must run before HTTPS redirection, request limiting and application logging.
+            app.UseForwardedHeaders();
             app.UseMiddleware<SanitizedRequestLoggingMiddleware>();
             app.UseGlobalExceptionHandler();
+            app.UseMiddleware<ProductionApiSecurityMiddleware>();
 
             app.UseSwaggerDocumentation(app.Environment);
 
