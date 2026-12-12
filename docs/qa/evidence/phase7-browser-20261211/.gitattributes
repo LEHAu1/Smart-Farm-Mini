@@ -1,0 +1,3 @@
+# Captured evidence bytes are preserved verbatim, including Windows line endings.
+*.log -text -diff
+fixture-final-audit.json -text -diff

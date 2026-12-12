@@ -132,6 +132,65 @@ public sealed class CameraServiceTests
         _repository.Verify(x => x.GetSnapshotAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task UploadSnapshotStoresServerSourceWithoutContactingPhysicalProvider()
+    {
+        var camera = EnabledCamera();
+        _repository.Setup(x => x.GetOwnedAsync(camera.Id, _ownerId, CancellationToken.None)).ReturnsAsync(camera);
+        _store.Setup(x => x.StoreJpegAsync(It.IsAny<Stream>(), CancellationToken.None))
+            .ReturnsAsync(new StoredCameraImage("generated.jpg", 64));
+        CameraSnapshot? added = null;
+        _repository.Setup(x => x.AddSnapshotAsync(It.IsAny<CameraSnapshot>(), CancellationToken.None))
+            .Callback<CameraSnapshot, CancellationToken>((snapshot, _) => added = snapshot).Returns(Task.CompletedTask);
+        _repository.Setup(x => x.SaveChangesAsync(CancellationToken.None)).Returns(Task.CompletedTask);
+        var before = DateTimeOffset.UtcNow;
+
+        var result = await CreateService(enabled: true).UploadSnapshotAsync(camera.Id, _ownerId,
+            new MemoryStream([0xFF, 0xD8, 0xFF, 0xD9]), 4, "image/jpeg");
+
+        var after = DateTimeOffset.UtcNow;
+        Assert.NotNull(result);
+        Assert.Equal("SCREEN_CAPTURE", result.CaptureSource);
+        Assert.Equal("generated.jpg", added?.StorageFileName);
+        Assert.Equal(CameraSnapshotCaptureSource.ScreenCapture, added?.CaptureSource);
+        Assert.InRange(result.CreatedAtUtc, before, after);
+        _repository.Verify(x => x.GetOwnedAsync(camera.Id, _ownerId, CancellationToken.None), Times.Once);
+        _providers.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task UploadSnapshotRejectsOversizeAndWrongContentTypeBeforeStorage()
+    {
+        var camera = EnabledCamera();
+        ICameraProvider provider = new FakeProvider("yard", "ESP32-CAM");
+        _providers.Setup(x => x.TryGet("yard", out provider)).Returns(true);
+        _repository.Setup(x => x.GetOwnedAsync(camera.Id, _ownerId, CancellationToken.None)).ReturnsAsync(camera);
+        var service = CreateService(enabled: true);
+
+        var oversized = await Assert.ThrowsAsync<CameraServiceException>(() => service.UploadSnapshotAsync(camera.Id, _ownerId,
+            Stream.Null, 5_242_881, "image/jpeg"));
+        var wrongType = await Assert.ThrowsAsync<CameraServiceException>(() => service.UploadSnapshotAsync(camera.Id, _ownerId,
+            Stream.Null, 4, "image/png"));
+
+        Assert.Equal(413, oversized.StatusCode);
+        Assert.Equal(400, wrongType.StatusCode);
+        _store.Verify(x => x.StoreJpegAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UploadSnapshotDoesNotReadOrWriteForUnownedCamera()
+    {
+        var cameraId = Guid.NewGuid();
+        _repository.Setup(x => x.GetOwnedAsync(cameraId, _ownerId, CancellationToken.None)).ReturnsAsync((Camera?)null);
+
+        var result = await CreateService(enabled: true).UploadSnapshotAsync(cameraId, _ownerId,
+            Stream.Null, 4, "image/jpeg");
+
+        Assert.Null(result);
+        _store.Verify(x => x.StoreJpegAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(x => x.AddSnapshotAsync(It.IsAny<CameraSnapshot>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private CameraService CreateService(bool enabled) => new(
         _repository.Object, _providers.Object, _store.Object,
         Options.Create(new CameraMonitoringOptions { Enabled = enabled }));

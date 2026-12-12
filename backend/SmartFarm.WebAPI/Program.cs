@@ -90,6 +90,7 @@ namespace SmartFarm.WebAPI
             builder.Services.AddHostedService<DeviceHeartbeatService>();
             builder.Services.AddHostedService<TelemetryAlertHostedService>();
             builder.Services.AddHostedService<HourlySensorAggregationHostedService>();
+            builder.Services.AddHostedService<AutomaticIrrigationEvaluationHostedService>();
 
             // 4. Đăng ký Swagger UI / OpenAPI Documentation (hỗ trợ JWT Bearer)
             builder.Services.AddSwaggerDocumentation();

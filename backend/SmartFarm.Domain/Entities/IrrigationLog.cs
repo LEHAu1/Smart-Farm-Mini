@@ -39,6 +39,9 @@ namespace SmartFarm.Domain.Entities
         // Thời gian tưới tính bằng giây
         public int? DurationSeconds { get; private set; }
 
+        /// <summary>True only after a device-reported Completed acknowledgement.</summary>
+        public bool DeviceReportedCompleted { get; private set; }
+
         public IrrigationLog(
             Guid deviceId,
             IrrigationMode mode,
@@ -69,7 +72,7 @@ namespace SmartFarm.Domain.Entities
             decimal? soilMoistureAfter,
             decimal? waterAmountMl)
         {
-            EnsureInProgress();
+            EnsureCanComplete();
 
             ValidateUtc(completedAtUtc, nameof(completedAtUtc));
             ValidateCompletionTime(completedAtUtc);
@@ -81,14 +84,16 @@ namespace SmartFarm.Domain.Entities
             WaterAmountMl = waterAmountMl;
             DurationSeconds = CalculateDuration(completedAtUtc);
             Status = IrrigationStatus.Completed;
+            DeviceReportedCompleted = false;
         }
 
         // Dừng lần tưới
         public void Stop(
             DateTimeOffset stoppedAtUtc,
-            string? note = null)
+            string? note = null,
+            bool deviceReportedCompleted = false)
         {
-            EnsureInProgress();
+            EnsureCanComplete();
 
             ValidateUtc(stoppedAtUtc, nameof(stoppedAtUtc));
             ValidateCompletionTime(stoppedAtUtc);
@@ -97,6 +102,66 @@ namespace SmartFarm.Domain.Entities
             DurationSeconds = CalculateDuration(stoppedAtUtc);
             Note = NormalizeNote(note);
             Status = IrrigationStatus.Stopped;
+            DeviceReportedCompleted = deviceReportedCompleted;
+        }
+
+        public void RequestStop(DateTimeOffset requestedAtUtc)
+        {
+            if (Status is not (IrrigationStatus.InProgress or IrrigationStatus.StartPending))
+                throw new InvalidOperationException("Only an active or pending irrigation session can request a stop.");
+            ValidateUtc(requestedAtUtc, nameof(requestedAtUtc));
+            ValidateCompletionTime(requestedAtUtc);
+            Status = IrrigationStatus.StopPending;
+            Note = "Stop requested; device acknowledgement and physical stop are pending.";
+        }
+
+        public void MarkStartFailed(DateTimeOffset failedAtUtc, string reason)
+        {
+            if (Status != IrrigationStatus.StartPending)
+                throw new InvalidOperationException("Only a pending start can fail as a start operation.");
+            if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("Failure reason cannot be empty.", nameof(reason));
+            ValidateUtc(failedAtUtc, nameof(failedAtUtc));
+            ValidateCompletionTime(failedAtUtc);
+            Status = IrrigationStatus.Failed;
+            CompletedAtUtc = failedAtUtc;
+            DurationSeconds = CalculateDuration(failedAtUtc);
+            Note = NormalizeNote($"{reason.Trim()} Physical state is unconfirmed.");
+            DeviceReportedCompleted = false;
+        }
+
+        public void MarkStopFailed(DateTimeOffset failedAtUtc, string reason)
+        {
+            if (Status != IrrigationStatus.StopPending)
+                throw new InvalidOperationException("Only a pending stop can fail as a stop operation.");
+            ValidateUtc(failedAtUtc, nameof(failedAtUtc));
+            ValidateCompletionTime(failedAtUtc);
+            Note = NormalizeNote($"{reason.Trim()} Physical state is unconfirmed.");
+            Status = IrrigationStatus.Failed;
+            CompletedAtUtc = failedAtUtc;
+            DurationSeconds = CalculateDuration(failedAtUtc);
+            DeviceReportedCompleted = false;
+        }
+
+        public void MarkStartPending(DateTimeOffset requestedAtUtc)
+        {
+            if (Status != IrrigationStatus.InProgress)
+                throw new InvalidOperationException("Only a newly created session can enter start-pending state.");
+            ValidateUtc(requestedAtUtc, nameof(requestedAtUtc));
+            ValidateCompletionTime(requestedAtUtc);
+            Status = IrrigationStatus.StartPending;
+            Note = "Start requested; device acknowledgement and physical start are pending.";
+            DeviceReportedCompleted = false;
+        }
+
+        public void MarkStartReportedRunning(DateTimeOffset reportedAtUtc)
+        {
+            if (Status != IrrigationStatus.StartPending)
+                throw new InvalidOperationException("Only a pending start can be reported running.");
+            ValidateUtc(reportedAtUtc, nameof(reportedAtUtc));
+            if (reportedAtUtc < StartedAtUtc)
+                throw new ArgumentException("Reported time cannot be earlier than start request.", nameof(reportedAtUtc));
+            Status = IrrigationStatus.InProgress;
+            Note = "Device reported start completion; independent physical verification is not available.";
         }
 
         // Đánh dấu lần tưới thất bại
@@ -124,6 +189,12 @@ namespace SmartFarm.Domain.Entities
             if (Status != IrrigationStatus.InProgress)
                 throw new InvalidOperationException(
                     "Irrigation is no longer in progress.");
+        }
+
+        private void EnsureCanComplete()
+        {
+            if (Status is not (IrrigationStatus.InProgress or IrrigationStatus.StartPending or IrrigationStatus.StopPending))
+                throw new InvalidOperationException("Irrigation is no longer active.");
         }
 
         private void ValidateCompletionTime(DateTimeOffset value)

@@ -1,0 +1,57 @@
+[
+  {
+    "name": "backend-boundary-tests.log",
+    "bytes": 1554,
+    "sha256": "269DADEB1AA98B74A6ACAD6CC227A4308B786153210D9D8E71C591FCDEA244A2"
+  },
+  {
+    "name": "browser-history-final-recheck.json",
+    "bytes": 1903,
+    "sha256": "87EF4B6AC8DF62748E48A86697508B7560233E382560C8C8580D1907B9B2F96E"
+  },
+  {
+    "name": "browser-history-results.json",
+    "bytes": 11684,
+    "sha256": "A0656FA9088E9062578CCB83A5178E8D70F567F804F8856B9292D60643B943DF"
+  },
+  {
+    "name": "fixture-final-audit.json",
+    "bytes": 2123,
+    "sha256": "B0D370B8BC0CE561E3ECBFDBB8C898E7DC61B16D12441A9BE5C2E6FE4CF0FB1C"
+  },
+  {
+    "name": "fixture-reuse-comparison.json",
+    "bytes": 447,
+    "sha256": "9C61C6CE0D4B892F04179F7BA57263A8E5883A3FE5C066854822B325A74DFD13"
+  },
+  {
+    "name": "frontend-build-final.log",
+    "bytes": 3386,
+    "sha256": "5D13BAEF7D9D0270775DA4589EB1B9CCF6D41589B4EE67B8F60FA1D115CD79D2"
+  },
+  {
+    "name": "frontend-calendar-boundary-tests.log",
+    "bytes": 350,
+    "sha256": "0D27DABA83561E88EE95C1A50B75F9CC0C0DB6800CB7CDB0EED3D4B548B56A6F"
+  },
+  {
+    "name": "frontend-workflow-retest.log",
+    "bytes": 352,
+    "sha256": "550622B5ECCDC2E896B0F0B7D233EC0E9CF28F39BF828120140DC3357B7BB589"
+  },
+  {
+    "name": "independent-runtime-guards.json",
+    "bytes": 1937,
+    "sha256": "24C8910D53E48F1CB87EA83E86E9B9C62325CEFB8F4E7941EC33A4B0CCBC3536"
+  },
+  {
+    "name": "invalid-range.jpg",
+    "bytes": 103104,
+    "sha256": "54AB819B18DB9D0E9CFF5B88FBCFE8720FA6065FD133EEC47EF040DB197C1492"
+  },
+  {
+    "name": "same-day-final.jpg",
+    "bytes": 67841,
+    "sha256": "5ABC0599014620A09D5CC7B75F152D970903BAA85651B62EB9758E3FB57D6283"
+  }
+]

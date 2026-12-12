@@ -33,6 +33,11 @@ public sealed class CameraSnapshotConfiguration : IEntityTypeConfiguration<Camer
         builder.Property(x => x.StorageFileName).HasMaxLength(80).IsRequired();
         builder.Property(x => x.ByteLength).IsRequired();
         builder.Property(x => x.CreatedAtUtc).IsRequired();
+        builder.Property(x => x.CaptureSource)
+            .HasConversion(
+                value => value == CameraSnapshotCaptureSource.ScreenCapture ? "SCREEN_CAPTURE" : "PROVIDER_CAPTURE",
+                value => value == "SCREEN_CAPTURE" ? CameraSnapshotCaptureSource.ScreenCapture : CameraSnapshotCaptureSource.ProviderCapture)
+            .HasMaxLength(32).HasDefaultValue(CameraSnapshotCaptureSource.ProviderCapture).IsRequired();
         builder.HasIndex(x => new { x.CameraId, x.CreatedAtUtc, x.Id }).HasDatabaseName("IX_CameraSnapshots_Camera_Created");
         builder.HasIndex(x => x.StorageFileName).IsUnique().HasDatabaseName("IX_CameraSnapshots_StorageFileName");
         builder.HasOne<Camera>().WithMany().HasForeignKey(x => x.CameraId).OnDelete(DeleteBehavior.Restrict);

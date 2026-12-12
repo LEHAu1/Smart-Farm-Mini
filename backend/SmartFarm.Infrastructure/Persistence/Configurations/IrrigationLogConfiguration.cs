@@ -42,6 +42,7 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
                 .HasMaxLength(500);
 
             builder.Property(l => l.DurationSeconds);
+            builder.Property(l => l.DeviceReportedCompleted).IsRequired().HasDefaultValue(false);
 
             // Bảo vệ lịch sử tưới
             builder.HasOne<Device>()
@@ -63,6 +64,12 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
                 .IsUnique()
                 .HasFilter("[Status] = 1")
                 .HasDatabaseName("IX_IrrigLogs_OneRunningPerDevice");
+
+            // One logical session per device, including requests awaiting device confirmation.
+            builder.HasIndex(l => l.DeviceId)
+                .IsUnique()
+                .HasFilter("[Status] IN (1, 5, 6)")
+                .HasDatabaseName("IX_IrrigLogs_OneActiveSessionPerDevice");
 
             // CHECK constraints
             builder.ToTable(t =>

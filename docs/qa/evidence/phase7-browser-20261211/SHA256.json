@@ -1,0 +1,77 @@
+[
+  {
+    "name": "alerts-before-resolve.jpg",
+    "bytes": 98910,
+    "sha256": "91DF9FFB31CCB4719A74A9DC190E73C3ADD18E9307E9D8D9951C37BF2DB7D83B"
+  },
+  {
+    "name": "alerts-persisted-later.jpg",
+    "bytes": 108477,
+    "sha256": "DFF6C146BFD7176F2E623AF76788E8F55EE78C633A71D3B45B17A88078AAE524"
+  },
+  {
+    "name": "audited-rule-conflict-integrated.jpg",
+    "bytes": 131347,
+    "sha256": "BF9A7374F248EE7B34CA9FD370E8EF56803BB1F456FEABF8E317739550B48ECC"
+  },
+  {
+    "name": "camera-capture-integrated.jpg",
+    "bytes": 101857,
+    "sha256": "59C20046D2E164471395A1B899E2731CA5E844A8371DC7D645F8FD396A7C5663"
+  },
+  {
+    "name": "camera-preview-integrated.jpg",
+    "bytes": 292,
+    "sha256": "6C1A5ABB8E0696C611E8D80CBACC2B81D71E21560B3CCB3B9D8A9547369F7504"
+  },
+  {
+    "name": "fixture-final-audit.json",
+    "bytes": 2124,
+    "sha256": "853107EBF12988458F4148A8F7B62F3A4E8CB96CE1097E293169690CB08430FF"
+  },
+  {
+    "name": "frontend-build.log",
+    "bytes": 3386,
+    "sha256": "34C2D1A5549A71371BB454E8F0B74511C3A8B3C7CC39BD90EAD7282C5EF57E4E"
+  },
+  {
+    "name": "frontend-typecheck.log",
+    "bytes": 91,
+    "sha256": "8785960448AA98C90AD652E6422AC06B5870CC7FB4E81AB8E7D260E69ADF9895"
+  },
+  {
+    "name": "history-date-broadened.jpg",
+    "bytes": 108982,
+    "sha256": "94409971A7DD706926B9C94CCF0C73C15FB6047D8AD3B1C2A5EC139D4CC16454"
+  },
+  {
+    "name": "history-date-inclusion.jpg",
+    "bytes": 106276,
+    "sha256": "CCBB1554EBE155F5B9A07478A4EBC0DBE58197BB1F8AAF0BBE2ABD53322D98CD"
+  },
+  {
+    "name": "history-populated.jpg",
+    "bytes": 112315,
+    "sha256": "178CD4D003146F18484BA7767C3876D55DB7EEF629635D1DC40611AB537F3650"
+  },
+  {
+    "name": "integrated-backend-tests.log",
+    "bytes": 3051,
+    "sha256": "8BAB0E096885EAB9B684EC1F10DB088FA83BB02EC35C1E466B8846EF12EBC483"
+  },
+  {
+    "name": "integrated-build.log",
+    "bytes": 2840,
+    "sha256": "8F075F27FB64522B8071FA77A42FA1F0BBB6744A8992E06E38A20F78942D9C01"
+  },
+  {
+    "name": "integrated-irrigation-tests.log",
+    "bytes": 358,
+    "sha256": "0B4698328C8656F8B2757E597144E9DC9F955454E7E270AEB376141B9B39E22D"
+  },
+  {
+    "name": "unused-rule-deleted-integrated.jpg",
+    "bytes": 100367,
+    "sha256": "C3CC313BBAFB731C1D03BB381576A40DD835D7C597F7FA5A90D7BEDBD44D43C4"
+  }
+]

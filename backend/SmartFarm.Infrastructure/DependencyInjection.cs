@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
+using SmartFarm.Application.DTOs.Irrigation;
 using SmartFarm.Infrastructure.Identity;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.Infrastructure.Persistence.Repositories;
@@ -80,6 +81,13 @@ namespace SmartFarm.Infrastructure
             if (bool.TryParse(commandQueueSection["CommandCreationEnabled"], out var commandCreationEnabled))
                 commandQueueOptions.CommandCreationEnabled = commandCreationEnabled;
             services.AddSingleton(commandQueueOptions);
+            var manualIrrigationOptions = new ManualIrrigationOptions();
+            configuration.GetSection(ManualIrrigationOptions.SectionName).Bind(manualIrrigationOptions);
+            services.AddSingleton(manualIrrigationOptions);
+            var automaticIrrigationOptions = new AutomaticIrrigationOptions();
+            configuration.GetSection(AutomaticIrrigationOptions.SectionName).Bind(automaticIrrigationOptions);
+            services.AddSingleton(automaticIrrigationOptions);
+            services.AddSingleton<IIrrigationSafetyEvaluator, IrrigationSafetyEvaluator>();
             services.AddSingleton<MqttClientService>();
             services.AddSingleton<IMqttPublisher, MqttPublisher>();
             services.AddSingleton<DeviceStatusSynchronization>();
@@ -131,6 +139,9 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IIrrigationLogRepository, IrrigationLogRepository>();
             services.AddScoped<IAlertRepository, AlertRepository>();
             services.AddScoped<IDeviceCommandRepository, DeviceCommandRepository>();
+            services.AddScoped<IManualIrrigationRepository, ManualIrrigationRepository>();
+            services.AddScoped<IAutomaticIrrigationRepository, AutomaticIrrigationRepository>();
+            services.AddSingleton<AutomaticIrrigationRuleCursor>();
             services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
             // ── 5. Services ───────────────────────────────────────────────────
@@ -142,6 +153,8 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IGoogleAuthService, GoogleAuthService>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IManualIrrigationService, ManualIrrigationService>();
+            services.AddScoped<IAutomaticIrrigationEvaluationService, AutomaticIrrigationEvaluationService>();
 
             return services;
         }

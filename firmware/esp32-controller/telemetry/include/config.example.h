@@ -16,6 +16,14 @@ constexpr char MqttPassword[] = "REPLACE_WITH_MQTT_PASSWORD";
 constexpr bool MqttUseTls = true;
 // Telemetry-only mode never subscribes to commands or publishes acknowledgements.
 constexpr bool TelemetryOnly = true;
+// Hardware integration is intentionally inert until the actual board, driver,
+// relay wiring, polarity, and no-pulse boot sequence have been verified.
+#define SMARTFARM_ACTUATOR_ENABLED 0
+#define SMARTFARM_ACTUATOR_BOARD_WIRING_VERIFIED 0
+#define SMARTFARM_ACTUATOR_RELAY_PIN -1
+// 0 = Unknown, 1 = ActiveHigh, 2 = ActiveLow. Keep Unknown until measured.
+#define SMARTFARM_ACTUATOR_RELAY_POLARITY 0
+#define SMARTFARM_ACTUATOR_MAX_RUNTIME_MS 0
 // DigiCert Global Root G2 from the supplied EMQX public-broker example.
 constexpr char MqttRootCa[] = R"PEM(
 -----BEGIN CERTIFICATE-----

@@ -7,6 +7,7 @@ using SmartFarm.Application.DTOs.DeviceCommand;
 using SmartFarm.Domain.Enums;
 using SmartFarm.Infrastructure;
 using SmartFarm.Infrastructure.Mqtt;
+using System.Text.Json;
 
 namespace SmartFarm.UnitTests.Services;
 
@@ -124,5 +125,30 @@ public sealed class MqttTelemetryOnlyTests
                 CancellationToken.None));
 
         Assert.Contains("command dispatch is disabled", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MqttPublisher_CommandPayloadIncludesDatabaseExpiryTimestamp()
+    {
+        var createdAt = new DateTimeOffset(2026, 12, 8, 19, 0, 0, TimeSpan.FromHours(7));
+        var expiresAt = createdAt.AddMinutes(3);
+        var command = new DeviceCommandDto
+        {
+            Id = Guid.Parse("e1fb09ea-22b6-4cbe-adc5-340ba31fac92"),
+            DeviceId = Guid.NewGuid(),
+            CommandCode = "TEST-ONLY",
+            Action = "START_PUMP",
+            Payload = "{}",
+            Status = CommandStatus.Pending,
+            CreatedAtUtc = createdAt,
+            ExpiresAtUtc = expiresAt
+        };
+
+        using var document = JsonDocument.Parse(MqttPublisher.CreateCommandPayload(command));
+        var root = document.RootElement;
+
+        Assert.Equal(command.Id, root.GetProperty("commandId").GetGuid());
+        Assert.Equal(createdAt.ToUniversalTime(), root.GetProperty("createdAtUtc").GetDateTimeOffset());
+        Assert.Equal(expiresAt.ToUniversalTime(), root.GetProperty("expiresAtUtc").GetDateTimeOffset());
     }
 }

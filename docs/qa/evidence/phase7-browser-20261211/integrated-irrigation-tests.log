@@ -1,0 +1,13 @@
+
+> smartfarm-web@0.1.0 test
+> vitest run src/pages/Irrigation/Irrigation.test.tsx
+
+
+ RUN  v5.1.0 C:/Users/Lenovo/.codex/worktrees/phase7-browser-acceptance/Smart-Farm-Mini/frontend/smartfarm-web
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  08:40:31
+   Duration  6.95s (environment 69%, import 22%, tests 6%, transform 3%)
+

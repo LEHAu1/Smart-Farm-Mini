@@ -30,3 +30,8 @@ public interface ICameraSnapshotStore
 
 public sealed class CameraProviderException(string message) : Exception(message);
 public sealed class CameraStorageException(string message) : Exception(message);
+public sealed class CameraImageRejectedException(string code, string message, int statusCode) : Exception(message)
+{
+    public string Code { get; } = code;
+    public int StatusCode { get; } = statusCode;
+}

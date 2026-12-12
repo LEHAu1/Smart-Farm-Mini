@@ -7,12 +7,13 @@ using namespace smartfarm::commands;
 
 int main() {
   constexpr char validPayload[] =
-      R"({"commandId":"e1fb09ea-22b6-4cbe-adc5-340ba31fac92","commandCode":"CMD-1","action":"START_PUMP","payload":{"createdAtUtc":"untrusted nested value"},"createdAtUtc":"2026-11-25T00:00:00+00:00"})";
+      R"({"commandId":"e1fb09ea-22b6-4cbe-adc5-340ba31fac92","commandCode":"CMD-1","action":"START_PUMP","payload":{"createdAtUtc":"untrusted nested value"},"createdAtUtc":"2026-11-25T00:00:00+00:00","expiresAtUtc":"2026-11-25T00:10:00+00:00"})";
   CommandRequest command{};
   assert(JsonReader(validPayload).parseCommand(command));
   assert(std::strcmp(command.commandId, "e1fb09ea-22b6-4cbe-adc5-340ba31fac92") == 0);
   assert(std::strcmp(command.action, "START_PUMP") == 0);
   assert(command.createdAtEpoch == 1795564800);
+  assert(command.expiresAtEpoch == command.createdAtEpoch + DefaultCommandMaxAgeSeconds);
   assert(isSupportedAction("pump_on"));
   assert(!isSupportedAction("OPEN_VALVE"));
 
@@ -20,6 +21,13 @@ int main() {
   constexpr char noTimestamp[] =
       R"({"commandId":"e1fb09ea-22b6-4cbe-adc5-340ba31fac92","action":"STOP_PUMP"})";
   assert(!JsonReader(noTimestamp).parseCommand(missingExpiry));
+
+  constexpr char reversedExpiry[] =
+      R"({"commandId":"e1fb09ea-22b6-4cbe-adc5-340ba31fac92","action":"START_PUMP","createdAtUtc":"2026-11-25T00:00:00Z","expiresAtUtc":"2026-11-24T23:59:59Z"})";
+  assert(!JsonReader(reversedExpiry).parseCommand(missingExpiry));
+  constexpr char missingExpiryField[] =
+      R"({"commandId":"e1fb09ea-22b6-4cbe-adc5-340ba31fac92","action":"STOP_PUMP","createdAtUtc":"2026-11-25T00:00:00Z"})";
+  assert(!JsonReader(missingExpiryField).parseCommand(missingExpiry));
 
   int64_t epoch = 0;
   assert(parseUtcTimestamp("2026-01-01T00:00:00.123Z", epoch));
@@ -43,5 +51,18 @@ int main() {
   assert(ledger.find(command.commandId, 1999, duplicate));
   assert(std::strcmp(duplicate.status, "Failed") == 0);
   assert(!ledger.find(command.commandId, 2000, duplicate));
+
+  CommandClaimLedger claims{};
+  assert(claims.claim(command.commandId, 2000, 1000));
+  assert(claims.isClaimed(command.commandId));
+  assert(claims.isClaimed(command.commandId, 1999));
+  assert(!claims.isClaimed(command.commandId, 2000));
+  assert(!claims.claim(command.commandId, 2000, 1000));
+  assert(claims.claim(command.commandId, 3000, 2000));
+  assert(!claims.claim("not-a-command-id", 2000, 1000));
+  assert(claims.recordStopIntent(2500));
+  assert(claims.lastStopIntentEpoch == 2500);
+  assert(claims.recordStopIntent(0));
+  assert(claims.stopOccurredWithoutTrustedUtc);
   return 0;
 }

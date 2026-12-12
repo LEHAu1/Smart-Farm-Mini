@@ -1,5 +1,27 @@
 # Smart Farm Mini — Backlog hiện tại
 
+## Phase 5 final acceptance — 08/12/2026
+
+- [x] Screen Capture upload software implementation, owner-scoped HTTP checks, JPEG validation/cleanup and automated regressions.
+- [x] Disposable migration clone rehearsal through migration 12; no live database changes.
+- [x] Isolated HTTP E2E for valid/invalid/oversized/unauthorized/cross-owner/disabled-camera paths.
+- [ ] Browser MCP acceptance: native picker, live preview, manual capture, gallery/reload persistence and track cleanup remain unverified. Current attempt blocked by bridge timeouts; an earlier attempt from 5292 failed CORS, then correct origin 5173 was tried.
+- [ ] Independent QA execution of migration 8→12 clone/DBCC remains blocked; source review is complete.
+- [ ] Render updated academic DOCX and regenerate its PDF with Word/LibreOffice; DOCX text is updated but page layout is unverified. Fill school/student placeholders from official details. Current Phase 5 acceptance report PDF and presentation PDF are refreshed.
+- [ ] Obtain separate approval before any migration on SmartFarmMiniDb.
+- [ ] Physical ESP32-CAM remains deferred; no flash/boot/snapshot evidence. Soil calibration still requires measured dry/wet samples.
+- ACTUATOR_CONTROL: **NO-GO**. MQTT command/dispatch/ACK remain disabled.
+
+---
+
+
+## Cập nhật camera demo — Phase 5 final status (08/12/2026)
+
+- Screen Capture HTTP E2E PASS trên runtime disposable: upload, gallery/image retrieval, owner isolation, validation và cleanup sau lỗi DB. Browser native picker/preview/capture UI/gallery reload/track cleanup vẫn **BLOCKED** do Browser MCP timeout.
+- Migration #8–#12 rehearsal **PASS** trên restored disposable clone; independent LocalDB/DBCC rerun **BLOCKED**; không áp dụng migration lên `SmartFarmMiniDb`.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không flash, không boot/stream evidence. Soil calibration vẫn cần mẫu ADC đất khô/ẩm thật.
+- ACTUATOR_CONTROL: **NO-GO**; command creation/dispatch/ACK vẫn disabled.
+
 **Cập nhật:** 05/12/2026
 **Nhánh làm việc:** `feature/camera-monitoring`
 **Baseline:** `develop` tại `f746c060fb6959928c0d2f09130ff94d5ac16d57` (PR #63 đã merge).
@@ -128,3 +150,47 @@ ACTUATOR_CONTROL remains **NO-GO**. Soil calibration endpoints and telemetry E2E
 - [ ] Resolve remote push approval block through the authorized approval path; do not bypass it.
 
 Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.
+
+## Deadline delivery backlog — checkpoint 07/12/2026 evening
+
+### P0 — trước feature freeze
+- [ ] Khôi phục Browser MCP bridge; kiểm thử camera/manual page và ghi screenshot/evidence không chứa token.
+- [ ] Hoàn thiện academic report từ `docs/project-report-draft.md`; đối chiếu từng claim với `.ai/PROGRESS.md` và reports, phân biệt simulation với phần cứng.
+- [ ] Chuẩn bị presentation outline, demo walkthrough, screenshot checklist và evidence matrix.
+- [ ] Publish camera/integration PR khi external Git approval được cấp qua luồng hỗ trợ; không bypass.
+
+### P1 — software/hardware nếu đủ thời gian và phê duyệt
+- [ ] Automatic irrigation: owner-scoped rule CRUD, persisted decision history, worker orchestration và UI explainability; giữ dry-run/default-off đến khi safety QA xong.
+- [ ] Camera physical acceptance trên ESP32-CAM chỉ sau phê duyệt flash, xác minh model/camera, token và mạng LAN cô lập.
+- [ ] Soil calibration bằng mẫu ADC khô/ẩm thực tế; không tự đặt calibration.
+- [ ] Edge safety/manual actuator bench acceptance trên simulator hoặc tải an toàn và phê duyệt riêng. Hiện không cho phép bật command creation/dispatch.
+
+### Trạng thái không thay đổi
+- Monitoring runtime theo Sprint 4: PASS theo evidence trước đó.
+- Camera software runtime: PASS giới hạn với synthetic provider; physical camera NOT VERIFIED.
+- Manual irrigation: workflow phần mềm fail-closed đã test; thiết bị/actuator physical NOT VERIFIED.
+- Automatic irrigation: dry-run evaluator; chưa hoàn tất toàn bộ feature.
+- ACTUATOR_CONTROL: NO-GO.
+# Deadline delivery — updated 07/12/2026
+
+## Done in local integration
+- [x] Automatic rule CRUD, bounded dry-run worker, evaluation history/API/UI.
+- [x] Manual-session priority, rule-batch round-robin, bounded ended-session aggregation, HTTP 409 concurrency conflict.
+- [x] Independent targeted QA and disposable LocalDB/API runtime checks; command table remains empty.
+- [x] Academic draft/checklist and hardware operator guide refreshed.
+
+## P0 before submission
+- [ ] Complete authenticated Browser MCP acceptance using an operator-known test account; login/register render, form validation and protected-route redirect are already verified.
+- [ ] Finish academic report, presentation, screenshots and evidence matrix; fill school/student placeholders from operator-provided facts.
+- [ ] Review final source/docs and produce local code-freeze commit before 10/12.
+
+## P1 / physical work (only when ready and separately approved)
+- [ ] Soil calibration: collect 30+ dry and 30+ controlled moist-soil ADC samples; do not fabricate endpoints.
+- [ ] ESP32-CAM: flash and LAN/auth/JPEG/MJPEG check only after explicit approval.
+- [ ] Edge actuator safety: firmware currently has no relay/pump output; retain command creation/dispatch disabled and ACTUATOR_CONTROL NO-GO.
+
+## Delivery constraints
+- [ ] Remote push/PR only through an authorized approval path. Previous push was rejected; do not retry or bypass.
+- [ ] No live database changes, MQTT command publication, firmware flash, or pump/relay operation in the current checkpoint.
+
+---

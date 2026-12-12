@@ -1,0 +1,15 @@
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.Infrastructure\SmartFarm.Infrastructure.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc [C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj]
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.Infrastructure\SmartFarm.Infrastructure.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc
+
+Build succeeded.
+
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.Infrastructure\SmartFarm.Infrastructure.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc [C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj]
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc
+C:\Users\Lenovo\.codex\worktrees\phase7-browser-acceptance\Smart-Farm-Mini\backend\SmartFarm.Infrastructure\SmartFarm.Infrastructure.csproj : warning NU1902: Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc
+    4 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:16.68

@@ -17,7 +17,7 @@ public sealed record CameraDto(
 
 public sealed record CameraProviderDto(string ProviderKey, string DisplayName, string ProviderType, bool SupportsSnapshot, bool SupportsStream);
 
-public sealed record CameraSnapshotDto(Guid Id, Guid CameraId, long ByteLength, DateTimeOffset CreatedAtUtc);
+public sealed record CameraSnapshotDto(Guid Id, Guid CameraId, long ByteLength, DateTimeOffset CreatedAtUtc, string CaptureSource);
 
 public sealed record CameraStatusDto(Guid CameraId, string ConnectionStatus, DateTimeOffset? LastSuccessfulContactUtc, DateTimeOffset CheckedAtUtc);
 

@@ -20,6 +20,12 @@ namespace SmartFarm.Domain.Entities
         // Nội dung bổ sung nếu cần
         public string? Payload { get; private set; }
 
+        /// <summary>Optional request key used to make manual irrigation retries idempotent.</summary>
+        public string? IdempotencyKey { get; private set; }
+
+        /// <summary>Links a manual command to its irrigation session without implying physical execution.</summary>
+        public Guid? IrrigationLogId { get; private set; }
+
         // Trạng thái thực hiện lệnh
         public CommandStatus Status { get; private set; }
 
@@ -49,7 +55,9 @@ namespace SmartFarm.Domain.Entities
             string action,
             DateTimeOffset createdAtUtc,
             string? payload = null,
-            DateTimeOffset expiresAtUtc = default)
+            DateTimeOffset expiresAtUtc = default,
+            string? idempotencyKey = null,
+            Guid? irrigationLogId = null)
         {
             if (deviceId == Guid.Empty)
                 throw new ArgumentException(
@@ -62,6 +70,13 @@ namespace SmartFarm.Domain.Entities
             if (string.IsNullOrWhiteSpace(action))
                 throw new ArgumentException(
                     "Command action cannot be empty.", nameof(action));
+
+            if (irrigationLogId == Guid.Empty)
+                throw new ArgumentException("Irrigation log ID cannot be empty.", nameof(irrigationLogId));
+
+            if (idempotencyKey is not null &&
+                (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 64))
+                throw new ArgumentException("Idempotency key must contain 1 to 64 characters.", nameof(idempotencyKey));
 
             ValidateUtc(createdAtUtc, nameof(createdAtUtc));
             var expiry = expiresAtUtc == default
@@ -76,6 +91,8 @@ namespace SmartFarm.Domain.Entities
             CommandCode = commandCode.Trim().ToUpperInvariant();
             Action = action.Trim().ToUpperInvariant();
             Payload = NormalizePayload(payload);
+            IdempotencyKey = idempotencyKey?.Trim();
+            IrrigationLogId = irrigationLogId;
 
             Status = CommandStatus.Pending;
             CreatedAtUtc = createdAtUtc;
