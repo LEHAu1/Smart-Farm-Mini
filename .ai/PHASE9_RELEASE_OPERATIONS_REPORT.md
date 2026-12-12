@@ -45,3 +45,15 @@ The Phase 9 proxy additionally rejects bodies above 6 MiB, caps at 64 active HTT
 | Public tunnel/DNS | BLOCKED pending gates and approval | No activation authorization is exercised by this preparation work. |
 
 See `.ai/PHASE8_FINAL_ACCEPTANCE_REPORT.md`, `.ai/PHASE8_DEPLOYMENT_RUNBOOK.md`, and `.ai/PHASE8_INDEPENDENT_QA_REPORT.md` for the inherited evidence and limitations.
+
+## Final Release B runtime completion — 2026-12-12
+
+This update supersedes the earlier pending statements above only for the local Release B rehearsal. It does not change public deployment status.
+
+- Immutable Release B built from `10d685c6acc1e76dee8dc923fa8c0c608bff27f4` started on loopback using the pinned .NET 10.0.405 SDK and 10.0.16 runtime. Independent QA verified process identity, listener ownership and all 117 artifact hashes.
+- Health confirmed the exact dedicated Phase 9 demo database Ready; MQTT, telemetry subscription, registration, AI image/chat, command creation/dispatch, ACK, alert engine and aggregation remained disabled. The health field `mode=Bootstrap` reflects the current code's MQTT-disabled label; the process itself was launched under Production environment by the guarded script.
+- Browser MCP performed fresh password login, Dashboard/reload, sensor history, command view-only and camera/Irrigation checks. Evidence and limitations are in `.ai/PHASE9_FINAL_RELEASE_REPORT.md`.
+- A second guarded start completed Browser logout and verified that an unauthenticated `/dashboard` request redirects to `/login`; the release was then stopped by its own Stop script. One earlier logout attempt occurred after shutdown and correctly received connection refused; the check was repeated with the owned runtime online.
+- Direct proxy checks confirmed private readiness, Swagger and OpenAPI routes return 404. Proxy test 1/1 passed after the exact OpenAPI path correction; PowerShell 5.1 parses Start, Stop and seed scripts. The current WebAPI vulnerability query found no vulnerable packages. Gitleaks scanned the Phase 9 commit range with no findings.
+- Independent QA confirmed exact database identity, 13 migration records, expected seeded counts, no command/Plant Doctor history and clean `DBCC CHECKDB`. Shutdown used the guarded Stop script and left no listener on ports 5290/5291.
+- This does not verify actual MQTT/physical telemetry, camera capture, Plant Doctor inference in the application, GitHub Actions, Cloudflare, external HTTPS/SignalR, database restore rollback, or public abuse protection. Public exposure remains **NO-GO**; Release A remains **NO-GO**; local synthetic Release B is **CONDITIONAL GO** only.
