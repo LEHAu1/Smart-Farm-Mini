@@ -38,7 +38,15 @@ const applicationOrigin = resolveApplicationOrigin();
 const publicHttpsOrigin = applicationOrigin.startsWith('https://');
 const websocketOrigin = new URL(applicationOrigin);
 websocketOrigin.protocol = websocketOrigin.protocol === 'https:' ? 'wss:' : 'ws:';
-const contentSecurityPolicy = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${websocketOrigin.origin}; frame-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests`;
+// These hashes authorize only the static inline scripts used by the sandboxed
+// decorative srcdoc scene. Keep the main app free of unsafe-inline/eval and GSI.
+const sceneInlineScriptHashes = [
+  "'sha256-riitXBKGtl5y5ccA7GF6ccqJuwEVP5tm8j0ff/fbw9U='",
+  "'sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE='",
+  "'sha256-OSBXF+BoTHodQOT2rLWwGkoDHMk1CYxMnuylH/SPWiA='",
+  "'sha256-Oi1Aoc2dTI+k4YIl8vlwy9EoJDu0aWu68u4BU3jlMbQ='",
+].join(' ');
+const contentSecurityPolicy = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' ${sceneInlineScriptHashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${websocketOrigin.origin}; frame-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests`;
 
 const mime = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
