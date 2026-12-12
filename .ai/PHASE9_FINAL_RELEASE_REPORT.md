@@ -15,7 +15,7 @@
 | Cổng nghiệm thu | Kết quả | Bằng chứng/phạm vi |
 |---|---|---|
 | Source readiness | **PASS cục bộ** | Nhánh Phase 9 có 4 commit sau Phase 8; working tree không có thay đổi tracked trước commit tài liệu này. Commit security `81cfde6` là tổ tiên của HEAD. |
-| SDK/runtime | **PASS** | SDK `10.0.405` tại `D:\Tools\SmartFarmDotNet10_1016\dotnet.exe`; runtime trong tiến trình Backend đã nạp từ `D:\Tools\SmartFarmDotNet10_1016\shared\Microsoft.NETCore.App\10.0.16`. ASP.NET Core và .NET runtime 10.0.16 có mặt trong cài đặt cô lập. |
+| SDK/runtime | **PASS** | SDK `10.0.405` tại `D:\Tools\SmartFarmDotNet10_1016\dotnet.exe`; chữ ký Authenticode hợp lệ, signer Microsoft Corporation (.NET). Runtime trong tiến trình Backend đã nạp từ `D:\Tools\SmartFarmDotNet10_1016\shared\Microsoft.NETCore.App\10.0.16`. ASP.NET Core và .NET runtime 10.0.16 có mặt trong cài đặt cô lập. |
 | Dependency advisory | **PASS trong lần kiểm tra hiện tại** | `dotnet list backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj package --vulnerable --include-transitive`: không có package dễ tổn thương theo các nguồn NuGet đã truy vấn. Không thay package trong bước đóng sổ này. |
 | Secret scan | **PASS cho publication range đã kiểm tra** | Gitleaks quét 4 commit từ Phase 8 HEAD `3e8461e…` đến mã nguồn `10d685c…`: không phát hiện leak. Báo cáo và ảnh nghiệm thu được quét riêng trước khi commit. |
 | AI visual observation | **NOT VERIFIED đủ điều kiện** | Có một lần inference thật trên Qwen3-VL 2B Q4: client 17.753 s; Ollama 17.103 s (load 12.547 s); sau chạy GPU đo 3,189 MiB/6 GiB. Ảnh có hash khác manifest và không có đánh giá chấm độc lập; đây không phải holdout hoặc nghiệm thu độ chính xác. |
