@@ -4,14 +4,12 @@ import { Transform } from 'node:stream';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { proxyLimits } from './proxy-limits.mjs';
 
 const host = process.env.PHASE8_PROXY_HOST ?? '127.0.0.1';
 const port = Number(process.env.PHASE8_PROXY_PORT ?? '5288');
 const backendPort = Number(process.env.PHASE8_BACKEND_PORT ?? '5287');
 const root = path.resolve(process.env.PHASE8_FRONTEND_DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/smartfarm-web/dist'));
-const maxRequestBytes = 6 * 1024 * 1024;
-const maxConcurrentRequests = 64;
-const maxSignalRConnections = 32;
 const trustCloudflareClientIp = process.env.PHASE9_TRUST_CLOUDFLARE_CLIENT_IP === 'true';
 let activeRequests = 0;
 let activeSignalRConnections = 0;
@@ -21,6 +19,26 @@ if (host !== '127.0.0.1' || !Number.isInteger(port) || port < 1024 || port > 655
   throw new Error('Phase 8 local proxy requires loopback binding and distinct valid ports.');
 }
 if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error('Production frontend index was not found.');
+
+function resolveApplicationOrigin() {
+  const configured = process.env.PHASE10_PUBLIC_ORIGIN;
+  if (trustCloudflareClientIp && !configured) {
+    throw new Error('Trusted tunnel mode requires an explicit HTTPS PHASE10_PUBLIC_ORIGIN.');
+  }
+  const value = configured ?? `http://${host}:${port}`;
+  let parsed;
+  try { parsed = new URL(value); } catch { throw new Error('Configured application origin is invalid.'); }
+  if (parsed.origin !== value || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash ||
+      (trustCloudflareClientIp ? parsed.protocol !== 'https:' : !['http:', 'https:'].includes(parsed.protocol))) {
+    throw new Error('Application origin must be a canonical origin; trusted tunnel mode requires HTTPS.');
+  }
+  return parsed.origin;
+}
+const applicationOrigin = resolveApplicationOrigin();
+const publicHttpsOrigin = applicationOrigin.startsWith('https://');
+const websocketOrigin = new URL(applicationOrigin);
+websocketOrigin.protocol = websocketOrigin.protocol === 'https:' ? 'wss:' : 'ws:';
+const contentSecurityPolicy = `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${websocketOrigin.origin}; frame-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests`;
 
 const mime = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
@@ -38,10 +56,11 @@ function securityHeaders(res, isHtml = false) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cache-Control', 'no-store');
+  if (publicHttpsOrigin) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   if (isHtml) {
-    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: https://accounts.google.com; frame-src 'self' https://accounts.google.com; worker-src 'self' blob:; upgrade-insecure-requests");
+    res.setHeader('Content-Security-Policy', contentSecurityPolicy);
   }
 }
 
@@ -66,12 +85,12 @@ function proxyApi(req, res) {
   const upstreamHeaders = safeUpstreamHeaders(req.headers, `127.0.0.1:${backendPort}`, req.socket.remoteAddress);
   if (upstreamHeaders === null) { securityHeaders(res); res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Trusted client address is missing or invalid.'); return; }
   const declaredLength = req.headers['content-length'] === undefined ? null : Number(req.headers['content-length']);
-  if ((declaredLength !== null && (!Number.isSafeInteger(declaredLength) || declaredLength < 0 || declaredLength > maxRequestBytes))) {
+  if ((declaredLength !== null && (!Number.isSafeInteger(declaredLength) || declaredLength < 0 || declaredLength > proxyLimits.maxRequestBytes))) {
     securityHeaders(res); res.writeHead(413, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Request body too large.'); return;
   }
   const upstream = http.request({
     hostname: '127.0.0.1', port: backendPort, method: req.method, path: req.url,
-    headers: upstreamHeaders, timeout: 245_000,
+    headers: upstreamHeaders, timeout: proxyLimits.upstreamTimeout,
   }, (upstreamRes) => {
     securityHeaders(res);
     res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
@@ -87,7 +106,7 @@ function proxyApi(req, res) {
   const bodyLimit = new Transform({
     transform(chunk, encoding, callback) {
       received += chunk.length;
-      if (received > maxRequestBytes) { exceeded = true; callback(new Error('Request body exceeds the local demo limit.')); return; }
+      if (received > proxyLimits.maxRequestBytes) { exceeded = true; callback(new Error('Request body exceeds the local demo limit.')); return; }
       callback(null, chunk);
     },
   });
@@ -116,8 +135,8 @@ function serveFile(req, res, pathname) {
   fs.createReadStream(candidate).on('error', () => { if (!res.headersSent) res.writeHead(404); res.end(); }).pipe(res);
 }
 
-const server = http.createServer((req, res) => {
-  if (activeRequests >= maxConcurrentRequests) {
+const server = http.createServer({ maxHeaderSize: proxyLimits.maxHeaderSize }, (req, res) => {
+  if (activeRequests >= proxyLimits.maxConcurrentRequests) {
     securityHeaders(res); res.writeHead(503, { 'Retry-After': '2', 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Local demo is busy.'); return;
   }
   activeRequests++;
@@ -143,7 +162,7 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, client, head) => {
   const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
   if (!pathname.startsWith('/hubs/')) { client.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); client.destroy(); return; }
-  if (activeSignalRConnections >= maxSignalRConnections) { client.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 2\r\n\r\n'); client.destroy(); return; }
+  if (activeSignalRConnections >= proxyLimits.maxSignalRConnections) { client.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 2\r\n\r\n'); client.destroy(); return; }
   activeSignalRConnections++;
   let released = false;
   const release = () => { if (!released) { activeSignalRConnections--; released = true; } };
@@ -166,9 +185,11 @@ server.on('upgrade', (req, client, head) => {
   client.on('error', () => upstream.destroy());
 });
 
-server.requestTimeout = 245_000;
-server.headersTimeout = 15_000;
-server.keepAliveTimeout = 5_000;
+server.maxConnections = proxyLimits.maxConnections;
+server.requestTimeout = proxyLimits.requestTimeout;
+server.headersTimeout = proxyLimits.headersTimeout;
+server.keepAliveTimeout = proxyLimits.keepAliveTimeout;
+server.timeout = proxyLimits.socketTimeout;
 server.maxRequestsPerSocket = 1000;
 server.listen(port, host, () => process.stdout.write(`Phase 8 local proxy ready at http://${host}:${port}\n`));
 process.on('SIGINT', () => server.close(() => process.exit(0)));

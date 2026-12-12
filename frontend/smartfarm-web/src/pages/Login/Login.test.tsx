@@ -83,6 +83,14 @@ function renderLoginInAppAuthTree() {
 }
 
 describe('Login acceptance criteria', () => {
+  it('keeps password authentication available without loading unconfigured Google sign-in', () => {
+    renderLogin();
+    expect(screen.queryByRole('button', { name: /Google/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeTruthy();
+    expect(screen.getByLabelText('Email')).toBeTruthy();
+    expect(screen.getByLabelText('Mật khẩu', { exact: true })).toBeTruthy();
+  });
+
   it('shows required errors and focuses the first invalid input', async () => {
     const user = renderLogin()
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }))

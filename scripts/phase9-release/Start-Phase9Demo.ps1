@@ -7,6 +7,7 @@ param(
     [ValidatePattern('^SmartFarmMini_Phase9_Demo_[0-9A-Fa-f]{8}$')]
     [string]$DatabaseName,
     [switch]$TrustCloudflareClientIp,
+    [string]$PublicOrigin,
     [ValidateSet('B')]
     [string]$ReleaseMode = 'B'
 )
@@ -105,6 +106,16 @@ function Stop-RecordedProcess($Entry, [string]$Reason) {
 }
 
 if ($ReleaseMode -ne 'B') { throw 'Release A is disabled: real-image grounding has not passed independent acceptance.' }
+if ($DatabaseName -ine 'SmartFarmMini_Phase9_Demo_9C4F18A2') { throw 'This Phase 10 Release B launcher is pinned to the sanitized, restored demo clone only.' }
+if ($TrustCloudflareClientIp -and [string]::IsNullOrWhiteSpace($PublicOrigin)) { throw 'Trusted Cloudflare mode requires the exact approved public HTTPS origin.' }
+if (-not $TrustCloudflareClientIp -and -not [string]::IsNullOrWhiteSpace($PublicOrigin)) { throw 'PublicOrigin is accepted only when trusted Cloudflare mode is explicitly enabled.' }
+if ($TrustCloudflareClientIp) {
+    $parsedPublicOrigin = $null
+    if (-not [Uri]::TryCreate($PublicOrigin,[UriKind]::Absolute,[ref]$parsedPublicOrigin) -or
+        $parsedPublicOrigin.Scheme -ne 'https' -or $parsedPublicOrigin.AbsoluteUri.TrimEnd('/') -ne $PublicOrigin.TrimEnd('/') -or
+        $parsedPublicOrigin.UserInfo -or $parsedPublicOrigin.Query -or $parsedPublicOrigin.Fragment -or
+        $parsedPublicOrigin.AbsolutePath -ne '/') { throw 'PublicOrigin must be one canonical HTTPS origin without credentials, path or query.' }
+}
 if ([string]::IsNullOrWhiteSpace($jwtSecret) -or $jwtSecret.Length -lt 64) { throw 'Set a strong SMARTFARM_PHASE9_JWT_SECRET in the user environment; its value is never displayed.' }
 if (-not (Test-Path -LiteralPath $dotnet)) { throw 'Pinned SDK executable is missing.' }
 if ((& $dotnet --version).Trim() -ne '10.0.405') { throw 'Pinned SDK version mismatch.' }
@@ -161,12 +172,16 @@ try {
     $connection = "Server=$sqlServer;Database=$DatabaseName;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
     $envVars = @{
       DOTNET_ROOT=$tools; PATH="$tools;$env:PATH"; ASPNETCORE_ENVIRONMENT='Production'; ASPNETCORE_URLS="http://127.0.0.1:$backendPort";
-      Cors__AllowedOrigins__0="http://127.0.0.1:$proxyPort"; ConnectionStrings__DefaultConnection=$connection; JwtSettings__SecretKey=$jwtSecret;
+      Cors__AllowedOrigins__0=$(if ($TrustCloudflareClientIp) { $PublicOrigin.TrimEnd('/') } else { "http://127.0.0.1:$proxyPort" }); ConnectionStrings__DefaultConnection=$connection; JwtSettings__SecretKey=$jwtSecret;
       Authentication__RegistrationEnabled='false';
       Mqtt__Enabled='false'; Mqtt__CommandDispatchEnabled='false'; Mqtt__AcknowledgementTopicFilter=''; Mqtt__TelemetryTopicFilter='';
       CommandQueue__CommandCreationEnabled='false'; ManualIrrigation__Enabled='false'; AutomaticIrrigation__EvaluationEnabled='false'; AutomaticIrrigation__DryRun='true';
-      PlantDoctor__Release__EnableImageAssessment='false'; PlantDoctor__Release__EnableChat='false';
-      CameraMonitoring__EnableTestProvider='false'; CameraMonitoring__SnapshotStoragePath=(Join-Path $dataRoot 'snapshots'); CameraMonitoring__MaxImageBytes='5242880'; CameraMonitoring__MaxStorageBytes='536870912';
+      PlantDoctor__Release__EnableImageAssessment='false'; PlantDoctor__Release__EnableChat='false'; DemoRetention__Enabled='true';
+      DemoRetention__InitialDelayMinutes='5'; DemoRetention__IntervalMinutes='360'; DemoRetention__BatchSize='250';
+      DemoRetention__SensorReadingsDays='30'; DemoRetention__AlertsDays='90'; DemoRetention__RefreshTokensDays='7';
+      DemoRetention__SystemLogsDays='14'; DemoRetention__IrrigationHistoryDays='90'; DemoRetention__PlantDoctorHistoryDays='30';
+      BoundedFileLogging__Enabled='true'; BoundedFileLogging__Path=(Join-Path $logDir 'backend.log');
+      CameraMonitoring__Enabled='false'; CameraMonitoring__EnableTestProvider='false'; CameraMonitoring__SnapshotStoragePath=(Join-Path $dataRoot 'snapshots'); CameraMonitoring__MaxImageBytes='5242880'; CameraMonitoring__MaxStorageBytes='536870912';
       Logging__LogLevel__Default='Warning'; Logging__LogLevel__Microsoft='Warning'
     }
     $prior=@{}; foreach($key in $envVars.Keys){$prior[$key]=[Environment]::GetEnvironmentVariable($key,'Process');[Environment]::SetEnvironmentVariable($key,[string]$envVars[$key],'Process')}
@@ -179,7 +194,7 @@ try {
       $ready=$false
       for($i=0;$i -lt 45;$i++){Start-Sleep -Seconds 1;try{$h=Invoke-RestMethod -Uri "http://127.0.0.1:$backendPort/health/ready" -TimeoutSec 2;if($h.databaseName -ne $DatabaseName -or $h.database -ne 'Ready' -or $h.commandCreationEnabled -ne $false -or $h.commandDispatchEnabled -ne $false -or $h.acknowledgementSubscriptionEnabled -ne $false -or $h.mqttBroker -ne 'Disabled' -or $h.registrationEnabled -ne $false -or $h.plantDoctorImageAssessmentEnabled -ne $false -or $h.plantDoctorChatEnabled -ne $false){throw 'Readiness identity, Release B, registration or control guard mismatch.'};$ready=$true;break}catch{if($backend.HasExited){break}}}
       if(-not $ready){throw 'Backend readiness failed; state retained for identity-based recovery.'}
-      $proxyEnv=@{PHASE8_PROXY_HOST='127.0.0.1';PHASE8_PROXY_PORT=[string]$proxyPort;PHASE8_BACKEND_PORT=[string]$backendPort;PHASE8_FRONTEND_DIST=$frontendDist;PHASE9_TRUST_CLOUDFLARE_CLIENT_IP=([string][bool]$TrustCloudflareClientIp).ToLowerInvariant()}
+      $proxyEnv=@{PHASE8_PROXY_HOST='127.0.0.1';PHASE8_PROXY_PORT=[string]$proxyPort;PHASE8_BACKEND_PORT=[string]$backendPort;PHASE8_FRONTEND_DIST=$frontendDist;PHASE9_TRUST_CLOUDFLARE_CLIENT_IP=([string][bool]$TrustCloudflareClientIp).ToLowerInvariant();PHASE10_PUBLIC_ORIGIN=$(if ($TrustCloudflareClientIp) {$PublicOrigin.TrimEnd('/')} else {"http://127.0.0.1:$proxyPort"})}
       foreach($key in $proxyEnv.Keys){$prior[$key]=[Environment]::GetEnvironmentVariable($key,'Process');[Environment]::SetEnvironmentVariable($key,[string]$proxyEnv[$key],'Process')}
       $proxy=Start-Process -FilePath $node -ArgumentList ('"'+$proxyScript+'"') -WorkingDirectory $releaseRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDir 'proxy.stdout.log') -RedirectStandardError (Join-Path $logDir 'proxy.stderr.log')
       $state.proxy=Get-StartedIdentity $proxy $node $proxyScript

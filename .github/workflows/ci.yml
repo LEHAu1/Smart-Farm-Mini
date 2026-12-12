@@ -72,9 +72,13 @@ jobs:
           VITE_API_BASE_URL: /
           VITE_E2E_MODE: 'true'
           VITE_CONTROL_DISABLED: 'true'
+          VITE_DEMO_MODE: 'true'
           VITE_PLANT_DOCTOR_ENABLED: 'false'
           VITE_PUBLIC_REGISTRATION_ENABLED: 'false'
+          VITE_GOOGLE_AUTH_ENABLED: 'false'
         run: npm run build
+      - name: Test Release B proxy resource and privacy guards
+        run: node --test ../../scripts/phase8-local-demo/proxy.test.mjs
       - name: Stage frontend release artifact
         run: |
           mkdir -p release-artifact/frontend
@@ -121,7 +125,34 @@ jobs:
       - name: Restore
         run: dotnet restore Smart_Farm_Mini.slnx -warnaserror:NU1901,NU1902,NU1903,NU1904
       - name: Audit Backend dependencies
-        run: dotnet list backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj package --vulnerable --include-transitive
+        shell: bash
+        run: |
+          audit_file="$RUNNER_TEMP/backend-vulnerability-audit.json"
+          dotnet list backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj package \
+            --vulnerable --include-transitive --format json --output-version 1 > "$audit_file"
+          python - "$audit_file" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          data = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+          findings = []
+          def walk(value, path=''):
+              if isinstance(value, dict):
+                  for key, child in value.items():
+                      child_path = f'{path}.{key}' if path else key
+                      if key.lower() in {'vulnerability', 'vulnerabilities'} and child:
+                          findings.append(child_path)
+                      walk(child, child_path)
+              elif isinstance(value, list):
+                  for child in value:
+                      walk(child, path)
+          walk(data)
+          if findings:
+              raise SystemExit('Backend dependency audit found vulnerable packages; see the sanitized dotnet audit output in the job log.')
+          if not isinstance(data.get('projects'), list) or not data['projects']:
+              raise SystemExit('Backend dependency audit returned no project data; refusing an empty green result.')
+          print('Backend dependency audit: no vulnerability findings.')
+          PY
       - name: Build
         run: dotnet build Smart_Farm_Mini.slnx --configuration Release --no-restore
       - name: Verify EF model matches migration snapshot
@@ -196,6 +227,8 @@ jobs:
           path: release/backend
       - name: Add loopback proxy source
         run: cp scripts/phase8-local-demo/proxy.mjs release/proxy.mjs
+      - name: Add proxy budget module
+        run: cp scripts/phase8-local-demo/proxy-limits.mjs release/proxy-limits.mjs
       - name: Create artifact manifest
         shell: python
         env:
@@ -217,14 +250,20 @@ jobs:
               'releaseMode': 'B',
               'effectiveConfigRequired': {
                   'Authentication:RegistrationEnabled': False,
+                  'CameraMonitoring:Enabled': False,
                   'PlantDoctor:Release:EnableImageAssessment': False,
                   'PlantDoctor:Release:EnableChat': False,
                   'VITE_PUBLIC_REGISTRATION_ENABLED': False,
                   'VITE_PLANT_DOCTOR_ENABLED': False,
+                  'VITE_DEMO_MODE': True,
+                  'VITE_GOOGLE_AUTH_ENABLED': False,
                   'CommandQueue:CommandCreationEnabled': False,
+                  'DemoRetention:Enabled': True,
+                  'BoundedFileLogging:Enabled': True,
                   'Mqtt:CommandDispatchEnabled': False,
                   'Mqtt:Enabled': False,
                   'Mqtt:AcknowledgementTopicFilter': '',
+                  'ManualIrrigation:Enabled': False,
                   'AutomaticIrrigation:EvaluationEnabled': False,
                   'AutomaticIrrigation:DryRun': True,
               },

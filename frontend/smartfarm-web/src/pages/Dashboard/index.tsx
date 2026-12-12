@@ -9,6 +9,7 @@ import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
 import { formatSensorReading, formatSoilMoistureReading, formatWaterLevel } from './display-format';
 import { areDeviceControlsDisabled } from '../../config/control-mode';
+import { isDemoModeEnabled } from '../../config/feature-flags';
 import { resolveSoilMoistureCalibrationPolicy } from '../../config/soil-moisture-calibration';
 import { StatusDot } from '../../components/common/StatusDot';
 import { Badge } from '../../components/common/Badge';
@@ -41,6 +42,7 @@ interface OfflineDeviceFreshness {
   name: string;
   deviceCode: string;
   lastSeenAtUtc: string | null;
+  lastReadingAtUtc: string | null;
 }
 
 export default function DashboardPage() {
@@ -48,6 +50,7 @@ export default function DashboardPage() {
   const { isConnected, connectionStatus, transport, onTelemetry, onDeviceStatus } =
     useSensorHub();
   const controlsDisabled = areDeviceControlsDisabled();
+  const demoMode = isDemoModeEnabled();
   const soilCalibration = resolveSoilMoistureCalibrationPolicy(
     import.meta.env.VITE_SOIL_MOISTURE_CALIBRATED,
     import.meta.env.VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC,
@@ -76,28 +79,20 @@ export default function DashboardPage() {
 
         // Load persisted latest-reading timestamps so freshness remains visible after refresh.
         const devicesRes = await apiClient.get<PageResult<DeviceDto>>('/api/devices?pageSize=50');
-        if (isMounted) {
-          setOfflineDeviceFreshness((devicesRes.data?.items ?? [])
-            .filter((device) => !device.isOnline)
-            .map((device) => ({
-              name: device.name,
-              deviceCode: device.deviceCode,
-              lastSeenAtUtc: device.lastSeenAtUtc ?? null,
-            })));
-        }
         const readings = await Promise.all(
           (devicesRes.data?.items ?? []).map(async (device) => {
             try {
               const response = await apiClient.get<SensorTelemetryDto>(
                 `/api/devices/${device.id}/sensors/latest`,
               );
-              return response.data;
+              return { device, reading: response.data };
             } catch {
-              return null;
+              return { device, reading: null };
             }
           }),
         );
         const newestReading = readings
+          .map(({ reading }) => reading)
           .filter((reading): reading is SensorTelemetryDto => {
             if (!reading?.lastUpdatedAtUtc) return false;
             return Number.isFinite(new Date(reading.lastUpdatedAtUtc).getTime());
@@ -106,9 +101,19 @@ export default function DashboardPage() {
             (a, b) =>
               new Date(b.lastUpdatedAtUtc!).getTime() - new Date(a.lastUpdatedAtUtc!).getTime(),
           )[0];
-        if (isMounted && newestReading?.lastUpdatedAtUtc) {
-          setLatestTelemetry(newestReading);
-          setLastTelemetryTime(new Date(newestReading.lastUpdatedAtUtc));
+        if (isMounted) {
+          setOfflineDeviceFreshness(readings
+            .filter(({ device }) => !device.isOnline)
+            .map(({ device, reading }) => ({
+              name: device.name,
+              deviceCode: device.deviceCode,
+              lastSeenAtUtc: device.lastSeenAtUtc ?? null,
+              lastReadingAtUtc: reading?.lastUpdatedAtUtc ?? null,
+            })));
+          if (newestReading?.lastUpdatedAtUtc) {
+            setLatestTelemetry(newestReading);
+            setLastTelemetryTime(new Date(newestReading.lastUpdatedAtUtc));
+          }
         }
       } catch {
         // Fallback or empty state if API offline
@@ -159,15 +164,25 @@ export default function DashboardPage() {
         apiClient.get<DashboardSummaryDto>('/api/Dashboard/summary'),
         apiClient.get<PageResult<DeviceDto>>('/api/devices?pageSize=50'),
       ])
-        .then(([summaryResponse, devicesResponse]) => {
+        .then(async ([summaryResponse, devicesResponse]) => {
           setSummary(summaryResponse.data);
-          setOfflineDeviceFreshness((devicesResponse.data?.items ?? [])
-            .filter((device) => !device.isOnline)
-            .map((device) => ({
+          const offlineDevices = (devicesResponse.data?.items ?? []).filter((device) => !device.isOnline);
+          const freshness = await Promise.all(offlineDevices.map(async (device) => {
+            let lastReadingAtUtc: string | null = null;
+            try {
+              const latest = await apiClient.get<SensorTelemetryDto>(`/api/devices/${device.id}/sensors/latest`);
+              lastReadingAtUtc = latest.data?.lastUpdatedAtUtc ?? null;
+            } catch {
+              // Keep the device's contact timestamp visible if its latest-reading query is unavailable.
+            }
+            return {
               name: device.name,
               deviceCode: device.deviceCode,
               lastSeenAtUtc: device.lastSeenAtUtc ?? null,
-            })));
+              lastReadingAtUtc,
+            };
+          }));
+          setOfflineDeviceFreshness(freshness);
         })
         .catch(() => undefined);
     });
@@ -204,6 +219,14 @@ export default function DashboardPage() {
         );
     }
   };
+
+  const mqttStatusLabel = systemHealth?.mqttBrokerStatus === 'Connected'
+    ? (language === 'vi' ? 'MQTT ĐÃ KẾT NỐI' : 'MQTT CONNECTED')
+    : systemHealth?.isMqttEnabled === false || systemHealth?.mqttBrokerStatus === 'Disabled'
+      ? (language === 'vi' ? 'MQTT ĐANG TẮT' : 'MQTT DISABLED')
+      : systemHealth?.mqttBrokerStatus
+        ? (language === 'vi' ? 'MQTT MẤT KẾT NỐI' : 'MQTT DISCONNECTED')
+        : (language === 'vi' ? 'MQTT CHƯA XÁC ĐỊNH' : 'MQTT STATUS UNKNOWN');
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -244,9 +267,17 @@ export default function DashboardPage() {
             <ul className="mt-2 space-y-1">
               {offlineDeviceFreshness.map((device) => (
                 <li key={device.deviceCode}>
-                  {device.name ? `${device.name} (${device.deviceCode})` : device.deviceCode}: {device.lastSeenAtUtc
-                    ? `${language === 'vi' ? 'Lần cuối' : 'Last seen'} ${formatTimestamp(new Date(device.lastSeenAtUtc))}`
-                    : language === 'vi' ? 'Chưa có thời điểm ghi nhận' : 'No last-seen time recorded'}
+                  <span className="font-medium">{device.name ? `${device.name} (${device.deviceCode})` : device.deviceCode}</span>
+                  <span className="ml-2">
+                    {device.lastSeenAtUtc
+                      ? `${language === 'vi' ? 'Liên hệ cuối' : 'Last contact'} ${formatTimestamp(new Date(device.lastSeenAtUtc))}`
+                      : language === 'vi' ? 'Chưa có mốc liên hệ cuối' : 'No last-contact time'}
+                  </span>
+                  {device.lastReadingAtUtc && (
+                    <span className="ml-2">
+                      {`${language === 'vi' ? 'Số đo cuối' : 'Last reading'} ${formatTimestamp(new Date(device.lastReadingAtUtc))}`}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -302,6 +333,17 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {demoMode && (
+        <div role="status" className="rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-xs text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100">
+          <strong>{language === 'vi' ? 'CHẾ ĐỘ DEMO RELEASE B' : 'RELEASE B DEMO MODE'}</strong>
+          <span className="ml-2">
+            {language === 'vi'
+              ? 'Số đo minh họa đã lưu, không phải telemetry ESP32 trực tiếp. Trạng thái Backend, MQTT và SignalR được hiển thị riêng. Plant Doctor và điều khiển bơm/relay đã tắt; camera chưa có provider; độ ẩm đất chưa hiệu chuẩn, nhiệt độ nước chưa tích hợp.'
+              : 'Saved readings are illustrative, not live ESP32 telemetry. Backend, MQTT and SignalR status are shown separately. Plant Doctor and pump/relay controls are disabled; no camera provider is configured; soil moisture is uncalibrated and water temperature is not integrated.'}
+          </span>
+        </div>
+      )}
+
       {/* Hero Banner with Quick Actions */}
       <section
         className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-900 p-6 text-white md:p-8 shadow-md"
@@ -312,25 +354,20 @@ export default function DashboardPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="max-w-xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
-              <Radio className={`size-3.5 ${isConnected ? 'text-emerald-300 animate-pulse' : 'text-slate-300'}`} />
-              <span>
-                {isConnected
-                  ? language === 'vi'
-                    ? 'DỮ LIỆU TỨC THỜI HOẠT ĐỘNG'
-                    : 'LIVE REAL-TIME STREAMING'
-                  : language === 'vi'
-                  ? 'CHỜ KẾT NỐI MÁY CHỦ'
-                  : 'CONNECTING TO SERVER'}
-              </span>
+              <Radio className={`size-3.5 ${systemHealth?.mqttBrokerStatus === 'Connected' ? 'text-emerald-300 animate-pulse' : 'text-slate-300'}`} />
+              <span>{mqttStatusLabel}</span>
             </div>
             <h2 id="welcome-title" className="mt-3 text-xl font-bold md:text-2xl text-white">
-              {t('dashboard_banner_title', 'Bắt đầu từ một khu vườn nhỏ.')}
+              {demoMode
+                ? (language === 'vi' ? 'Bản demo giám sát vườn' : 'Garden monitoring demo')
+                : t('dashboard_banner_title', 'Giám sát dữ liệu khu vườn')}
             </h2>
             <p className="mt-2 text-xs md:text-sm leading-relaxed text-emerald-100/90">
-              {t(
-                'dashboard_banner_desc',
-                'Hệ thống IoT cập nhật chỉ số đất, nước và không khí tức thời qua SignalR. Quản lý tưới tiêu chính xác cho từng chậu cây.'
-              )}
+              {demoMode
+                ? (language === 'vi'
+                  ? 'Dashboard hiển thị số đo minh họa đã lưu. SignalR Connected chỉ cho biết kết nối realtime của trình duyệt; điều đó không xác nhận ESP32 đang gửi telemetry.'
+                  : 'The dashboard shows saved illustrative readings. SignalR Connected reports the browser realtime connection only; it does not confirm that an ESP32 is sending telemetry.')
+                : t('dashboard_banner_desc', 'Theo dõi số đo cảm biến đã lưu và trạng thái kết nối của hệ thống.')}
             </p>
           </div>
 
@@ -354,7 +391,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="md:max-w-2xl">
         <CameraDashboardCard />
       </div>
 
@@ -363,12 +400,14 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted flex items-center gap-2">
             <Activity className="size-4 text-primary" />
-            <span>{language === 'vi' ? 'Chỉ số môi trường thời gian thực' : 'Real-time Environmental Telemetry'}</span>
+            <span>{demoMode
+              ? (language === 'vi' ? 'Số đo cảm biến đã lưu' : 'Stored sensor readings')
+              : (language === 'vi' ? 'Chỉ số môi trường' : 'Environmental readings')}</span>
           </h2>
           {isTelemetryFlashing && (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-primary animate-pulse">
               <span className="size-2 rounded-full bg-primary" />
-              <span>{t('live_badge', 'Trực tiếp')}</span>
+              <span>{demoMode ? (language === 'vi' ? 'SignalR vừa cập nhật' : 'SignalR update received') : t('live_badge', 'Trực tiếp')}</span>
             </span>
           )}
         </div>

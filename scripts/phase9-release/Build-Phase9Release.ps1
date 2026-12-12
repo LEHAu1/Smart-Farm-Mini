@@ -30,7 +30,7 @@ if ((& $dotnet --version).Trim() -ne '10.0.405') { throw 'Pinned SDK must be 10.
 $frontendRoot = Join-Path $repoRoot 'frontend\smartfarm-web'
 $backendProject = Join-Path $repoRoot 'backend\SmartFarm.WebAPI\SmartFarm.WebAPI.csproj'
 $previous = @{}
-$keys = @('VITE_API_BASE_URL','VITE_E2E_MODE','VITE_CONTROL_DISABLED','VITE_PLANT_DOCTOR_ENABLED','VITE_PUBLIC_REGISTRATION_ENABLED')
+$keys = @('VITE_API_BASE_URL','VITE_E2E_MODE','VITE_CONTROL_DISABLED','VITE_DEMO_MODE','VITE_PLANT_DOCTOR_ENABLED','VITE_PUBLIC_REGISTRATION_ENABLED','VITE_GOOGLE_AUTH_ENABLED')
 foreach ($key in $keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 try {
     New-Item -ItemType Directory -Path (Join-Path $stagingRoot 'backend'),(Join-Path $stagingRoot 'frontend') -Force | Out-Null
@@ -42,8 +42,10 @@ try {
     $env:VITE_API_BASE_URL = '/'
     $env:VITE_E2E_MODE = 'true'
     $env:VITE_CONTROL_DISABLED = 'true'
+    $env:VITE_DEMO_MODE = 'true'
     $env:VITE_PLANT_DOCTOR_ENABLED = 'false'
     $env:VITE_PUBLIC_REGISTRATION_ENABLED = 'false'
+    $env:VITE_GOOGLE_AUTH_ENABLED = 'false'
     Push-Location $frontendRoot
     try {
         & npm.cmd ci
@@ -53,6 +55,7 @@ try {
     } finally { Pop-Location }
     Get-ChildItem -LiteralPath (Join-Path $frontendRoot 'dist') -Force | Copy-Item -Destination (Join-Path $stagingRoot 'frontend') -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\phase8-local-demo\proxy.mjs') -Destination (Join-Path $stagingRoot 'proxy.mjs') -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\phase8-local-demo\proxy-limits.mjs') -Destination (Join-Path $stagingRoot 'proxy-limits.mjs') -Force
 } catch {
     throw
 } finally {
@@ -63,7 +66,31 @@ $files = Get-ChildItem -LiteralPath $stagingRoot -File -Recurse | ForEach-Object
     $relative = $_.FullName.Substring($stagingRoot.TrimEnd('\').Length + 1).Replace('\','/')
     [pscustomobject]@{ path = $relative; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
 }
-$manifest = [pscustomobject]@{ commitSha = $CommitSha; releaseMode = $ReleaseMode; builtAtUtc = [DateTimeOffset]::UtcNow; files = @($files) }
+$manifest = [pscustomobject]@{
+    commitSha = $CommitSha
+    releaseMode = $ReleaseMode
+    builtAtUtc = [DateTimeOffset]::UtcNow
+    effectiveConfigRequired = [ordered]@{
+        Authentication_RegistrationEnabled = $false
+        CameraMonitoring_Enabled = $false
+        BoundedFileLogging_Enabled = $true
+        DemoRetention_Enabled = $true
+        VITE_DEMO_MODE = $true
+        VITE_GOOGLE_AUTH_ENABLED = $false
+        VITE_PLANT_DOCTOR_ENABLED = $false
+        VITE_PUBLIC_REGISTRATION_ENABLED = $false
+        PlantDoctor_EnableImageAssessment = $false
+        PlantDoctor_EnableChat = $false
+        CommandQueue_CommandCreationEnabled = $false
+        Mqtt_CommandDispatchEnabled = $false
+        Mqtt_AcknowledgementTopicFilter = ''
+        Mqtt_Enabled = $false
+        ManualIrrigation_Enabled = $false
+        AutomaticIrrigation_EvaluationEnabled = $false
+        AutomaticIrrigation_DryRun = $true
+    }
+    files = @($files)
+}
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stagingRoot 'release-manifest.json') -Encoding UTF8
 New-Item -ItemType Directory -Path (Split-Path -Parent $releaseRoot) -Force | Out-Null
 Move-Item -LiteralPath $stagingRoot -Destination $releaseRoot

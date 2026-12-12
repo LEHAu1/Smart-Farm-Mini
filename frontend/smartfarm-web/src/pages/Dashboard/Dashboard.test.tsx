@@ -30,6 +30,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  vi.stubEnv('VITE_DEMO_MODE', 'false');
   vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATED', 'false');
   vi.stubEnv('VITE_SOIL_MOISTURE_CALIBRATION_EFFECTIVE_AT_UTC', '');
   onTelemetryMock.mockReset().mockImplementation(() => () => undefined);
@@ -84,6 +85,32 @@ describe('Dashboard telemetry clarity', () => {
     expect(screen.getByRole('status').textContent).toContain('có thể vẫn hiển thị số đo gần nhất');
     expect(screen.getByRole('status').textContent).toContain('FARM-E2E-001');
     expect(getMock).toHaveBeenCalledWith('/api/devices/device-1/sensors/latest');
+  });
+
+  it('shows measurement time separately when an offline device has no last-contact timestamp', async () => {
+    const defaultGet = getMock.getMockImplementation();
+    getMock.mockImplementation((url: string) => url === '/api/devices?pageSize=50'
+      ? Promise.resolve({ data: { items: [{
+        id: 'device-1', name: 'ESP32 demo', deviceCode: 'FARM-E2E-001', isOnline: false, lastSeenAtUtc: null,
+      }] } })
+      : defaultGet?.(url));
+
+    renderDashboard();
+
+    expect(await screen.findByText(/Số đo cuối/)).toBeTruthy();
+    expect(screen.getByText(/Chưa có mốc liên hệ cuối/)).toBeTruthy();
+  });
+
+  it('labels saved demo readings and does not infer MQTT status from SignalR', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true');
+    renderDashboard();
+
+    expect(await screen.findByText('CHẾ ĐỘ DEMO RELEASE B')).toBeTruthy();
+    expect(screen.getByText(/Số đo minh họa đã lưu, không phải telemetry ESP32 trực tiếp/)).toBeTruthy();
+    expect(screen.getByText('MQTT CHƯA XÁC ĐỊNH')).toBeTruthy();
+    expect(screen.getByText('Connected')).toBeTruthy();
+    expect(screen.getByText('Số đo cảm biến đã lưu')).toBeTruthy();
+    expect(screen.queryByText('TELEMETRY MQTT ĐANG TẮT')).toBeNull();
   });
 
   it('does not show a negotiation label while SignalR is connected', async () => {

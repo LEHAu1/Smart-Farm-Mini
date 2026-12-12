@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using SmartFarm.WebAPI.Middlewares;
 using SmartFarm.WebAPI.Security;
+using SmartFarm.WebAPI.Logging;
 using System.Threading.RateLimiting;
 
 namespace SmartFarm.WebAPI
@@ -20,6 +21,28 @@ namespace SmartFarm.WebAPI
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            if (builder.Configuration.GetValue<bool>("BoundedFileLogging:Enabled"))
+            {
+                if (!builder.Environment.IsProduction())
+                    throw new InvalidOperationException("Bounded public-demo logging can only be enabled in Production.");
+
+                var logPath = builder.Configuration["BoundedFileLogging:Path"];
+                var phase9Root = Path.GetFullPath(Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "SmartFarmMini", "Phase9", "data", "logs")) + Path.DirectorySeparatorChar;
+                var fullLogPath = string.IsNullOrWhiteSpace(logPath) ? string.Empty : Path.GetFullPath(logPath);
+                if (string.IsNullOrEmpty(fullLogPath) ||
+                    !fullLogPath.StartsWith(phase9Root, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Bounded public-demo log path is outside the private Phase 9 log directory.");
+
+                builder.Logging.ClearProviders();
+                builder.Logging.AddProvider(new BoundedFileLoggerProvider(fullLogPath));
+            }
+
+            // The API is loopback-only behind the Release B proxy; repeat the
+            // proxy's single-host resource caps at Kestrel as defense in depth.
+            builder.WebHost.ConfigureKestrel(PublicKestrelLimits.Configure);
 
             // Hosting request-start events can include a SignalR access_token query parameter.
             // Keep that framework category filtered and emit safe metadata in our middleware.
@@ -96,6 +119,11 @@ namespace SmartFarm.WebAPI
             builder.Services.AddHostedService<TelemetryAlertHostedService>();
             builder.Services.AddHostedService<HourlySensorAggregationHostedService>();
             builder.Services.AddHostedService<AutomaticIrrigationEvaluationHostedService>();
+            // Opt-in demo cleanup. The hosted service is disabled by default and
+            // independently enforces Production + exact LocalDB database guards.
+            builder.Services.Configure<DemoRetentionOptions>(
+                builder.Configuration.GetSection(DemoRetentionOptions.SectionName));
+            builder.Services.AddHostedService<DemoRetentionHostedService>();
 
             // 4. Đăng ký Swagger UI / OpenAPI Documentation (hỗ trợ JWT Bearer)
             builder.Services.AddSwaggerDocumentation();
