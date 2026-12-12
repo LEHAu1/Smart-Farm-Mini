@@ -29,8 +29,9 @@ const mime = new Map([
   ['.woff', 'font/woff'], ['.woff2', 'font/woff2'], ['.ico', 'image/x-icon'],
 ]);
 function isPrivatePath(pathname) {
-  return pathname === '/swagger' || pathname.startsWith('/swagger/') ||
-    pathname === '/openapi' || pathname.startsWith('/openapi/');
+  const normalized = pathname.toLowerCase();
+  return normalized === '/swagger' || normalized.startsWith('/swagger/') ||
+    normalized === '/openapi' || normalized.startsWith('/openapi/') || normalized === '/openapi.json';
 }
 
 function securityHeaders(res, isHtml = false) {

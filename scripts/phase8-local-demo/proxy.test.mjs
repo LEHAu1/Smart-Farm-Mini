@@ -69,6 +69,8 @@ test('local demo proxy hides readiness metadata and preserves same-origin SPA se
     assert.equal((await fetch(`${base}/swagger/index.html`)).status, 404);
     assert.equal((await fetch(`${base}/swagger/`)).status, 404);
     assert.equal((await fetch(`${base}/openapi/v1.json`)).status, 404);
+    assert.equal((await fetch(`${base}/openapi.json`)).status, 404);
+    assert.equal((await fetch(`${base}/OpenAPI.json`)).status, 404);
 
     const forwarded = await fetch(`${base}/api/identity`, { headers: {
       'cf-connecting-ip': '203.0.113.41',
