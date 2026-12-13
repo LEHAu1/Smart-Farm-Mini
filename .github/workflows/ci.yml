@@ -24,10 +24,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Setup Go for pinned Gitleaks
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.23.x'
       - name: Scan publication commit range
         shell: bash
         env:
@@ -35,12 +31,19 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          go install github.com/gitleaks/gitleaks/v8@v8.24.3
+          tools_dir="$(mktemp -d)"
+          archive="$tools_dir/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' '9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c' "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$tools_dir" gitleaks
+          "$tools_dir/gitleaks" version
           if [[ "$EVENT_NAME" == "pull_request" ]]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
-            "$(go env GOPATH)/bin/gitleaks" detect --source . --redact --exit-code 1
+            "$tools_dir/gitleaks" git --redact=100 --exit-code 1 .
           else
-            "$(go env GOPATH)/bin/gitleaks" detect --source . --log-opts="$base..$GITHUB_SHA" --redact --exit-code 1
+            "$tools_dir/gitleaks" git --log-opts="$base..$GITHUB_SHA" --redact=100 --exit-code 1 .
           fi
 
   frontend:
@@ -159,7 +162,7 @@ jobs:
         shell: bash
         run: |
           dotnet tool install --global dotnet-ef --version 10.0.16
-          "$HOME/.dotnet/tools/dotnet-ef" migrations has-pending-model-changes --project backend/SmartFarm.Infrastructure/SmartFarm.Infrastructure.csproj --startup-project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --no-build
+          "$HOME/.dotnet/tools/dotnet-ef" migrations has-pending-model-changes --project backend/SmartFarm.Infrastructure/SmartFarm.Infrastructure.csproj --startup-project backend/SmartFarm.WebAPI/SmartFarm.WebAPI.csproj --configuration Release --no-build
       - name: Test
         run: dotnet test backend/SmartFarm.UnitTests/SmartFarm.UnitTests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=backend.trx" --results-directory test-results/backend
       - name: Stage backend release artifact
