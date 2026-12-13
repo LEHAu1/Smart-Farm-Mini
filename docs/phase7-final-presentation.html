@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Smart Farm Mini — Phase 7 Final Demo</title>
+  <style>
+    :root{--green:#13c88d;--deep:#06231f;--ink:#142522;--muted:#57706b;--paper:#f6fbf8;--line:#d5e8e0;--warn:#f4b942}
+    *{box-sizing:border-box}html,body{margin:0;background:#dfe8e4;color:var(--ink);font:18px/1.45 "Segoe UI",Arial,sans-serif}
+    .slide{position:relative;width:1280px;height:720px;margin:20px auto;padding:54px 68px 52px;overflow:hidden;background:linear-gradient(135deg,#fbfffd 0%,var(--paper) 55%,#e6f7ef 100%);page-break-after:always;break-after:page}
+    .slide:before{content:"";position:absolute;inset:0 auto 0 0;width:12px;background:var(--green)}
+    .eyebrow{font-size:15px;text-transform:uppercase;letter-spacing:.18em;color:#07936b;font-weight:800}.title{font-size:54px;line-height:1.08;margin:15px 0 20px;max-width:1000px}.subtitle{font-size:24px;color:var(--muted);max-width:920px}.meta{position:absolute;left:68px;bottom:40px;color:#628078;font-size:14px}.number{position:absolute;right:50px;bottom:36px;color:#628078;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 10px 25px #12453410}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:24px}.card h3{margin:0 0 10px;color:#087958;font-size:23px}.card p{margin:0;color:var(--muted)}.pill{display:inline-flex;border-radius:30px;padding:7px 14px;background:#d9f8eb;color:#067550;font-weight:700;font-size:15px}.warning{background:#fff4d6;color:#815900}.danger{background:#ffe8e5;color:#9e2e27}.flow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:44px 0}.node{flex:1;text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 12px;font-weight:700;box-shadow:0 8px 20px #1245340a}.arrow{font-size:27px;color:#13a777}.metric{font-size:44px;font-weight:800;color:#087958}.table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}.table th,.table td{padding:12px 16px;border-bottom:1px solid var(--line);text-align:left}.table th{background:#e6f7ef;color:#087958}.hero{background:radial-gradient(circle at 85% 15%,#21d99b50,transparent 34%),linear-gradient(135deg,#06231f,#0b493d);color:white}.hero:before{background:#76ffc5}.hero .eyebrow{color:#86ffd0}.hero .title{font-size:66px;max-width:920px}.hero .subtitle{color:#c4e5da}.hero .meta,.hero .number{color:#b4dbce}.screen{width:100%;max-height:440px;object-fit:contain;border-radius:14px;border:1px solid #cfe3da;background:#0b1916}.note{padding:16px 20px;background:#fff4d6;border-left:5px solid var(--warn);border-radius:10px;color:#634c10}.small{font-size:15px;color:var(--muted)}ul{padding-left:25px}li{margin:9px 0}.footer{position:absolute;bottom:36px;left:68px;color:#628078;font-size:14px}
+    @media print{@page{size:13.333in 7.5in;margin:0}html,body{width:1280px;background:#fff}.slide{margin:0;width:1280px;height:720px;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.slide:last-child{page-break-after:auto;break-after:auto}}
+    @media screen{.slide{box-shadow:0 16px 45px #153c3020}}
+  </style>
+</head>
+<body>
+  <section class="slide hero">
+    <div class="eyebrow">IoT monitoring · Phase 7 final acceptance</div>
+    <h1 class="title">Smart Farm Mini</h1>
+    <p class="subtitle">Từ telemetry ESP32 đến dữ liệu lịch sử, Dashboard realtime và một quy trình demo an toàn.</p>
+    <div class="cards" style="position:absolute;left:68px;right:68px;bottom:135px">
+      <div class="card"><h3>Telemetry</h3><p>ESP32 → EMQX TLS → ASP.NET Core</p></div>
+      <div class="card"><h3>Quan sát</h3><p>SQL Server → React / SignalR → CSV</p></div>
+      <div class="card"><h3>An toàn</h3><p>Command creation / dispatch / ACK: disabled</p></div>
+    </div>
+    <div class="meta">Tested application source: f2afda4 · Database demo: disposable clone · Evidence updated 09/12/2026</div><div class="number">01 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">01 · Kiến trúc</div><h2 class="title">Một đường dữ liệu có thể kiểm chứng</h2>
+    <div class="flow"><div class="node">ESP32<br><span class="small">DHT11 · float switch</span></div><div class="arrow">→</div><div class="node">EMQX Cloud<br><span class="small">TLS 1.3 · MQTT QoS 1</span></div><div class="arrow">→</div><div class="node">Backend<br><span class="small">validate · persist</span></div><div class="arrow">→</div><div class="node">SQL clone<br><span class="small">12 EF migrations</span></div><div class="arrow">→</div><div class="node">React<br><span class="small">REST · SignalR</span></div></div>
+    <div class="cards"><div class="card"><h3>Topic</h3><p>smartfarm/device/FARM-ESP32-001/telemetry</p></div><div class="card"><h3>Persistence</h3><p>UTC readings, history and aggregates in SQL Server.</p></div><div class="card"><h3>Realtime</h3><p>SignalR updates the dashboard without reload.</p></div></div>
+    <div class="meta">Physical telemetry was verified earlier and confirmed again on the isolated Phase 7 runtime.</div><div class="number">02 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">02 · Thiết bị thật</div><h2 class="title">Telemetry mới nhất từ FARM-ESP32-001</h2>
+    <div class="grid"><div><div class="cards" style="grid-template-columns:1fr 1fr"><div class="card"><h3>AirTemperature</h3><div class="metric">25.00 °C</div></div><div class="card"><h3>AirHumidity</h3><div class="metric">62.40%</div></div><div class="card"><h3>WaterLevel</h3><div class="metric">Đủ nước</div><p>Float switch · trạng thái nhị phân</p></div><div class="card"><h3>Trạng thái</h3><span class="pill">Online · recovery sample</span></div></div><p class="small">SQL cycle: 2026-12-09T07:00:01Z. A later read observed Offline after the operator reported their phone-provided network was unavailable; confirm fresh LastSeen before presenting live. SoilMoisture “Chưa hiệu chuẩn”; WaterTemperature “Chưa tích hợp”.</p></div><div><img class="screen" src="demo-evidence/phase7-telemetry-recovered-device-detail-20261209.jpg" alt="Browser MCP device detail after FARM-ESP32-001 telemetry recovery"></div></div>
+    <div class="number">03 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">03 · Dashboard</div><h2 class="title">Realtime status, lịch sử và giới hạn cảm biến rõ ràng</h2>
+    <div class="grid"><div><span class="pill">API Healthy</span> <span class="pill">MQTT Connected</span> <span class="pill">SignalR WebSocket Connected</span><ul><li>ESP32 recovery acceptance xác minh ba chu kỳ telemetry tự nhiên liên tiếp vào SQL.</li><li>REST và SQL cùng trả bộ readings của chu kỳ kế tiếp.</li><li>Không reload trang, Dashboard thay đổi humidity và giữ SignalR Connected.</li><li>Camera demo được ghi rõ Offline / TEST ONLY; không khẳng định bơm vật lý.</li></ul><div class="note">Ảnh là bằng chứng chụp sau recovery, không đại diện trạng thái hiện tại sau lần SQL đọc muộn hơn. Kiểm tra Online/LastSeen trước khi quay live.</div></div><div><img class="screen" src="demo-evidence/phase7-telemetry-recovered-dashboard-20261209.jpg" alt="Browser MCP dashboard after telemetry recovery"></div></div>
+    <div class="number">04 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">04 · Sensor history</div><h2 class="title">CSV export được đối chiếu với database</h2>
+    <div class="cards"><div class="card"><h3>646 rows</h3><p>AirTemperature export trong time range đã chọn.</p></div><div class="card"><h3>646 / 646</h3><p>Timestamp, value và unit khớp chính xác với SQL.</p></div><div class="card"><h3>UTC + °C</h3><p>Headers: timestampUtc, value, minValue, maxValue, sampleCount, unit.</p></div></div>
+    <div class="flow"><div class="node">Chọn thiết bị / khoảng thời gian</div><div class="arrow">→</div><div class="node">Download CSV</div><div class="arrow">→</div><div class="node">So sánh tuple với SQL clone</div><div class="arrow">→</div><div class="node">646/646 exact match</div></div>
+    <div class="note">SoilMoisture export không khả dụng khi chưa có hiệu chuẩn; raw ADC không được trình bày thành phần trăm giả.</div><div class="number">05 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">05 · Screen Capture software demo</div><h2 class="title">Preview, snapshot, gallery — không phải ESP32-CAM</h2>
+    <div class="grid"><div><img class="screen" src="demo-evidence/phase7-camera-gallery.jpg" alt="Screen Capture test-only gallery"></div><div><ul><li>Operator chọn tab plant demo trong Chrome native picker.</li><li>Đổi nội dung plant source và kiểm tra preview.</li><li>Snapshot upload trả HTTP 201; hai ảnh còn trong gallery sau reload.</li><li>Stop: MediaStreamTrack `ended`, `srcObject` cleared, UI inactive.</li></ul><span class="pill warning">Synthetic provider · Offline · TEST ONLY</span><p class="small">Toolbar sharing indicator nằm ngoài Browser page DOM nên không được đánh dấu đã xác minh. Physical ESP32-CAM: deferred.</p></div></div>
+    <div class="number">06 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">06 · Alerts & irrigation</div><h2 class="title">Dry-run đánh giá an toàn, không tạo command</h2>
+    <div class="grid"><div class="card"><h3>Automatic irrigation</h3><p>Một evaluation trên clone được ghi nhận là Blocked do soil calibration/input freshness chưa đạt.</p><p style="margin-top:18px"><span class="pill">IsDryRun = true</span> <span class="pill">CommandCreated = false</span></p></div><div class="card"><h3>Command queue</h3><p>5 lệnh Pending lịch sử được giữ nguyên. Trong Phase 7 không tạo hoặc publish lệnh mới.</p><p style="margin-top:18px"><span class="pill danger">Creation OFF</span> <span class="pill danger">Dispatch OFF</span> <span class="pill danger">ACK OFF</span></p></div></div>
+    <div class="note" style="margin-top:30px">Không suy ra máy bơm đã hoạt động từ command record, broker receipt hoặc ACK. ACTUATOR_CONTROL: NO-GO.</div><div class="number">07 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">07 · Kiểm thử</div><h2 class="title">Regression và rehearsal trên môi trường cô lập</h2>
+    <table class="table"><thead><tr><th>Hạng mục</th><th>Kết quả</th><th>Phạm vi</th></tr></thead><tbody><tr><td>Backend</td><td>332 pass · 27 skip · 0 fail</td><td>Source release candidate</td></tr><tr><td>Frontend</td><td>157/157 · typecheck/build pass</td><td>Worker cap 4</td></tr><tr><td>SQL clone</td><td>12 migrations · no drift</td><td>Disposable restore only</td></tr><tr><td>Native C++</td><td>2 executables exit 0</td><td>MSVC x64; deprecation warnings</td></tr><tr><td>CSV + Browser</td><td>646/646 exact · SignalR realtime · screen track ended</td><td>Chrome Browser MCP</td></tr><tr><td>Launcher</td><td>Clean start/shutdown/restart PASS</td><td>PowerShell 5.1</td></tr></tbody></table>
+    <p class="small">Không có migration trên SmartFarmMiniDb. Recovery telemetry PASS; lần SQL đọc muộn hơn thấy Offline trong lúc mạng do operator cấp không sẵn sàng, vì vậy kiểm tra lại Online trước khi quay live.</p><div class="number">08 / 10</div>
+  </section>
+
+  <section class="slide">
+    <div class="eyebrow">08 · Giới hạn hiện tại</div><h2 class="title">Những gì chưa được tuyên bố là đã hoàn tất</h2>
+    <div class="cards"><div class="card"><h3>SoilMoisture</h3><p>Chưa đo điểm đất khô/ẩm; không có calibrated percentage.</p></div><div class="card"><h3>ESP32-CAM</h3><p>Chưa flash hoặc xác minh stream vật lý; ảnh gallery là Screen Capture demo.</p></div><div class="card"><h3>Actuators</h3><p>Không xác minh relay/bơm; controls disabled và safety interlocks chưa HIL.</p></div></div>
+    <div class="cards"><div class="card"><h3>Live migration</h3><p>Migration #8–#12 chỉ rehearsal trên clone. Cần phê duyệt và preflight mới.</p></div><div class="card"><h3>Credential incident</h3><p>Tài khoản bị ảnh hưởng chưa xác định chắc chắn; token cụ thể chưa thể xác minh. Chưa xuất bản PR.</p></div><div class="card"><h3>Google OAuth</h3><p>Local origin chưa allow-listed nên Google sign-in trả 403; email/password là luồng demo.</p></div></div>
+    <div class="number">09 / 10</div>
+  </section>
+
+  <section class="slide hero">
+    <div class="eyebrow">Kết luận</div><h2 class="title">Demo telemetry-only sẵn sàng</h2>
+    <p class="subtitle">Dữ liệu cảm biến thật, lịch sử CSV, Dashboard realtime và Screen Capture software demo có bằng chứng. Database production, camera vật lý và actuator vẫn ở ngoài phạm vi kiểm chứng.</p>
+    <div class="cards" style="margin-top:42px"><div class="card"><h3>DEMO_READY</h3><p>GO · telemetry-only + Screen Capture software trên clone</p></div><div class="card"><h3>MIGRATION</h3><p>Chờ phê duyệt riêng</p></div><div class="card"><h3>ACTUATOR</h3><p>NO-GO</p></div></div>
+    <div class="meta">Kịch bản 7 phút: docs/phase7-speaker-script.md · Startup: docs/phase7-demo-guide.md</div><div class="number">10 / 10</div>
+  </section>
+  <script>
+    const slides=[...document.querySelectorAll('.slide')]; let index=0;
+    function show(n){index=Math.max(0,Math.min(slides.length-1,n));slides[index].scrollIntoView({behavior:'smooth'});}
+    addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(index+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(index-1)}});
+  </script>
+</body>
+</html>

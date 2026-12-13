@@ -1,0 +1,110 @@
+[
+  {
+    "Name": "healthy-tomato",
+    "Group": "healthy",
+    "Title": "Healthy tomato leaves (7871755330).jpg",
+    "License": "CC BY 2.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Healthy_tomato_leaves_(7871755330).jpg",
+    "Size": 216979,
+    "Sha256": "477FD98AE477D0299D1ECB1638227C3F9A13391F3A482B0E8FA3D0A6F90AB327"
+  },
+  {
+    "Name": "tomato-garden",
+    "Group": "healthy",
+    "Title": "Tomato plant growing in a home garden.jpg",
+    "License": "CC0 1.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Tomato_plant_growing_in_a_home_garden.jpg",
+    "Size": 855743,
+    "Sha256": "03420D6DAB671BFFAC1EF6AE66CC1CC056FB28B25D1368E8996C5A4470F4E2A0"
+  },
+  {
+    "Name": "healthy-green-plant",
+    "Group": "healthy",
+    "Title": "Healthy green plant.jpg",
+    "License": "CC0 1.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Healthy_green_plant.jpg",
+    "Size": 371396,
+    "Sha256": "B69E10DDFDE7BCB627D02577F9310FA68AAC8A963736433A20F4597A00E5A4EF"
+  },
+  {
+    "Name": "indoor-plant",
+    "Group": "healthy",
+    "Title": "Indoor plant - Flickr - GeorgeTan^5.jpg",
+    "License": "CC0 1.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Indoor_plant_-_Flickr_-_GeorgeTan%5E5.jpg",
+    "Size": 125187,
+    "Sha256": "2CAEC016FD7C4CD3F0FD06ACC60B6CB8DB6C3801175BA938DF1695413C5B343A"
+  },
+  {
+    "Name": "houseplants",
+    "Group": "healthy",
+    "Title": "Houseplants.JPG",
+    "License": "CC BY-SA 3.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Houseplants.JPG",
+    "Size": 278884,
+    "Sha256": "5E6B44DF627C137B10066161EF196373DACC95E75B2D79A5D28CC31719839494"
+  },
+  {
+    "Name": "tomato-septoria",
+    "Group": "symptom-visible",
+    "Title": "Tomato septoria leaf spot 3047.jpg",
+    "License": "CC0 1.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Tomato_septoria_leaf_spot_3047.jpg",
+    "Size": 108554,
+    "Sha256": "2CC752DD7F420798BAA609F09C515A073B5853EB1F2EAB284C78983D1F39A3A5"
+  },
+  {
+    "Name": "tomato-early-blight",
+    "Group": "symptom-visible",
+    "Title": "Early blight on tomato leaves (7871930010).jpg",
+    "License": "CC BY 2.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Early_blight_on_tomato_leaves_(7871930010).jpg",
+    "Size": 205562,
+    "Sha256": "443E4FDA08AFF40086E1A72FD337A0E572CE2414C77FF8FBE30A7DB333A998A1"
+  },
+  {
+    "Name": "tomato-late-blight",
+    "Group": "symptom-visible",
+    "Title": "Late blight on tomato leaf (7871756748).jpg",
+    "License": "CC BY 2.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Late_blight_on_tomato_leaf_(7871756748).jpg",
+    "Size": 242596,
+    "Sha256": "CBAC0A581891F78F41B2C9A810660DC1AE4522114004DB79EDD173417D4C0A58"
+  },
+  {
+    "Name": "alternaria-lesions",
+    "Group": "symptom-visible",
+    "Title": "Alternaria solani - leaf lesions.jpg",
+    "License": "CC BY 3.0 US",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Alternaria_solani_-_leaf_lesions.jpg",
+    "Size": 337286,
+    "Sha256": "B78ECB878667CD9DE34D355371DE955FDC6AF65CA7D5BBEFA3C663F6B7AAD236"
+  },
+  {
+    "Name": "dog-negative",
+    "Group": "non-plant-negative",
+    "Title": "A pet dog.jpg",
+    "License": "CC BY 2.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:A_pet_dog.jpg",
+    "Size": 263079,
+    "Sha256": "F2CA99DCA372209AE889CFA26686B57DA27C0E5D352332CED2167347DFFCACFD"
+  },
+  {
+    "Name": "mountain-negative",
+    "Group": "non-plant-negative",
+    "Title": "Scenery mountain.jpg",
+    "License": "CC BY-SA 4.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Scenery_mountain.jpg",
+    "Size": 215162,
+    "Sha256": "299EFC0447A02E86727375504D57E18D8B1CBBF79F8DFFA19EDB20D578D4A76B"
+  },
+  {
+    "Name": "blurred-trees",
+    "Group": "poor-quality",
+    "Title": "Blurred trees.JPG",
+    "License": "CC BY-SA 4.0",
+    "SourcePage": "https://commons.wikimedia.org/wiki/File:Blurred_trees.JPG",
+    "Size": 210129,
+    "Sha256": "1E9E74C7216C90297D5771517CCAA0A1C33FB643E4CD6B2D2096C5520E369BAE"
+  }
+]

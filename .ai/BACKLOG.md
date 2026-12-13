@@ -1,8 +1,37 @@
 # Smart Farm Mini — Backlog hiện tại
 
+## Phase 5 final acceptance — 08/12/2026
+
+- [x] Screen Capture upload software implementation, owner-scoped HTTP checks, JPEG validation/cleanup and automated regressions.
+- [x] Disposable migration clone rehearsal through migration 12; no live database changes.
+- [x] Isolated HTTP E2E for valid/invalid/oversized/unauthorized/cross-owner/disabled-camera paths.
+- [ ] Browser MCP acceptance: native picker, live preview, manual capture, gallery/reload persistence and track cleanup remain unverified. Current attempt blocked by bridge timeouts; an earlier attempt from 5292 failed CORS, then correct origin 5173 was tried.
+- [ ] Independent QA execution of migration 8→12 clone/DBCC remains blocked; source review is complete.
+- [ ] Render updated academic DOCX and regenerate its PDF with Word/LibreOffice; DOCX text is updated but page layout is unverified. Fill school/student placeholders from official details. Current Phase 5 acceptance report PDF and presentation PDF are refreshed.
+- [ ] Obtain separate approval before any migration on SmartFarmMiniDb.
+- [ ] Physical ESP32-CAM remains deferred; no flash/boot/snapshot evidence. Soil calibration still requires measured dry/wet samples.
+- ACTUATOR_CONTROL: **NO-GO**. MQTT command/dispatch/ACK remain disabled.
+
+---
+
+
+## Cập nhật camera demo — Phase 5 final status (08/12/2026)
+
+- Screen Capture HTTP E2E PASS trên runtime disposable: upload, gallery/image retrieval, owner isolation, validation và cleanup sau lỗi DB. Browser native picker/preview/capture UI/gallery reload/track cleanup vẫn **BLOCKED** do Browser MCP timeout.
+- Migration #8–#12 rehearsal **PASS** trên restored disposable clone; independent LocalDB/DBCC rerun **BLOCKED**; không áp dụng migration lên `SmartFarmMiniDb`.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; không flash, không boot/stream evidence. Soil calibration vẫn cần mẫu ADC đất khô/ẩm thật.
+- ACTUATOR_CONTROL: **NO-GO**; command creation/dispatch/ACK vẫn disabled.
+
 **Cập nhật:** 05/12/2026
-**Nhánh làm việc:** `feature/sensor-analytics-alerts`
-**Baseline:** `develop` tại `4e6dc7c756c0a7387a5304eb41c8870b47bee5be` (PR #62 đã merge).
+**Nhánh làm việc:** `feature/camera-monitoring`
+**Baseline:** `develop` tại `f746c060fb6959928c0d2f09130ff94d5ac16d57` (PR #63 đã merge).
+
+## Khảo sát ban đầu — Camera monitoring
+
+- **Hiện trạng source:** `firmware/esp32-camera/` hiện chỉ có README mô tả ESP32-CAM AI-Thinker, OV2640 và ý tưởng time-lapse/MJPEG; chưa có firmware source/config/build target trong thư mục này.
+- **Backend/frontend:** không tìm thấy camera capture, stream, storage hay API integration trong backend. Trang Devices chỉ ghi OV2640 “Chờ tích hợp phần cứng”; đây là nhãn giao diện, không phải bằng chứng camera đã kết nối.
+- **Trạng thái:** NOT IMPLEMENTED / hardware NOT VERIFIED. Chưa có camera runtime hoặc dashboard stream để kiểm thử.
+- **Việc cần làm trước triển khai:** xác nhận model board/camera và cách kết nối mạng; chọn snapshot hay MJPEG/WebRTC; thiết kế xác thực/ủy quyền, giới hạn truy cập stream, lưu trữ/retention và xử lý mất kết nối; sau đó lập firmware/API/UI slices cùng test fixture. Không giả định module camera đang có mặt hoặc hoạt động.
 
 ## Trạng thái Sprint 4 mới nhất — 05/12/2026
 
@@ -12,7 +41,7 @@
 - **Aggregation/alerts:** PASS — 87/87 expected aggregate buckets khớp raw SQL trong 90 ngày, không missing/orphan/mismatch hoặc duplicate key. Alert offline thoáng qua khi backend dừng đã tự resolve sau telemetry recovery; alert của device 003 vẫn unresolved.
 - **Telemetry/safety:** FARM-ESP32-001 online và dữ liệu mới được lưu. Năm command lịch sử không thay đổi, attempts 0, lease trống; không có command/ACK/hardware activity.
 - **Regression:** Backend 6 config + 231 non-SQL PASS; owner/pagination SQL fixture 1/1 independently rerun PASS; Frontend 129/129, typecheck/build PASS. Historical 20 SQL tests không được tính là rerun.
-- **Browser / delivery:** targeted post-restart Browser PASS cho account scope; FARM-ESP32-003 không kiểm tra bằng tài khoản khác. PR #63 vẫn mở trên current head `d65bfaaf`; Backend và Frontend CI PASS workflow `47500231368`. Chưa merge; branch-protection requirements còn cần standard GitHub merge gate xác nhận.
+- **Browser / delivery:** targeted post-restart Browser PASS cho account scope; FARM-ESP32-003 không kiểm tra bằng tài khoản khác. PR #63 đã merge từ head `fd91f36295be22dc803e63ed44104d70df50712c` qua merge commit `f746c060fb6959928c0d2f09130ff94d5ac16d57`; Backend và Frontend CI PASS workflow `47504600827`.
 - **Roadmap verdicts:** monitoring software/runtime complete; full sensor integration incomplete until physical soil calibration; actuator control NO-GO.
 
 ### Snapshot trước runtime restart (historical, superseded)
@@ -109,3 +138,68 @@ Các trạng thái trong snapshot này là lịch sử trước khi hoàn thành
 - **Browser acceptance:** BLOCKED; kết nối Browser MCP trả “browser-client is not trusted”. Không bypass trust boundary.
 
 ACTUATOR_CONTROL remains **NO-GO**. Soil calibration endpoints and telemetry E2E remain unverified until real samples are collected and approved.
+
+## Deadline delivery — open gates (07/12/2026)
+
+- [ ] Camera Browser MCP acceptance after Chrome bridge trust is restored.
+- [ ] Physical ESP32-CAM test only after explicit flash/test authorization and safe board/network configuration.
+- [ ] Review/integrate the isolated manual irrigation branch; keep creation/dispatch disabled.
+- [ ] Review/integrate the automatic evaluator branch; preserve dry-run only until acceptance gates pass.
+- [ ] Full integrated Backend/Frontend regression after all sprint branches are assembled.
+- [ ] Final academic report, presentation, demo evidence and source citations/screenshots.
+- [ ] Resolve remote push approval block through the authorized approval path; do not bypass it.
+
+Current safety: no physical pump/relay acceptance; ACTUATOR_CONTROL = NO-GO.
+
+## Deadline delivery backlog — checkpoint 07/12/2026 evening
+
+### P0 — trước feature freeze
+- [ ] Khôi phục Browser MCP bridge; kiểm thử camera/manual page và ghi screenshot/evidence không chứa token.
+- [ ] Hoàn thiện academic report từ `docs/project-report-draft.md`; đối chiếu từng claim với `.ai/PROGRESS.md` và reports, phân biệt simulation với phần cứng.
+- [ ] Chuẩn bị presentation outline, demo walkthrough, screenshot checklist và evidence matrix.
+- [ ] Publish camera/integration PR khi external Git approval được cấp qua luồng hỗ trợ; không bypass.
+
+### P1 — software/hardware nếu đủ thời gian và phê duyệt
+- [ ] Automatic irrigation: owner-scoped rule CRUD, persisted decision history, worker orchestration và UI explainability; giữ dry-run/default-off đến khi safety QA xong.
+- [ ] Camera physical acceptance trên ESP32-CAM chỉ sau phê duyệt flash, xác minh model/camera, token và mạng LAN cô lập.
+- [ ] Soil calibration bằng mẫu ADC khô/ẩm thực tế; không tự đặt calibration.
+- [ ] Edge safety/manual actuator bench acceptance trên simulator hoặc tải an toàn và phê duyệt riêng. Hiện không cho phép bật command creation/dispatch.
+
+### Trạng thái không thay đổi
+- Monitoring runtime theo Sprint 4: PASS theo evidence trước đó.
+- Camera software runtime: PASS giới hạn với synthetic provider; physical camera NOT VERIFIED.
+- Manual irrigation: workflow phần mềm fail-closed đã test; thiết bị/actuator physical NOT VERIFIED.
+- Automatic irrigation: dry-run evaluator; chưa hoàn tất toàn bộ feature.
+- ACTUATOR_CONTROL: NO-GO.
+# Deadline delivery — updated 07/12/2026
+
+## Done in local integration
+- [x] Automatic rule CRUD, bounded dry-run worker, evaluation history/API/UI.
+- [x] Manual-session priority, rule-batch round-robin, bounded ended-session aggregation, HTTP 409 concurrency conflict.
+- [x] Independent targeted QA and disposable LocalDB/API runtime checks; command table remains empty.
+- [x] Academic draft/checklist and hardware operator guide refreshed.
+
+## P0 before submission
+- [ ] Complete authenticated Browser MCP acceptance using an operator-known test account; login/register render, form validation and protected-route redirect are already verified.
+- [ ] Finish academic report, presentation, screenshots and evidence matrix; fill school/student placeholders from operator-provided facts.
+- [ ] Review final source/docs and produce local code-freeze commit before 10/12.
+
+## P1 / physical work (only when ready and separately approved)
+- [ ] Soil calibration: collect 30+ dry and 30+ controlled moist-soil ADC samples; do not fabricate endpoints.
+- [ ] ESP32-CAM: flash and LAN/auth/JPEG/MJPEG check only after explicit approval.
+- [ ] Edge actuator safety: firmware currently has no relay/pump output; retain command creation/dispatch disabled and ACTUATOR_CONTROL NO-GO.
+
+## Delivery constraints
+- [ ] Remote push/PR only through an authorized approval path. Previous push was rejected; do not retry or bypass.
+- [ ] No live database changes, MQTT command publication, firmware flash, or pump/relay operation in the current checkpoint.
+
+## Phase 8 release blockers — 12/12/2026
+- [ ] Improve Plant Doctor evidence grounding; add semantic source-entailment and adversarial prompt/image evaluation before public exposure. Current real-image assessment is NO-GO.
+- [ ] Add public-grade distributed AI request/resource budgets or disable Plant Doctor in any public fallback release.
+- [ ] Harden deployment process identity/startup cleanup, proxy request/body limits, CSP, snapshot/log retention and rehearse rollback.
+- [ ] Prepare a sanitized demo database and restricted account policy; current Phase 8 LocalDB is acceptance/test data.
+- [ ] Complete binary screenshot/PDF review with OCR or human inspection; current text-pattern scan is partial only.
+- [ ] Verify custom domain/Cloudflare account, external HTTPS, SignalR/WebSocket and public authentication only after separate approval for Named Tunnel/DNS activation.
+- [ ] Remove the obsolete rotated-password autofill entry from Chrome Password Manager.
+
+---

@@ -9,7 +9,12 @@ export function resolveApiBaseUrl({
   requireConfiguredBaseUrl = false,
   fallbackBaseUrl = 'http://localhost:5205',
 }: ApiBaseUrlOptions): string {
-  const normalized = configuredBaseUrl?.trim().replace(/\/+$/, '');
+  const raw = configuredBaseUrl?.trim();
+  // A single slash explicitly selects same-origin API and SignalR paths behind
+  // the local/public reverse proxy. Unset values still retain the dev fallback.
+  if (raw === '/') return '';
+
+  const normalized = raw?.replace(/\/+$/, '');
   if (normalized) return normalized;
 
   if (requireConfiguredBaseUrl) {

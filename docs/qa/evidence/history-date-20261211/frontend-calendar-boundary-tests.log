@@ -1,0 +1,13 @@
+
+> smartfarm-web@0.1.0 test
+> vitest run src/utils/history-date-range.test.ts
+
+
+ RUN  v5.1.0 C:/Users/Lenovo/.codex/worktrees/phase7-browser-acceptance/Smart-Farm-Mini/frontend/smartfarm-web
+
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  18:25:08
+   Duration  1.08s (transform 92%, import 5%, tests 2%, worker 1%)
+

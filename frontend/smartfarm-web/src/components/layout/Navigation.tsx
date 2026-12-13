@@ -2,9 +2,12 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import type { TranslationKey } from '../../locales/translations';
+import { isPlantDoctorEnabled } from '../../config/feature-flags';
 import {
   LayoutDashboard,
   Cpu,
+  Camera,
+  Sprout,
   Gauge,
   Droplets,
   History,
@@ -25,6 +28,8 @@ export interface NavigationItem {
 export const navigationItems: NavigationItem[] = [
   { path: '/dashboard', key: 'nav_dashboard', defaultLabel: 'Tổng quan', icon: LayoutDashboard },
   { path: '/devices', key: 'nav_devices', defaultLabel: 'Thiết bị', icon: Cpu },
+  { path: '/cameras', key: 'nav_cameras', defaultLabel: 'Camera', icon: Camera },
+  { path: '/plant-doctor', key: 'nav_plant_doctor', defaultLabel: 'Plant Doctor', icon: Sprout },
   { path: '/sensors', key: 'nav_sensors', defaultLabel: 'Cảm biến', icon: Gauge },
   { path: '/irrigation', key: 'nav_irrigation', defaultLabel: 'Tưới nước', icon: Droplets },
   { path: '/irrigation-history', key: 'nav_irrigation_history', defaultLabel: 'Lịch sử tưới', icon: History },
@@ -41,10 +46,13 @@ export interface NavigationProps {
 
 export default function Navigation({ isCollapsed = false, onItemClick }: NavigationProps) {
   const { t } = useLanguage();
+  const visibleItems = isPlantDoctorEnabled()
+    ? navigationItems
+    : navigationItems.filter(({ path }) => path !== '/plant-doctor');
 
   return (
     <nav aria-label={t('nav_dashboard', 'Điều hướng chính')} className="space-y-1">
-      {navigationItems.map(({ path, key, defaultLabel, icon: Icon, badge }) => {
+      {visibleItems.map(({ path, key, defaultLabel, icon: Icon, badge }) => {
         const label = t(key, defaultLabel);
         return (
           <NavLink

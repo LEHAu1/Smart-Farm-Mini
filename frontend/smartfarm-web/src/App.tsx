@@ -25,6 +25,10 @@ import CommandsPage from './pages/Commands';
 import ProfilePage from './pages/Profile';
 import SettingsPage from './pages/Settings';
 import NotFoundPage from './pages/NotFound';
+import CamerasPage from './pages/Cameras';
+import PlantDoctorPage from './pages/PlantDoctor';
+import { isPlantDoctorEnabled, isPublicRegistrationEnabled } from './config/feature-flags';
+import CameraDetailPage from './pages/Cameras/CameraDetail';
 import { lazy, Suspense } from 'react';
 
 const SylvaPreviewPage = lazy(() => import('./pages/SylvaPreview'));
@@ -34,6 +38,8 @@ const isDebug3D =
   (typeof window !== 'undefined' &&
     (new URLSearchParams(window.location.search).get('debug') === '1' ||
       localStorage.getItem('smartfarm_debug_3d') === 'true'));
+const plantDoctorEnabled = isPlantDoctorEnabled();
+const publicRegistrationEnabled = isPublicRegistrationEnabled();
 
 export default function App() {
   return (
@@ -67,14 +73,16 @@ export default function App() {
               </PublicRoute>
             }
           />
-          <Route
-            path="/register"
-            element={
-              <PublicRoute>
-                <RegisterPage />
-              </PublicRoute>
-            }
-          />
+          {publicRegistrationEnabled && (
+            <Route
+              path="/register"
+              element={
+                <PublicRoute>
+                  <RegisterPage />
+                </PublicRoute>
+              }
+            />
+          )}
 
           {/* Protected Main App Shell Routes */}
           <Route
@@ -88,6 +96,9 @@ export default function App() {
             
             {/* Devices & Device-scoped routes */}
             <Route path="/devices" element={<DevicesPage />} />
+            <Route path="/cameras" element={<CamerasPage />} />
+            {plantDoctorEnabled && <Route path="/plant-doctor" element={<PlantDoctorPage />} />}
+            <Route path="/cameras/:cameraId" element={<CameraDetailPage />} />
             <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
             <Route path="/devices/:deviceId/sensors" element={<DeviceDetailPlaceholder />} />
             <Route path="/devices/:deviceId/irrigation" element={<DeviceDetailPlaceholder />} />

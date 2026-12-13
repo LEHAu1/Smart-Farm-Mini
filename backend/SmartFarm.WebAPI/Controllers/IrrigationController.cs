@@ -21,11 +21,16 @@ namespace SmartFarm.WebAPI.Controllers
     {
         private readonly IIrrigationService _irrigationService;
         private readonly IDeviceService _deviceService;
+        private readonly IManualIrrigationService _manualIrrigationService;
+        private readonly IAutomaticIrrigationEvaluationService? _automaticEvaluationService;
 
-        public IrrigationController(IIrrigationService irrigationService, IDeviceService deviceService)
+        public IrrigationController(IIrrigationService irrigationService, IDeviceService deviceService, IManualIrrigationService manualIrrigationService,
+            IAutomaticIrrigationEvaluationService? automaticEvaluationService = null)
         {
             _irrigationService = irrigationService ?? throw new ArgumentNullException(nameof(irrigationService));
             _deviceService = deviceService ?? throw new ArgumentNullException(nameof(deviceService));
+            _manualIrrigationService = manualIrrigationService ?? throw new ArgumentNullException(nameof(manualIrrigationService));
+            _automaticEvaluationService = automaticEvaluationService;
         }
 
         // ── Quản lý quy tắc tưới (Irrigation Rules) ──────────────────
@@ -48,12 +53,27 @@ namespace SmartFarm.WebAPI.Controllers
             return Ok(rules);
         }
 
+        /// <summary>Returns owner-scoped, paginated dry-run rule evaluation history.</summary>
+        [HttpGet("devices/{deviceId:guid}/irrigation-evaluations")]
+        [ProducesResponseType(typeof(PageResult<IrrigationEvaluationDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetEvaluations(Guid deviceId, [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+        {
+            if (_automaticEvaluationService is null) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (pageNumber < 1 || pageSize is < 1 or > 100)
+                return BadRequest(new { code = "INVALID_PAGINATION", error = "pageNumber must be positive and pageSize must be between 1 and 100." });
+            var accessError = await this.EnsureDeviceAccessAsync(_deviceService, deviceId, cancellationToken);
+            if (accessError is not null) return accessError;
+            return Ok(await _automaticEvaluationService.GetHistoryPageAsync(deviceId, pageNumber, pageSize, cancellationToken));
+        }
+
         /// <summary>
         /// Tạo quy tắc tưới tự động mới cho thiết bị
         /// </summary>
         [HttpPost("devices/{deviceId:guid}/irrigation-rules")]
         [ProducesResponseType(typeof(IrrigationRuleDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -118,6 +138,7 @@ namespace SmartFarm.WebAPI.Controllers
         [HttpPatch("irrigation-rules/{ruleId:guid}/toggle")]
         [ProducesResponseType(typeof(IrrigationRuleDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -164,6 +185,30 @@ namespace SmartFarm.WebAPI.Controllers
 
         // ── Lịch sử & Trạng thái tưới (Irrigation Status & Logs) ─────
 
+        /// <summary>Queues a bounded manual start request. Acceptance does not imply pump execution.</summary>
+        [HttpPost("devices/{deviceId:guid}/irrigation/manual/start")]
+        public async Task<IActionResult> StartManual(Guid deviceId, [FromBody] StartManualIrrigationRequest request, CancellationToken cancellationToken)
+        {
+            if (request is null) return BadRequest(new { code = "INVALID_REQUEST", error = "Request body is required." });
+            var accessError = await this.EnsureDeviceAccessAsync(_deviceService, deviceId, cancellationToken);
+            if (accessError is not null) return accessError;
+            var (ownerId, _) = User.GetCurrentUserContext();
+            try { return Accepted(await _manualIrrigationService.StartAsync(ownerId, deviceId, request, cancellationToken)); }
+            catch (ManualIrrigationException ex) { return StatusCode(ex.StatusCode, new { code = ex.Code, error = ex.Message }); }
+        }
+
+        /// <summary>Queues a manual stop request. A response is not proof the pump stopped.</summary>
+        [HttpPost("devices/{deviceId:guid}/irrigation/manual/{sessionId:guid}/stop")]
+        public async Task<IActionResult> StopManual(Guid deviceId, Guid sessionId, [FromBody] StopManualIrrigationRequest request, CancellationToken cancellationToken)
+        {
+            if (request is null) return BadRequest(new { code = "INVALID_REQUEST", error = "Request body is required." });
+            var accessError = await this.EnsureDeviceAccessAsync(_deviceService, deviceId, cancellationToken);
+            if (accessError is not null) return accessError;
+            var (ownerId, _) = User.GetCurrentUserContext();
+            try { return Accepted(await _manualIrrigationService.StopAsync(ownerId, deviceId, sessionId, request, cancellationToken)); }
+            catch (ManualIrrigationException ex) { return StatusCode(ex.StatusCode, new { code = ex.Code, error = ex.Message }); }
+        }
+
         /// <summary>
         /// Kiểm tra trạng thái máy bơm đang chạy hay dừng của thiết bị
         /// </summary>
@@ -196,6 +241,7 @@ namespace SmartFarm.WebAPI.Controllers
             [FromQuery] IrrigationMode? mode = null,
             [FromQuery] DateTimeOffset? fromUtc = null,
             [FromQuery] DateTimeOffset? toUtc = null,
+            [FromQuery] DateTimeOffset? toExclusiveUtc = null,
             [FromQuery] int pageNumber = 1,
             [FromQuery] int pageSize = 20,
             CancellationToken cancellationToken = default)
@@ -214,7 +260,7 @@ namespace SmartFarm.WebAPI.Controllers
             Guid? filterOwnerId = isAdmin ? null : userId;
 
             var result = await _irrigationService.GetLogsPagedAsync(
-                filterOwnerId, deviceId, mode, pageNumber, pageSize, fromUtc, toUtc, cancellationToken);
+                filterOwnerId, deviceId, mode, pageNumber, pageSize, fromUtc, toUtc, toExclusiveUtc, cancellationToken);
 
             return Ok(result);
         }

@@ -5,6 +5,7 @@ import type { IrrigationLogDto } from '../../types/irrigation';
 import type { DeviceDto } from '../../types/device';
 import type { PageResult } from '../../types/common';
 import { Badge } from '../../components/common/Badge';
+import { historyDateRange } from '../../utils/history-date-range';
 import {
   Filter,
   ChevronLeft,
@@ -25,8 +26,9 @@ export default function HistoryPage() {
   // Filters
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const [selectedMode, setSelectedMode] = useState<string>('');
-  const [fromUtc, setFromUtc] = useState<string>('');
-  const [toUtc, setToUtc] = useState<string>('');
+  const [fromDate, setFromDate] = useState<string>('');
+  const [toDate, setToDate] = useState<string>('');
+  const [dateError, setDateError] = useState<'invalid-date' | 'reversed-range' | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Load devices for filter dropdown
@@ -45,7 +47,15 @@ export default function HistoryPage() {
   }, []);
 
   // Fetch paginated irrigation logs
-  const fetchLogs = useCallback(async () => {
+  const fetchLogs = useCallback(async (signal: AbortSignal) => {
+    const range = historyDateRange(fromDate, toDate);
+    setDateError(range.error);
+    if (range.error) {
+      setLogs([]);
+      setTotalCount(0);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const params = new URLSearchParams();
@@ -54,24 +64,28 @@ export default function HistoryPage() {
 
       if (selectedDeviceId) params.append('deviceId', selectedDeviceId);
       if (selectedMode) params.append('mode', selectedMode);
-      if (fromUtc) params.append('fromUtc', new Date(fromUtc).toISOString());
-      if (toUtc) params.append('toUtc', new Date(toUtc).toISOString());
+      if (range.fromUtc) params.append('fromUtc', range.fromUtc);
+      if (range.toExclusiveUtc) params.append('toExclusiveUtc', range.toExclusiveUtc);
 
-      const { data } = await apiClient.get<PageResult<IrrigationLogDto>>(`/api/irrigation-logs?${params.toString()}`);
-      if (data) {
+      const { data } = await apiClient.get<PageResult<IrrigationLogDto>>(`/api/irrigation-logs?${params.toString()}`, { signal });
+      if (!signal.aborted && data) {
         setLogs(data.items || []);
         setTotalCount(data.totalCount || 0);
       }
     } catch {
-      setLogs([]);
-      setTotalCount(0);
+      if (!signal.aborted) {
+        setLogs([]);
+        setTotalCount(0);
+      }
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
-  }, [pageIndex, selectedDeviceId, selectedMode, fromUtc, toUtc]);
+  }, [pageIndex, selectedDeviceId, selectedMode, fromDate, toDate]);
 
   useEffect(() => {
-    fetchLogs();
+    const controller = new AbortController();
+    void fetchLogs(controller.signal);
+    return () => controller.abort();
   }, [fetchLogs]);
 
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
@@ -79,8 +93,8 @@ export default function HistoryPage() {
   const handleResetFilters = () => {
     setSelectedDeviceId('');
     setSelectedMode('');
-    setFromUtc('');
-    setToUtc('');
+    setFromDate('');
+    setToDate('');
     setPageIndex(1);
   };
 
@@ -190,14 +204,17 @@ export default function HistoryPage() {
 
           {/* From Date */}
           <div>
-            <label className="block text-[11px] font-semibold text-muted mb-1">
+            <label htmlFor="history-from-date" className="block text-[11px] font-semibold text-muted mb-1">
               {language === 'vi' ? 'Từ ngày' : 'From Date'}
             </label>
             <input
+              id="history-from-date"
               type="date"
-              value={fromUtc}
+              value={fromDate}
+              aria-invalid={dateError !== null}
+              aria-describedby={dateError ? 'history-date-error' : 'history-date-help'}
               onChange={(e) => {
-                setFromUtc(e.target.value);
+                setFromDate(e.target.value);
                 setPageIndex(1);
               }}
               className="w-full rounded-xl glass-input px-3 py-2 text-xs font-medium text-ink"
@@ -206,20 +223,33 @@ export default function HistoryPage() {
 
           {/* To Date */}
           <div>
-            <label className="block text-[11px] font-semibold text-muted mb-1">
+            <label htmlFor="history-to-date" className="block text-[11px] font-semibold text-muted mb-1">
               {language === 'vi' ? 'Đến ngày' : 'To Date'}
             </label>
             <input
+              id="history-to-date"
               type="date"
-              value={toUtc}
+              value={toDate}
+              aria-invalid={dateError !== null}
+              aria-describedby={dateError ? 'history-date-error' : 'history-date-help'}
               onChange={(e) => {
-                setToUtc(e.target.value);
+                setToDate(e.target.value);
                 setPageIndex(1);
               }}
               className="w-full rounded-xl glass-input px-3 py-2 text-xs font-medium text-ink"
             />
           </div>
         </div>
+        <p id="history-date-help" className="text-xs text-muted">
+          {language === 'vi' ? 'Ngày được tính theo múi giờ trên thiết bị của bạn.' : "Dates use your device's local time."}
+        </p>
+        {dateError && (
+          <p id="history-date-error" role="alert" className="text-xs text-red-600">
+            {dateError === 'reversed-range'
+              ? (language === 'vi' ? 'Từ ngày phải trước hoặc bằng Đến ngày.' : 'From Date must be on or before To Date.')
+              : (language === 'vi' ? 'Ngày không hợp lệ hoặc ngoài phạm vi hỗ trợ.' : 'Date is invalid or outside the supported range.')}
+          </p>
+        )}
       </section>
 
       {/* Logs Table Panel */}

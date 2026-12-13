@@ -16,7 +16,9 @@ struct CommandRequest {
   char commandId[37] = {};
   char action[32] = {};
   char createdAtUtc[32] = {};
+  char expiresAtUtc[32] = {};
   int64_t createdAtEpoch = 0;
+  int64_t expiresAtEpoch = 0;
 };
 
 struct AckRecord {
@@ -75,6 +77,67 @@ struct CommandLedger {
   }
 };
 
+struct CommandClaimEntry {
+  bool valid = false;
+  char commandId[37] = {};
+  int64_t expiresAtEpoch = 0;
+};
+
+// Persistent claim data is separate from ACK records so command identity is
+// durably claimed before any output request. A claimed command is never replayed.
+struct CommandClaimLedger {
+  std::array<CommandClaimEntry, CommandLedgerCapacity> entries{};
+  int64_t lastStopIntentEpoch = 0;
+  bool stopOccurredWithoutTrustedUtc = false;
+
+  bool isClaimed(const char* commandId) const {
+    if (!isValidCommandId(commandId)) return false;
+    for (const auto& entry : entries) {
+      if (entry.valid && std::strcmp(entry.commandId, commandId) == 0) return true;
+    }
+    return false;
+  }
+
+  bool isClaimed(const char* commandId, int64_t nowEpoch) const {
+    if (!isValidCommandId(commandId)) return false;
+    for (const auto& entry : entries) {
+      if (entry.valid && entry.expiresAtEpoch > nowEpoch &&
+          std::strcmp(entry.commandId, commandId) == 0) return true;
+    }
+    return false;
+  }
+
+  bool claim(const char* commandId, int64_t expiresAtEpoch, int64_t nowEpoch) {
+    if (!isValidCommandId(commandId) || expiresAtEpoch <= nowEpoch || isClaimed(commandId, nowEpoch))
+      return false;
+
+    CommandClaimEntry* available = nullptr;
+    for (auto& entry : entries) {
+      if (!entry.valid || entry.expiresAtEpoch <= nowEpoch) {
+        available = &entry;
+        break;
+      }
+    }
+    if (!available) return false;
+
+    CommandClaimEntry replacement{};
+    replacement.valid = true;
+    std::memcpy(replacement.commandId, commandId, sizeof(replacement.commandId));
+    replacement.expiresAtEpoch = expiresAtEpoch;
+    *available = replacement;
+    return true;
+  }
+
+  bool recordStopIntent(int64_t stopEpoch) {
+    if (stopEpoch <= 0) {
+      stopOccurredWithoutTrustedUtc = true;
+      return true;
+    }
+    if (stopEpoch > lastStopIntentEpoch) lastStopIntentEpoch = stopEpoch;
+    return true;
+  }
+};
+
 class JsonReader {
  public:
   explicit JsonReader(std::string_view input) : input_(input) {}
@@ -86,6 +149,7 @@ class JsonReader {
     bool hasId = false;
     bool hasAction = false;
     bool hasCreatedAt = false;
+    bool hasExpiresAt = false;
     skipWhitespace();
     if (consume('}')) return false;
 
@@ -105,6 +169,9 @@ class JsonReader {
       } else if (std::strcmp(key, "createdAtUtc") == 0) {
         if (hasCreatedAt || !parseString(output.createdAtUtc, sizeof(output.createdAtUtc))) return false;
         hasCreatedAt = true;
+      } else if (std::strcmp(key, "expiresAtUtc") == 0) {
+        if (hasExpiresAt || !parseString(output.expiresAtUtc, sizeof(output.expiresAtUtc))) return false;
+        hasExpiresAt = true;
       } else if (!skipValue(0)) {
         return false;
       }
@@ -116,9 +183,11 @@ class JsonReader {
     }
 
     skipWhitespace();
-    return position_ == input_.size() && hasId && hasAction && hasCreatedAt &&
+    return position_ == input_.size() && hasId && hasAction && hasCreatedAt && hasExpiresAt &&
            isValidCommandId(output.commandId) && output.action[0] != '\0' &&
-           parseUtcTimestamp(output.createdAtUtc, output.createdAtEpoch);
+           parseUtcTimestamp(output.createdAtUtc, output.createdAtEpoch) &&
+           parseUtcTimestamp(output.expiresAtUtc, output.expiresAtEpoch) &&
+           output.expiresAtEpoch > output.createdAtEpoch;
   }
 
  private:

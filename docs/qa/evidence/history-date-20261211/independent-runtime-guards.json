@@ -1,0 +1,46 @@
+[
+  {
+    "pid": 17076,
+    "parent": 24412,
+    "name": "dotnet.exe",
+    "guards": {
+      "ASPNETCORE_URLS": "http://127.0.0.1:5418",
+      "ConnectionStrings__DefaultConnection": "Data Source=(localdb)\\MSSQLLocalDB;Initial Catalog=SmartFarmPhase7BrowserQA_20261211_774eb6cd;Integrated Security=True;TrustServerCertificate=True;MultipleActiveResultSets=True",
+      "Mqtt__Enabled": "false",
+      "Mqtt__CommandDispatchEnabled": "false",
+      "Mqtt__AcknowledgementTopicFilter": "",
+      "CommandQueue__CommandCreationEnabled": "false",
+      "ManualIrrigation__Enabled": "false",
+      "AutomaticIrrigation__EvaluationEnabled": "false",
+      "AutomaticIrrigation__DryRun": "true",
+      "AlertEngine__Enabled": "false",
+      "SensorAggregation__Enabled": "false",
+      "RuntimeWorkers__EnableInDevelopment": "false",
+      "VITE_API_BASE_URL": null,
+      "VITE_E2E_MODE": null,
+      "VITE_CONTROL_DISABLED": null
+    }
+  },
+  {
+    "pid": 22708,
+    "parent": 4756,
+    "name": "node.exe",
+    "guards": {
+      "ASPNETCORE_URLS": "http://127.0.0.1:5418",
+      "ConnectionStrings__DefaultConnection": "Data Source=(localdb)\\MSSQLLocalDB;Initial Catalog=SmartFarmPhase7BrowserQA_20261211_774eb6cd;Integrated Security=True;TrustServerCertificate=True;MultipleActiveResultSets=True",
+      "Mqtt__Enabled": "false",
+      "Mqtt__CommandDispatchEnabled": "false",
+      "Mqtt__AcknowledgementTopicFilter": "",
+      "CommandQueue__CommandCreationEnabled": "false",
+      "ManualIrrigation__Enabled": "false",
+      "AutomaticIrrigation__EvaluationEnabled": "false",
+      "AutomaticIrrigation__DryRun": "true",
+      "AlertEngine__Enabled": "false",
+      "SensorAggregation__Enabled": "false",
+      "RuntimeWorkers__EnableInDevelopment": "false",
+      "VITE_API_BASE_URL": "http://127.0.0.1:5373",
+      "VITE_E2E_MODE": "true",
+      "VITE_CONTROL_DISABLED": "true"
+    }
+  }
+]

@@ -8,6 +8,31 @@ export enum IrrigationStatus {
   Completed = 2,
   Stopped = 3,
   Failed = 4,
+  StartPending = 5,
+  StopPending = 6,
+}
+
+export interface StartManualIrrigationRequest {
+  idempotencyKey: string;
+  durationSeconds: number;
+}
+
+export interface StopManualIrrigationRequest {
+  idempotencyKey: string;
+}
+
+export interface ManualIrrigationOperationDto {
+  sessionId: string;
+  deviceId: string;
+  commandId: string;
+  commandAction: 'START_PUMP' | 'STOP_PUMP';
+  commandStatus: 'Pending' | 'Acknowledged' | 'Completed' | 'Failed' | string;
+  sessionStatus: string;
+  requestedDurationSeconds: number;
+  commandExpiresAtUtc: string;
+  deviceReportedCompleted: boolean;
+  physicalCompletionVerified: boolean;
+  statusMessage: string;
 }
 
 export interface IrrigationRuleDto {
@@ -22,6 +47,22 @@ export interface IrrigationRuleDto {
   createdAtUtc: string;
   updatedAtUtc: string;
   lastTriggeredAtUtc?: string | null;
+}
+
+/** A persisted automatic-rule evaluation. Dry-run records never represent actuator execution. */
+export interface IrrigationEvaluationDto {
+  id: string;
+  ruleId: string;
+  deviceId: string;
+  evaluatedAtUtc: string;
+  decision: string;
+  reasonCodes: string[];
+  isDryRun: boolean;
+  soilMoisture?: number | null;
+  soilMoistureAtUtc?: string | null;
+  waterLevel?: number | null;
+  waterLevelAtUtc?: string | null;
+  commandCreated: boolean;
 }
 
 export interface CreateIrrigationRuleRequest {

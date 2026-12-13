@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SmartFarm.Application.Common.Exceptions;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.Common;
@@ -51,7 +52,7 @@ namespace SmartFarm.Application.Services
             var existingActive = await _ruleRepository.GetActiveRuleByDeviceIdAsync(request.DeviceId, cancellationToken);
             if (existingActive != null)
             {
-                throw new InvalidOperationException("Thiết bị đã có một quy tắc tưới đang hoạt động. Vui lòng tắt quy tắc hiện tại trước khi tạo mới.");
+                throw new IrrigationRuleConflictException();
             }
 
             var nowUtc = DateTimeOffset.UtcNow;
@@ -129,7 +130,7 @@ namespace SmartFarm.Application.Services
                 var existingActive = await _ruleRepository.GetActiveRuleByDeviceIdAsync(rule.DeviceId, cancellationToken);
                 if (existingActive != null && existingActive.Id != rule.Id)
                 {
-                    throw new InvalidOperationException("Thiết bị đã có quy tắc tưới khác đang bật. Vui lòng tắt quy tắc đó trước.");
+                    throw new IrrigationRuleConflictException();
                 }
 
                 rule.Enable(nowUtc);
@@ -250,10 +251,17 @@ namespace SmartFarm.Application.Services
             int pageSize,
             DateTimeOffset? fromUtc = null,
             DateTimeOffset? toUtc = null,
+            DateTimeOffset? toExclusiveUtc = null,
             CancellationToken cancellationToken = default)
         {
+            if (toUtc.HasValue && toExclusiveUtc.HasValue)
+                throw new ArgumentException("Specify either toUtc (inclusive) or toExclusiveUtc, not both.");
+            if (fromUtc.HasValue && ((toExclusiveUtc.HasValue && fromUtc.Value >= toExclusiveUtc.Value) ||
+                (toUtc.HasValue && fromUtc.Value > toUtc.Value)))
+                throw new ArgumentException("The history date range is invalid.");
+
             var (items, totalCount) = await _logRepository.GetPagedAsync(
-                ownerId, deviceId, mode, pageNumber, pageSize, fromUtc, toUtc, cancellationToken);
+                ownerId, deviceId, mode, pageNumber, pageSize, fromUtc, toUtc, toExclusiveUtc, cancellationToken);
 
             var dtos = items.Select(MapLogToDto).ToList();
             return new PageResult<IrrigationLogDto>(dtos, totalCount, pageNumber < 1 ? 1 : pageNumber, pageSize < 1 ? 20 : Math.Min(pageSize, 100));

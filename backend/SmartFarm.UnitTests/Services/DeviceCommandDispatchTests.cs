@@ -7,6 +7,7 @@ using SmartFarm.Application.Contracts.Services;
 using SmartFarm.Application.DTOs.DeviceCommand;
 using SmartFarm.Application.Services;
 using SmartFarm.Domain.Entities;
+using SmartFarm.Domain.Enums;
 
 namespace SmartFarm.UnitTests.Services;
 
@@ -82,6 +83,44 @@ public sealed class DeviceCommandDispatchTests
         Assert.Contains("telemetry-only", error.Message);
         devices.VerifyNoOtherCalls();
         commands.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task AcknowledgeAndCompleteCommandAsync_CompletesAtomicallyWithOneSave()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var command = new DeviceCommand(Guid.NewGuid(), "CMD-COMPLETE", "START_PUMP", now.AddSeconds(-10),
+            expiresAtUtc: now.AddSeconds(10));
+        var commands = new Mock<IDeviceCommandRepository>();
+        commands.Setup(repository => repository.GetByIdAsync(command.Id, It.IsAny<CancellationToken>())).ReturnsAsync(command);
+        commands.Setup(repository => repository.UpdateAsync(command, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        commands.Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        var service = new DeviceCommandService(commands.Object, Mock.Of<IDeviceRepository>(),
+            new DeviceCommandQueueOptions(), NullLogger<DeviceCommandService>.Instance);
+
+        var result = await service.AcknowledgeAndCompleteCommandAsync(command.Id, now);
+
+        Assert.Equal(CommandStatus.Completed, result.Status);
+        Assert.Equal(now, result.AcknowledgedAtUtc);
+        Assert.Equal(now, result.CompletedAtUtc);
+        commands.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AcknowledgeCommandAtAsync_RejectsTimestampAtOrAfterExpiryBeforeWrite()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var command = new DeviceCommand(Guid.NewGuid(), "CMD-EXPIRED", "START_PUMP", now.AddMinutes(-2),
+            expiresAtUtc: now.AddSeconds(-1));
+        var commands = new Mock<IDeviceCommandRepository>();
+        commands.Setup(repository => repository.GetByIdAsync(command.Id, It.IsAny<CancellationToken>())).ReturnsAsync(command);
+        var service = new DeviceCommandService(commands.Object, Mock.Of<IDeviceRepository>(),
+            new DeviceCommandQueueOptions(), NullLogger<DeviceCommandService>.Instance);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AcknowledgeCommandAtAsync(command.Id, now));
+
+        commands.Verify(repository => repository.UpdateAsync(It.IsAny<DeviceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        commands.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private static Device CreateOnlineDevice()

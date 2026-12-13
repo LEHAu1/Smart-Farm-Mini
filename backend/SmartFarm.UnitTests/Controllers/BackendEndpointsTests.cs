@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SmartFarm.Application.Common.Configurations;
@@ -20,6 +22,7 @@ using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Application.Services;
 using SmartFarm.WebAPI.Controllers;
+using SmartFarm.WebAPI.Security;
 
 namespace SmartFarm.UnitTests.Controllers;
 
@@ -32,6 +35,7 @@ public class BackendEndpointsTests
     private readonly Mock<IDeviceCommandService> _commands = new(MockBehavior.Strict);
     private readonly Mock<IAuthService> _auth = new(MockBehavior.Strict);
     private readonly Mock<IIrrigationService> _irrigation = new(MockBehavior.Strict);
+    private readonly Mock<IManualIrrigationService> _manualIrrigation = new(MockBehavior.Strict);
 
     [Fact]
     public async Task GetAlerts_ForwardsOwnerFiltersAndPagination()
@@ -118,13 +122,13 @@ public class BackendEndpointsTests
         SetDeviceOwner(_userId);
         var command = new DeviceCommandDto { Id = Guid.NewGuid(), DeviceId = _deviceId, Status = CommandStatus.Pending };
         _commands.Setup(service => service.CreateCommandAsync(
-                It.Is<CreateDeviceCommandRequest>(r => r.DeviceId == _deviceId && r.Action == "START_PUMP" && r.Payload == "{\"duration\":5}"),
+                It.Is<CreateDeviceCommandRequest>(r => r.DeviceId == _deviceId && r.Action == "RESET_SYSTEM" && r.Payload == "{}"),
                 CancellationToken.None))
             .ReturnsAsync(command);
         var controller = WithUser(new DeviceCommandsController(_commands.Object, _devices.Object));
 
         var result = await controller.Create(_deviceId,
-            new ManualDeviceCommandRequest { Action = "START_PUMP", Payload = "{\"duration\":5}" }, CancellationToken.None);
+            new ManualDeviceCommandRequest { Action = "RESET_SYSTEM", Payload = "{}" }, CancellationToken.None);
 
         var response = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status201Created, response.StatusCode);
@@ -144,11 +148,13 @@ public class BackendEndpointsTests
             NullLogger<DeviceCommandService>.Instance);
         var controller = WithUser(new DeviceCommandsController(commandService, _devices.Object));
 
-        await Assert.ThrowsAsync<DeviceCommandCreationDisabledException>(() => controller.Create(
+        var result = await controller.Create(
             _deviceId,
             new ManualDeviceCommandRequest { Action = "START_PUMP" },
-            CancellationToken.None));
+            CancellationToken.None);
 
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal("MANUAL_IRRIGATION_ENDPOINT_REQUIRED", conflict.Value!.GetType().GetProperty("code")!.GetValue(conflict.Value));
         commandRepository.VerifyNoOtherCalls();
         deviceRepository.VerifyNoOtherCalls();
     }
@@ -191,7 +197,7 @@ public class BackendEndpointsTests
         var request = new UpdateProfileRequest { DisplayName = "Smart Farm", PhoneNumber = "0900000000" };
         var profile = new UserProfileDto { Id = _userId, DisplayName = request.DisplayName, PhoneNumber = request.PhoneNumber };
         _auth.Setup(service => service.UpdateProfileAsync(_userId, request, CancellationToken.None)).ReturnsAsync(profile);
-        var controller = WithUser(new AuthController(_auth.Object));
+        var controller = WithUser(CreateAuthController());
 
         var result = await controller.UpdateProfile(request, CancellationToken.None);
 
@@ -209,7 +215,7 @@ public class BackendEndpointsTests
         };
         _auth.Setup(service => service.ChangePasswordAsync(_userId, request, CancellationToken.None))
             .Returns(Task.CompletedTask);
-        var controller = WithUser(new AuthController(_auth.Object));
+        var controller = WithUser(CreateAuthController());
 
         var result = await controller.ChangePassword(request, CancellationToken.None);
 
@@ -217,9 +223,33 @@ public class BackendEndpointsTests
     }
 
     [Fact]
+    public async Task LogoutAll_RevokesSessionsForAuthenticatedUserOnly()
+    {
+        _auth.Setup(service => service.RevokeAllSessionsAsync(_userId, CancellationToken.None)).ReturnsAsync(3);
+        var controller = WithUser(CreateAuthController());
+
+        var result = await controller.LogoutAll(CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(3, ok.Value!.GetType().GetProperty("revokedSessions")!.GetValue(ok.Value));
+        _auth.Verify(service => service.RevokeAllSessionsAsync(_userId, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
+    public async Task Register_WhenPublicRegistrationDisabled_ReturnsNotFoundWithoutCreatingAccount()
+    {
+        var controller = WithUser(CreateAuthController(registrationEnabled: false, environmentName: "Production"));
+
+        var result = await controller.Register(new RegisterRequest(), CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status404NotFound, Assert.IsType<NotFoundObjectResult>(result).StatusCode);
+        _auth.Verify(service => service.RegisterAsync(It.IsAny<RegisterRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ProfileActions_WithInvalidUserId_DoNotCallAuthService()
     {
-        var controller = WithUser(new AuthController(_auth.Object), subject: "invalid");
+        var controller = WithUser(CreateAuthController(), subject: "invalid");
 
         var update = await controller.UpdateProfile(new UpdateProfileRequest(), CancellationToken.None);
         var change = await controller.ChangePassword(new ChangePasswordRequest(), CancellationToken.None);
@@ -302,7 +332,7 @@ public class BackendEndpointsTests
         var log = new IrrigationLogDto { Id = logId, DeviceId = _deviceId, Mode = IrrigationMode.Automatic };
         _irrigation.Setup(service => service.GetLogByIdAsync(logId, CancellationToken.None)).ReturnsAsync(log);
         SetDeviceOwner(_userId);
-        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object));
+        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object, _manualIrrigation.Object));
 
         var result = await controller.GetLogById(logId, CancellationToken.None);
 
@@ -315,7 +345,7 @@ public class BackendEndpointsTests
     {
         var logId = Guid.NewGuid();
         _irrigation.Setup(service => service.GetLogByIdAsync(logId, CancellationToken.None)).ReturnsAsync((IrrigationLogDto?)null);
-        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object));
+        var controller = WithUser(new IrrigationController(_irrigation.Object, _devices.Object, _manualIrrigation.Object));
 
         var missing = await controller.GetLogById(logId, CancellationToken.None);
         Assert.IsType<NotFoundObjectResult>(missing);
@@ -481,5 +511,18 @@ public class BackendEndpointsTests
             HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
         };
         return controller;
+    }
+
+    private AuthController CreateAuthController(bool registrationEnabled = true, string environmentName = "Development")
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [AuthRegistrationPolicy.ConfigurationKey] = registrationEnabled.ToString()
+            })
+            .Build();
+        var environment = new Mock<IHostEnvironment>();
+        environment.SetupGet(value => value.EnvironmentName).Returns(environmentName);
+        return new AuthController(_auth.Object, configuration, environment.Object);
     }
 }

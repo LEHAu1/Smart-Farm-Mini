@@ -8,15 +8,23 @@ constexpr char WifiSsid[] = "REPLACE_W";
 constexpr char WifiPassword[] = "REPLACE_WITH_WIFI_PASSWORD";
 constexpr char DeviceCode[] = "REPLACE_WITH_REGISTERED_DEVICE_CODE";
 
-// Values match the supplied EMQX public-broker example.
-constexpr char MqttHost[] = "broker.emqx.io";
+// Smart Farm Mini EMQX Cloud deployment for telemetry.
+constexpr char MqttHost[] = "w9d01192.ala.asia-southeast1.emqxsl.com";
 constexpr uint16_t MqttPort = 8883;
 constexpr char MqttUsername[] = "REPLACE_WITH_MQTT_USERNAME";
 constexpr char MqttPassword[] = "REPLACE_WITH_MQTT_PASSWORD";
 constexpr bool MqttUseTls = true;
 // Telemetry-only mode never subscribes to commands or publishes acknowledgements.
 constexpr bool TelemetryOnly = true;
-// DigiCert Global Root G2 from the supplied EMQX public-broker example.
+// Hardware integration is intentionally inert until the actual board, driver,
+// relay wiring, polarity, and no-pulse boot sequence have been verified.
+#define SMARTFARM_ACTUATOR_ENABLED 0
+#define SMARTFARM_ACTUATOR_BOARD_WIRING_VERIFIED 0
+#define SMARTFARM_ACTUATOR_RELAY_PIN -1
+// 0 = Unknown, 1 = ActiveHigh, 2 = ActiveLow. Keep Unknown until measured.
+#define SMARTFARM_ACTUATOR_RELAY_POLARITY 0
+#define SMARTFARM_ACTUATOR_MAX_RUNTIME_MS 0
+// DigiCert Global Root G2 validates the deployment certificate chain.
 constexpr char MqttRootCa[] = R"PEM(
 -----BEGIN CERTIFICATE-----
 MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh

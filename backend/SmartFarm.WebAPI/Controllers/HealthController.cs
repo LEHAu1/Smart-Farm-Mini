@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Configuration;
 using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Persistence.Data;
+using SmartFarm.Application.PlantDoctor;
 using SmartFarm.WebAPI.BackgroundServices;
+using SmartFarm.WebAPI.Security;
 
 namespace SmartFarm.WebAPI.Controllers
 {
@@ -23,6 +26,8 @@ namespace SmartFarm.WebAPI.Controllers
         private readonly AlertEngineOptions _alertEngineOptions;
         private readonly HourlySensorAggregationOptions _aggregationOptions;
         private readonly TelemetryWorkerRuntimeState _workerRuntimeState;
+        private readonly bool _registrationEnabled;
+        private readonly PlantDoctorReleaseOptions _plantDoctorReleaseOptions;
 
         public HealthController(
             SmartFarmDbContext dbContext,
@@ -31,7 +36,9 @@ namespace SmartFarm.WebAPI.Controllers
             DeviceCommandQueueOptions? commandQueueOptions = null,
             IOptions<AlertEngineOptions>? alertEngineOptions = null,
             IOptions<HourlySensorAggregationOptions>? aggregationOptions = null,
-            TelemetryWorkerRuntimeState? workerRuntimeState = null)
+            TelemetryWorkerRuntimeState? workerRuntimeState = null,
+            IConfiguration? configuration = null,
+            IOptions<PlantDoctorReleaseOptions>? plantDoctorReleaseOptions = null)
         {
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
             _mqttSettings = mqttSettings?.Value ?? throw new ArgumentNullException(nameof(mqttSettings));
@@ -40,6 +47,8 @@ namespace SmartFarm.WebAPI.Controllers
             _alertEngineOptions = alertEngineOptions?.Value ?? new AlertEngineOptions();
             _aggregationOptions = aggregationOptions?.Value ?? new HourlySensorAggregationOptions();
             _workerRuntimeState = workerRuntimeState ?? new TelemetryWorkerRuntimeState();
+            _registrationEnabled = bool.TryParse(configuration?[AuthRegistrationPolicy.ConfigurationKey], out var enabled) && enabled;
+            _plantDoctorReleaseOptions = plantDoctorReleaseOptions?.Value ?? new PlantDoctorReleaseOptions();
         }
 
         /// <summary>
@@ -148,6 +157,9 @@ namespace SmartFarm.WebAPI.Controllers
                 mqttUsernameIsBackend = string.Equals(_mqttSettings.Username, "smartfarm_backend", StringComparison.Ordinal),
                 commandDispatchEnabled = _mqttSettings.CommandDispatchEnabled,
                 commandCreationEnabled = _commandQueueOptions.CommandCreationEnabled,
+                registrationEnabled = _registrationEnabled,
+                plantDoctorImageAssessmentEnabled = _plantDoctorReleaseOptions.EnableImageAssessment,
+                plantDoctorChatEnabled = _plantDoctorReleaseOptions.EnableChat,
                 alertEngineEnabled = _alertEngineOptions.Enabled && _workerRuntimeState.AlertStatus == "Enabled",
                 alertEngineConfigured = _alertEngineOptions.Enabled,
                 alertEngineStatus = _workerRuntimeState.AlertStatus,

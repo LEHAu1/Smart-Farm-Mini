@@ -1,0 +1,12 @@
+# TEMPLATE ONLY. Do not activate until independent local release QA and explicit operator approval.
+# Keep the tunnel UUID, credentials JSON and authorized hostname out of Git.
+tunnel: <APPROVED_NAMED_TUNNEL_UUID>
+credentials-file: <ABSOLUTE_PATH_TO_PRIVATE_TUNNEL_CREDENTIAL_JSON>
+ingress:
+  - hostname: <APPROVED_DEMO_HOSTNAME>
+    service: http://127.0.0.1:5290
+    originRequest:
+      connectTimeout: 10s
+      keepAliveTimeout: 90s
+      tcpKeepAlive: 30s
+  - service: http_status:404
