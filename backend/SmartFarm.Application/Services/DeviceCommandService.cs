@@ -24,18 +24,21 @@ namespace SmartFarm.Application.Services
         private readonly IDeviceCommandRepository _commandRepository;
         private readonly IDeviceRepository _deviceRepository;
         private readonly DeviceCommandQueueOptions _queueOptions;
+        private readonly IManualIrrigationRepository? _manualIrrigationRepository;
         private readonly ILogger<DeviceCommandService> _logger;
 
         public DeviceCommandService(
             IDeviceCommandRepository commandRepository,
             IDeviceRepository deviceRepository,
             DeviceCommandQueueOptions queueOptions,
-            ILogger<DeviceCommandService> logger)
+            ILogger<DeviceCommandService> logger,
+            IManualIrrigationRepository? manualIrrigationRepository = null)
         {
             _commandRepository = commandRepository ?? throw new ArgumentNullException(nameof(commandRepository));
             _deviceRepository = deviceRepository ?? throw new ArgumentNullException(nameof(deviceRepository));
             _queueOptions = queueOptions ?? throw new ArgumentNullException(nameof(queueOptions));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _manualIrrigationRepository = manualIrrigationRepository;
         }
 
         public async Task<DeviceCommandDto> CreateCommandAsync(
@@ -144,18 +147,56 @@ namespace SmartFarm.Application.Services
 
         public async Task<DeviceCommandDto> AcknowledgeCommandAsync(Guid commandId, CancellationToken cancellationToken = default)
         {
+            return await AcknowledgeCommandAtAsync(commandId, DateTimeOffset.UtcNow, cancellationToken);
+        }
+
+        public async Task<DeviceCommandDto> AcknowledgeCommandAtAsync(
+            Guid commandId,
+            DateTimeOffset acknowledgedAtUtc,
+            CancellationToken cancellationToken = default)
+        {
+            if (acknowledgedAtUtc.Offset != TimeSpan.Zero)
+                throw new ArgumentException("Acknowledgement timestamp must be UTC.", nameof(acknowledgedAtUtc));
+
             var command = await _commandRepository.GetByIdAsync(commandId, cancellationToken);
             if (command == null)
             {
                 throw new KeyNotFoundException($"Device command with ID '{commandId}' was not found.");
             }
 
-            command.Acknowledge(DateTimeOffset.UtcNow);
+            if (acknowledgedAtUtc >= command.ExpiresAtUtc)
+                throw new InvalidOperationException("Expired commands cannot be acknowledged.");
+
+            command.Acknowledge(acknowledgedAtUtc);
 
             await _commandRepository.UpdateAsync(command, cancellationToken);
             await _commandRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Lệnh ID {CommandId} ({CommandCode}) đã được thiết bị tiếp nhận.", commandId, command.CommandCode);
+            return MapToDto(command);
+        }
+
+        public async Task<DeviceCommandDto> AcknowledgeAndCompleteCommandAsync(
+            Guid commandId,
+            DateTimeOffset acknowledgedAtUtc,
+            CancellationToken cancellationToken = default)
+        {
+            if (acknowledgedAtUtc.Offset != TimeSpan.Zero)
+                throw new ArgumentException("Acknowledgement timestamp must be UTC.", nameof(acknowledgedAtUtc));
+
+            var command = await _commandRepository.GetByIdAsync(commandId, cancellationToken);
+            if (command is null)
+                throw new KeyNotFoundException($"Device command with ID '{commandId}' was not found.");
+            if (command.Status != CommandStatus.Pending || acknowledgedAtUtc >= command.ExpiresAtUtc)
+                throw new InvalidOperationException("A pending command can only be completed from a report received before expiry.");
+
+            command.Acknowledge(acknowledgedAtUtc);
+            command.Complete(acknowledgedAtUtc);
+            await _commandRepository.UpdateAsync(command, cancellationToken);
+            if (!await UpdateIrrigationLifecycleAsync(command, cancellationToken))
+                await _commandRepository.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Lệnh ID {CommandId} ({CommandCode}) được thiết bị xác nhận và hoàn thành trong cùng một lần cập nhật.", commandId, command.CommandCode);
             return MapToDto(command);
         }
 
@@ -170,7 +211,8 @@ namespace SmartFarm.Application.Services
             command.Complete(DateTimeOffset.UtcNow);
 
             await _commandRepository.UpdateAsync(command, cancellationToken);
-            await _commandRepository.SaveChangesAsync(cancellationToken);
+            if (!await UpdateIrrigationLifecycleAsync(command, cancellationToken))
+                await _commandRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Lệnh ID {CommandId} ({CommandCode}) đã hoàn thành thành công.", commandId, command.CommandCode);
             return MapToDto(command);
@@ -187,7 +229,18 @@ namespace SmartFarm.Application.Services
             command.Fail(errorMessage, DateTimeOffset.UtcNow);
 
             await _commandRepository.UpdateAsync(command, cancellationToken);
-            await _commandRepository.SaveChangesAsync(cancellationToken);
+            if (command.IrrigationLogId is Guid sessionId && _manualIrrigationRepository is not null)
+            {
+                var session = await _manualIrrigationRepository.GetSessionAsync(sessionId, command.DeviceId, cancellationToken);
+                if (session is not null)
+                {
+                    if (command.Action == "START_PUMP" && session.Status == IrrigationStatus.StartPending) session.MarkStartFailed(DateTimeOffset.UtcNow, errorMessage);
+                    else if (command.Action == "STOP_PUMP" && session.Status == IrrigationStatus.StopPending) session.MarkStopFailed(DateTimeOffset.UtcNow, errorMessage);
+                    await _manualIrrigationRepository.SaveLifecycleAsync(command, session, cancellationToken);
+                }
+                else await _commandRepository.SaveChangesAsync(cancellationToken);
+            }
+            else await _commandRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogWarning("Lệnh ID {CommandId} ({CommandCode}) thất bại: {Error}", commandId, command.CommandCode, errorMessage);
             return MapToDto(command);
@@ -216,6 +269,21 @@ namespace SmartFarm.Application.Services
                 ExpiresAtUtc = entity.ExpiresAtUtc,
                 DispatchAttemptCount = entity.DispatchAttemptCount
             };
+        }
+
+        private async Task<bool> UpdateIrrigationLifecycleAsync(DeviceCommand command, CancellationToken cancellationToken)
+        {
+            if (command.IrrigationLogId is not Guid sessionId || _manualIrrigationRepository is null) return false;
+            var session = await _manualIrrigationRepository.GetSessionAsync(sessionId, command.DeviceId, cancellationToken);
+            if (session is null) return false;
+            var now = DateTimeOffset.UtcNow;
+            if (command.Action == "START_PUMP" && session.Status == IrrigationStatus.StartPending)
+                session.MarkStartReportedRunning(now);
+            else if (command.Action == "STOP_PUMP" && session.Status == IrrigationStatus.StopPending)
+                session.Stop(now, "Device reported stop completion; independent physical verification is unavailable.", deviceReportedCompleted: true);
+            else return false;
+            await _manualIrrigationRepository.SaveLifecycleAsync(command, session, cancellationToken);
+            return true;
         }
     }
 }

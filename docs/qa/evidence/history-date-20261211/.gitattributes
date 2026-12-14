@@ -1,0 +1,3 @@
+# Preserve raw captured evidence bytes; these files are data, not product source.
+*.log -text -diff
+*.json -text -diff

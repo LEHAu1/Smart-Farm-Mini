@@ -31,6 +31,9 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
 
             builder.Property(c => c.Payload);
 
+            builder.Property(c => c.IdempotencyKey).HasMaxLength(64);
+            builder.Property(c => c.IrrigationLogId);
+
             // Enum lưu TINYINT
             builder.Property(c => c.Status)
                 .IsRequired()
@@ -62,6 +65,21 @@ namespace SmartFarm.Infrastructure.Persistence.Configurations
                 .WithMany()
                 .HasForeignKey(c => c.DeviceId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne<IrrigationLog>()
+                .WithMany()
+                .HasForeignKey(c => c.IrrigationLogId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasIndex(c => new { c.DeviceId, c.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("[IdempotencyKey] IS NOT NULL")
+                .HasDatabaseName("IX_DeviceCommands_DeviceId_IdempotencyKey");
+
+            builder.HasIndex(c => new { c.IrrigationLogId, c.Action })
+                .IsUnique()
+                .HasFilter("[IrrigationLogId] IS NOT NULL")
+                .HasDatabaseName("IX_DeviceCommands_IrrigationLog_Action");
 
             // Index tra lệnh đang Pending của thiết bị
             builder.HasIndex(c => new { c.DeviceId, c.Status })

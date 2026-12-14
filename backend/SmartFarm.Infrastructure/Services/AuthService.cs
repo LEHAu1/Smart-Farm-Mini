@@ -370,6 +370,25 @@ namespace SmartFarm.Infrastructure.Services
             }
         }
 
+        public async Task<int> RevokeAllSessionsAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            if (userId == Guid.Empty)
+                throw new ArgumentException("User ID không hợp lệ.", nameof(userId));
+
+            var now = DateTimeOffset.UtcNow;
+            var activeTokens = await _context.RefreshTokens
+                .Where(token => token.UserId == userId && token.RevokedAtUtc == null && token.ExpiresAtUtc > now)
+                .ToListAsync(cancellationToken);
+
+            foreach (var token in activeTokens)
+                token.Revoke(now, "LOGOUT_ALL");
+
+            if (activeTokens.Count > 0)
+                await _context.SaveChangesAsync(cancellationToken);
+
+            return activeTokens.Count;
+        }
+
         public async Task<UserProfileDto> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default)
         {
             var user = await _userManager.FindByIdAsync(userId.ToString());

@@ -30,6 +30,7 @@ namespace SmartFarm.Application.Contracts.Services
             int pageSize,
             DateTimeOffset? fromUtc = null,
             DateTimeOffset? toUtc = null,
+            DateTimeOffset? toExclusiveUtc = null,
             CancellationToken cancellationToken = default);
         Task<IrrigationStatusDto> GetCurrentStatusAsync(Guid deviceId, CancellationToken cancellationToken = default);
     }

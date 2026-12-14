@@ -612,6 +612,21 @@ export enum CommandStatus {
   - Backend đang thực thi thông qua MQTT Hosted Service.
   - Dự kiến bổ sung REST Controller: `POST /api/devices/{deviceId}/commands`.
 
+#### 28. Quản lý camera và giám sát hình ảnh (`CamerasController`)
+- **Bảo vệ:** mọi endpoint yêu cầu JWT. Tất cả truy vấn camera/snapshot scope theo owner; thiết bị gắn kèm phải thuộc cùng owner. API chỉ nhận `providerKey` đã có trong danh mục cấu hình máy chủ, không nhận URL hay credential camera.
+- `GET /api/cameras/providers` — danh mục provider được cấu hình, chỉ trả key/tên/loại/capability; trả mảng rỗng khi tính năng tắt.
+- `GET /api/cameras?pageNumber=1&pageSize=20` — danh sách owner-scoped, trả `PageResult<CameraDto>`.
+- `GET /api/cameras/{id}` — chi tiết camera.
+- `POST /api/cameras` — tạo camera từ `{ displayName, providerKey, associatedDeviceId? }`; camera mới mặc định disabled.
+- `PUT /api/cameras/{id}` — sửa metadata/trạng thái từ `{ displayName, providerKey, associatedDeviceId?, isEnabled }`.
+- `DELETE /api/cameras/{id}` — soft-disable/soft-delete; không xóa snapshot lịch sử.
+- `GET /api/cameras/{id}/status` — kiểm tra provider và trả connection state/last contact.
+- `GET /api/cameras/{id}/stream` — proxy stream MJPEG có xác thực, timeout, giới hạn đồng thời và hủy upstream khi client ngắt.
+- `POST /api/cameras/{id}/snapshots` — lấy JPEG qua provider, xác thực image/size, lưu file private với tên server-generated và ghi metadata.
+- `GET /api/cameras/{id}/snapshots?pageNumber=1&pageSize=20` — metadata snapshot có phân trang.
+- `GET /api/cameras/{id}/snapshots/{snapshotId}` — trả JPEG chỉ sau owner check; không lộ đường dẫn storage/upstream.
+- **Configuration/safety:** `CameraMonitoring:Enabled=false` mặc định; chỉ dùng provider nguồn operator cấu hình với IP private chính xác nằm trong allowlist. Redirect bị tắt; HTTP source bị giới hạn timeout, kích thước ảnh, thời lượng stream và storage quota. Upstream token không thuộc database/API response/log. Physical camera chưa được xác minh.
+
 ---
 
 ## 4. Bảng tổng hợp đối chiếu Endpoint — UI Route

@@ -1,0 +1,6 @@
+# Individually verified historical findings. See .ai/PHASE10_SECRET_REMEDIATION.md.
+e212e1571b5e5347ce3ab9f83c6dd0546903995f:frontend/smartfarm-web/src/services/manual-irrigation-service.test.ts:generic-api-key:19
+e212e1571b5e5347ce3ab9f83c6dd0546903995f:frontend/smartfarm-web/src/services/manual-irrigation-service.test.ts:generic-api-key:25
+e212e1571b5e5347ce3ab9f83c6dd0546903995f:frontend/smartfarm-web/src/services/manual-irrigation-service.test.ts:generic-api-key:35
+e212e1571b5e5347ce3ab9f83c6dd0546903995f:frontend/smartfarm-web/src/services/manual-irrigation-service.test.ts:generic-api-key:40
+6c4120ffef6bc5e35b717e1bc34c51949a30fcaa:.ai/PROGRESS.md:generic-api-key:11

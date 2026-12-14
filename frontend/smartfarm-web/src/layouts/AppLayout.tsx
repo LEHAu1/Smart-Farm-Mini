@@ -128,6 +128,7 @@ export default function AppLayout() {
 
     const mapLabel: Record<string, string> = {
       devices: t('nav_devices', 'Thiết bị'),
+      cameras: t('nav_cameras', 'Camera'),
       sensors: t('nav_sensors', 'Cảm biến'),
       irrigation: t('nav_irrigation', 'Tưới nước'),
       'irrigation-history': t('nav_irrigation_history', 'Lịch sử tưới'),

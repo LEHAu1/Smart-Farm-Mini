@@ -1,7 +1,41 @@
 # Smart Farm Mini — Tiến độ dự án
 
+## Phase 5 final acceptance checkpoint — 08/12/2026
+
+- Nhánh `integration/deadline-delivery`, baseline code commit `c0c5552` (`docs: finalize camera fallback verification status`). Source Screen Capture đã được commit trước đó tại `f045428`; academic artifacts và cập nhật dưới đây hiện là local, chưa commit/push.
+- Backend regression tại source revision trước docs-only delta: **332 passed, 27 skipped, 0 failed**; snapshot store **5/5**. Frontend **157/157** (28 files), typecheck/build PASS. Camera upload migration fixture **1/1 PASS**. Native firmware test runner chưa sẵn có; không áp dụng kết quả host test khi chưa chạy.
+- Isolated authenticated HTTP E2E trên `SmartFarmDeadlineHttpE2E_4d14d5ad6b0244328ba217c6dd4a8ded`: valid JPEG 201, gallery/image retrieval 200, invalid 400, oversized 413, unauthenticated 401, cross-owner 404, disabled/non-monitoring camera 409; DB insert failure được bù trừ, không để file/row mồ côi. Fixture có đúng 12 migration records, 5 users, 4 cameras, 1 snapshot, 0 DeviceCommands; MQTT disabled, command creation/dispatch/ACK disabled, automatic irrigation dry-run.
+- Browser MCP **BLOCKED**: lần đầu đăng ký từ port 5292 bị CORS do API chỉ cho phép 5173; lần sau dùng origin 5173 nhưng Browser bridge bị treo/timeout và không trả được tab ổn định. Native screen picker, live preview, capture click, gallery persistence trong Chrome và media track release chưa được xác minh bằng trình duyệt thật. Không vượt trust boundary.
+- Migration #8→#12 rehearsal **PASS chỉ trên clone disposable** `SmartFarmPhase5Migration12_5c7571a458bc415eaf6c86a0bb1281b2`: 12 history rows, EF no-drift, repeat update no-op, DBCC CHECKDB PASS, business counts/checksums giữ nguyên. Không áp dụng migration lên `SmartFarmMiniDb`; vẫn cần phê duyệt riêng. Independent QA source review PASS, nhưng độc lập chạy lại LocalDB/DBCC **BLOCKED**.
+- Local plant demo dùng ảnh AI-generated ghi rõ không phải ảnh/footage ESP32-CAM, không phải telemetry; trang chỉ dùng asset cục bộ và không gọi mạng. ESP32-CAM vật lý DEFERRED/NOT VERIFIED; actuator control NO-GO.
+- Academic source, speaker script, HTML presentation, DOCX text, Phase 5 acceptance report PDF và presentation PDF đã được cập nhật. DOCX chưa render qua Word/LibreOffice nên bố cục chưa được xác minh; academic-report PDF cũ không phải bản nộp cuối. Placeholder trường/sinh viên cần người dùng điền.
+
+
+## Phase 5 camera status — supersedes earlier checkpoint (08/12/2026)
+
+- Authenticated HTTP snapshot upload/gallery/image/ownership/error-cleanup E2E: **PASS** on a disposable fixture. Browser native picker, live preview, capture UI, gallery reload and media-track release: **BLOCKED** by Browser MCP timeouts.
+- Screen Capture remains a software demo path; the user chooses the browser source, audio is disabled, and only an explicit JPEG capture is uploaded. No claim of ESP32-CAM footage or camera-online state.
+- Physical ESP32-CAM: **DEFERRED / NOT VERIFIED**; no flash or boot/stream evidence. Migration #8–#12 rehearsal passed only on a disposable clone. `SmartFarmMiniDb` was not changed in this Phase 5 task.
+- `ACTUATOR_CONTROL: NO-GO`; MQTT command creation/dispatch/ACK remain disabled.
+
+## Deadline Delivery Phase 2 — 07/12/2026 (trạng thái mới nhất)
+
+- Nhánh tích hợp local: `integration/deadline-delivery`; safety-fix source `da25b4f`. Chi tiết evidence: [SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md](SMARTFARM_DEADLINE_DELIVERY_PHASE2_REPORT.md).
+- Automatic irrigation software có owner-scoped rule CRUD, periodic bounded evaluation, persisted/paginated dry-run history và UI. Evaluation mặc định OFF; khi đánh giá chỉ cho phép DryRun. Không tạo command/publish từ worker.
+- QA fix: manual InProgress/StopPending ưu tiên; keyset round-robin chống starvation; ended-session query gộp MAX; concurrent rule enable trả 409. Concurrent edit vẫn last-write-wins, chưa có concurrency token.
+- Regression integration: Backend **320 passed, 25 skipped, 0 failed**; Frontend **146/146** khi giới hạn 4 workers, typecheck/build PASS. Lượt Frontend mặc định worker đầu có 3 lỗi dưới tải nhưng rerun giới hạn đạt.
+- Independent QA: irrigation focused **38/38**, SQL disposable tests **2/2**; developer SQL targeted **3/3**. EF model drift: không có thay đổi kể từ migration 11.
+- Disposable runtime `SmartFarmPhase2Runtime_20261207_A4B8C2`: 11 migrations; health DB Ready, MQTT Disabled, command create/dispatch false; sáu evaluation đều dry-run/không tạo command; DeviceCommands=0, SensorReadings=0. Không đụng DB dùng chung.
+- API auth/device owner, sensor/alerts empty-state, rule history/pagination, command rejection và synthetic camera snapshot/JPEG/MJPEG đã smoke-test.
+- Browser MCP đã kết nối sau checkpoint: Login/Register render, empty login validation và unauthenticated Dashboard redirect PASS. Fresh login/authenticated dashboard chưa kiểm tra do không có test credential có sẵn. Console có Google OAuth origin 403, font CORS trong scene iframe, THREE.Clock deprecation/FedCM AbortError; không quan sát trang trắng hoặc React render exception.
+- ESP32-CAM, soil calibration và pump/relay chưa xác minh vật lý. ACTUATOR_CONTROL **NO-GO**. Push/PR chưa thực hiện; không bypass approval.
+
+**Git handoff:** local branch ref `integration/deadline-delivery` được lưu trong repository gốc; TEMP worktree chỉ là working checkout, khôi phục bằng `git worktree add '<path>' integration/deadline-delivery`.
+
+---
+
 **Cập nhật:** 05/12/2026 (Asia/Saigon)
-**Nhánh:** `feature/sensor-analytics-alerts`, source baseline `ebeb3eafc6992fe069a68372a3d37637f627b648`.
+**Nhánh:** `feature/camera-monitoring`, baseline `develop` `f746c060fb6959928c0d2f09130ff94d5ac16d57`.
 
 ## Sprint 4 final closure — 05/12/2026
 
@@ -13,8 +47,9 @@
 - Regression hiện tại: Backend independent fresh build PASS, 6 config tests PASS, 231 non-SQL tests PASS. SQL pagination/ownership fixture mới **1/1 PASS** độc lập trên database LocalDB duy nhất/disposable. Historical 20 SQL tests chưa chạy lại. Frontend **129/129 PASS**, typecheck/build PASS.
 - Browser post-restart: **PASS** sau operator login. Dashboard, Device Detail, Sensors/30-day aggregate API, Alerts list/summary, protected-route refresh/session persistence, SignalR Connected, uncalibrated SoilMoisture, binary WaterLevel và disabled irrigation controls đã xác minh. FARM-ESP32-003 không kiểm tra bằng tài khoản không sở hữu thiết bị.
 - Independent runtime QA: **PASS** bằng elevated read-only checks. Health Ready trên `SmartFarmMiniDb`, MQTT TLS Connected/GrantedQoS1, telemetryReady; command creation/dispatch/ACK tắt. SQL guard xác nhận 5 commands Pending/expired, attempts 0, lease trống, không có row mới.
-- Git/PR: PR #63 vẫn OPEN; published head `d65bfaaf647d00ce59adab39006292889eeaac6a`, Backend/Frontend CI PASS workflow `47500231368`. Classic branch-protection endpoint không truy cập được; chưa merge. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
+- Git/PR: PR #63 đã merge; source head `fd91f36295be22dc803e63ed44104d70df50712c`, merge commit/develop HEAD `f746c060fb6959928c0d2f09130ff94d5ac16d57`. Backend/Frontend CI PASS workflow `47504600827`. Nhánh `feature/camera-monitoring` tạo từ develop mới nhất. SoilMoisture vật lý vẫn DEFERRED; `FULL_SENSOR_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
 - Runtime caveats: một Dashboard render đầu sau Backend recovery còn trạng thái WebAPI/MQTT cũ; reload cập nhật thành Healthy/Connected. Google OAuth origin/FedCM 403 và font asset failure còn trong console; không quan sát API 500 hoặc uncaught React exception sau khi Backend Ready.
+- Camera survey: repository hiện chỉ có README ESP32-CAM/OV2640 và nhãn UI “Chờ tích hợp phần cứng”; chưa có firmware, stream/snapshot API hoặc runtime camera. Cần xác nhận phần cứng và thiết kế quyền truy cập/retention trước khi triển khai.
 
 ### Historical hotfix checkpoint (superseded)
 
@@ -116,3 +151,45 @@ Pump/relay control vẫn disabled; automatic irrigation chưa hoạt động. Kh
 - Firmware build-only: PASS với ESP32 DevKit; RAM 47,088 bytes (14.4%), Flash 913,885 bytes (69.7%). Firmware helper dùng ADC 12-bit GPIO34, trung bình 8 mẫu, hỗ trợ cả polarity và không publish SoilMoisture khi calibration thiếu/sai. Không flash.
 - Soil calibration vật lý: BLOCKED vì operator chưa thể lấy mẫu; chưa có endpoint thực nghiệm và không có SoilMoisture calibrated telemetry.
 - QA độc lập: Frontend 99/99, typecheck và production build PASS; Vite còn cảnh báo chunk >500 kB. Browser MCP BLOCKED do in-app bridge không được trust. Backend code không thay đổi; test rerun bị môi trường/testhost chặn; evidence suite trước đó 208/208 vẫn là baseline.
+
+## Deadline delivery checkpoint — 07/12/2026
+
+- Camera API runtime retest: PASS against isolated SmartFarmMini_CameraRuntime_20261207_757BAD8; fresh registration/login, authenticated provider listing, camera create/default-disabled, invalid request 400, cross-owner 404, snapshot create/list/JPEG retrieval. Synthetic provider status remains Offline by design; this is not physical-camera proof.
+- Camera DTO runtime defect fixed in local commit e3ebce2; independent focused regression tests: 2/2 PASS. Independent full Backend test rerun at camera baseline: 248 passed, 21 opt-in SQL tests skipped, 0 failed. NuGet vulnerability feed warning NU1900 only.
+- API health in isolated runtime: target DB Ready, MQTT Disabled, command creation/dispatch false. No production or prior E2E database touched.
+- Browser MCP remains BLOCKED by trust bridge. ESP32-CAM and programmer availability confirmed; no flash authorization or physical runtime evidence.
+- Automatic irrigation safety evaluator is dry-run only, 42/42 focused tests PASS on its isolated branch; not registered in DI or wired to command creation/worker.
+- Manual irrigation implementation remains in progress on its isolated branch. ACTUATOR_CONTROL remains NO-GO.
+- Academic report draft and demo checklist are present but require final integration and review.
+- Remote push remains blocked by automatic approval review; no retry/workaround. No PR publication is claimed.
+
+## Deadline delivery — integrated software checkpoint (07/12/2026 evening)
+
+- Nhánh local `integration/deadline-delivery`, HEAD `fbec1fe`; worktree sạch. Không push/PR. Trạng thái này supersedes dòng open-gates của checkpoint sáng cùng ngày.
+- Camera API runtime trên disposable DB/synthetic provider PASS cho register/login, camera CRUD/default-disabled, validation, owner isolation, snapshot/JPEG. Đây không phải camera hardware evidence. Browser MCP hiện BLOCKED do bridge không kết nối. ESP32-CAM và bộ nạp có sẵn theo operator; chưa flash.
+- Backend full regression **311 passed, 22 skipped, 0 failed**. Irrigation focused **26/26**. Independent QA rerun **97/97 focused PASS**. SQL manual start concurrency **1/1 PASS** ở unique disposable LocalDB; fixture được giữ lại. Không chạm shared DB/broker/hardware.
+- Frontend **142/142 PASS**, typecheck/build PASS; giữ cảnh báo chunks lớn. Manual UI dùng bounded start/stop API, owner/device gating, idempotency key, không dùng generic pump route.
+- Manual workflow fail-closed: hết hạn hoặc ACK thiếu gây reconciliation conflict, không khẳng định bơm đã dừng; command flags vẫn false. Auto evaluator chỉ dry-run, không có đủ worker/rule-evaluation history để đánh dấu automatic irrigation hoàn tất.
+- Camera remote publish bị automatic approval review từ chối; không bypass. Project report còn là draft. Soil calibration, camera physical verification và actuator verification chưa làm.
+- `DEMO_READY=CONDITIONAL` cho telemetry/software; `CAMERA_SOFTWARE_COMPLETE=PASS có giới hạn`; `MANUAL_IRRIGATION_SOFTWARE_COMPLETE=PASS cho workflow fail-closed`; `AUTOMATIC_IRRIGATION_SOFTWARE_COMPLETE=NO`; `FINAL_INTEGRATION_COMPLETE=NO`; `ACTUATOR_CONTROL=NO-GO`.
+- Next: phục hồi Browser bridge, hoàn thiện report/evidence, mở approval path cho push/PR, giữ toàn bộ command/actuator flags disabled.
+
+## Phase 8 interrupted recovery — 12/12/2026
+
+- Current local branch: `codex/phase8-release-candidate`; accepted Phase 7/security integration merge commit `594218a`. Phase 8 completion changes are staged separately for local commit. Full preservation state is in `.ai/PHASE8_RECOVERY_CHECKPOINT.md`.
+- Patched SDK/runtime verified (SDK 10.0.405; .NET/ASP.NET Core 10.0.16). Current WebAPI vulnerability audit: no vulnerable packages. Request logging is sanitized and tested.
+- Backend suite after session-revocation change: **379 passed, 31 skipped**. Authenticated logout-all + disposable SQL test: **2/2 passed**. Browser MCP logout-all returned 200; exact disposable DB reports 0 active refresh sessions for the tested account. Remove the obsolete autofill entry locally.
+- Frontend baseline **175/175**, typecheck and production build PASS; large Sylva chunk warning remains. Local guarded proxy/runtime was verified; only launcher-owned API/proxy processes were stopped after checks.
+- Plant Doctor local inference works on Qwen3-VL 2B Q4, but real-image/RAG semantic grounding **FAIL/NO-GO** because unsupported scene/disease claims were observed. Process-local AI limits do not establish public abuse resistance.
+- Disposable SQL migration/rollback and session-isolation evidence PASS. No SmartFarmMiniDb access, live migration, firmware, MQTT command, actuator, DNS or tunnel action.
+- Public demo **BLOCKED**: no sanitized public DB, semantic grounding failure, process-recovery/body/connection/CSP/retention gaps, and no domain/DNS/Tunnel/external HTTPS verification. DNS/Tunnel requires separate explicit approval after blockers close.
+- Actuator command/dispatch/ACK remain disabled; automatic irrigation is dry-run only; ACTUATOR_CONTROL remains **NO-GO**.
+
+## Phase 8 final local closure — 12/12/2026
+
+- Phase 7/security integration merge `594218a7d26561e1b89b6d8097a3ebbf64c5dea0` and Phase 8 local completion are committed on `codex/phase8-release-candidate`; final HEAD is recorded in `.ai/PHASE8_RECOVERY_CHECKPOINT.md`. No push, PR, DNS, Named Tunnel or public exposure occurred.
+- Final local evidence remains: Backend 379 passed/31 skipped; logout-all focused SQL/controller tests 2/2, independently rerun; Frontend 175/175 with typecheck/build PASS; package audits found no vulnerable packages in the checked projects. WebGL and Google OAuth console findings remain separate technical issues.
+- Plant Doctor is an experimental local advisory only. Real-image runs showed unsupported scene/disease claims and citations were not semantically grounded; public diagnosis remains **NO-GO**. Sparse inference timings and point-in-time RAM figures are not a capacity/reliability benchmark.
+- Security closure for the affected disposable account: all refresh sessions were revoked and independently confirmed inactive; the previously exposed access token had expired. Remove any obsolete saved autofill entry in Chrome Password Manager. PDF/DOCX binary content was not OCR-scanned, so publication secret review is incomplete.
+- Public deployment remains **NO-GO**: no sanitized public database, no verified distributed abuse controls, process/proxy hardening gaps, and no domain/DNS/Tunnel/HTTPS/external SignalR verification. Any exposure requires resolving blockers and separate operator authorization.
+- Local demo processes were stopped. No live DB, firmware, MQTT command, actuator, cloud, DNS, or remote Git action was performed. `ACTUATOR_CONTROL: NO-GO`; automatic irrigation remains dry-run only.

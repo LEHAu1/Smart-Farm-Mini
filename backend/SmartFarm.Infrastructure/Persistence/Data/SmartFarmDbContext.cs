@@ -27,9 +27,16 @@ namespace SmartFarm.Infrastructure.Persistence.Data
         public DbSet<SensorReadingAggregate> SensorReadingAggregates => Set<SensorReadingAggregate>();
         public DbSet<IrrigationRule> IrrigationRules => Set<IrrigationRule>();
         public DbSet<IrrigationLog> IrrigationLogs => Set<IrrigationLog>();
+        public DbSet<IrrigationEvaluationHistory> IrrigationEvaluationHistory => Set<IrrigationEvaluationHistory>();
         public DbSet<Alert> Alerts => Set<Alert>();
         public DbSet<DeviceCommand> DeviceCommands => Set<DeviceCommand>();
         public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
+        public DbSet<Camera> Cameras => Set<Camera>();
+        public DbSet<CameraSnapshot> CameraSnapshots => Set<CameraSnapshot>();
+        public DbSet<PlantProfile> PlantProfiles => Set<PlantProfile>();
+        public DbSet<PlantDoctorScan> PlantDoctorScans => Set<PlantDoctorScan>();
+        public DbSet<PlantDoctorAlert> PlantDoctorAlerts => Set<PlantDoctorAlert>();
+        public DbSet<PlantDoctorChatMessage> PlantDoctorChatMessages => Set<PlantDoctorChatMessage>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

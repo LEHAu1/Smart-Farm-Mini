@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Smart Farm | Local Plant Photo Demo</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: #f0f7ef; background: radial-gradient(ellipse at 50% 78%, #28553c 0, #122d21 43%, #07120e 82%); }
+    main { width: min(100%, 1040px); min-height: 100vh; margin: auto; padding: clamp(1rem, 4vw, 3rem); display: grid; grid-template-rows: auto 1fr auto; justify-items: center; text-align: center; }
+    header { width: 100%; }
+    .warning { display: inline-block; border: 2px solid #fbbf24; border-radius: 999px; padding: .55rem .95rem; color: #fff1b8; background: #451a03c9; font-size: .85rem; font-weight: 850; letter-spacing: .055em; }
+    h1 { margin: 1rem 0 .35rem; font-size: clamp(1.55rem, 4vw, 2.6rem); }
+    .intro { max-width: 62ch; margin: .35rem auto; color: #c2d7c8; }
+    .demo-note { margin: .8rem auto 0; max-width: 68ch; padding: .65rem .9rem; border-left: 3px solid #87d6a1; background: #0c1d16b8; color: #d5e6d8; font-size: .92rem; }
+    .visual-wrap { width: 100%; align-self: center; display: grid; justify-items: center; }
+    .plant-window { width: min(42vw, 470px); min-width: 240px; aspect-ratio: .594; overflow: hidden; border: 1px solid #73927b; border-radius: 18px; background: #16251d; box-shadow: 0 24px 80px #0008; }
+    .plant-photo { display: block; width: 300%; max-width: none; height: 100%; object-fit: fill; transition: transform 380ms ease; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .7rem; }
+    select, button { min-height: 44px; border: 1px solid #7da58b; border-radius: 10px; padding: .65rem .9rem; color: #f0f7ef; background: #14291f; font: inherit; }
+    button { cursor: pointer; font-weight: 700; }
+    button:hover, select:hover { background: #20402e; }
+    button:focus-visible, select:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
+    .clock { margin: 1rem 0 0; color: #bdd0c3; font-variant-numeric: tabular-nums; }
+    .clock span { display: inline-block; min-width: 11ch; }
+    footer { padding-top: 1rem; color: #9ab3a2; font-size: .82rem; }
+    @media (max-width: 520px) { main { padding: 1rem; } .plant-window { width: min(70vw, 360px); } .warning { font-size: .72rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="warning">LOCAL DEMO CONTENT — NOT ESP32-CAM FOOTAGE</div>
+      <h1>Smart Farm plant demo source</h1>
+      <p class="intro">Locally generated botanical demo images for a browser screen-share demonstration.</p>
+      <p class="demo-note">The image is generated demo content. It is not a camera photograph, ESP32-CAM footage, or sensor output. This page makes no network requests.</p>
+    </header>
+    <section class="visual-wrap" aria-label="Selectable locally stored botanical demo images">
+      <div class="plant-window" aria-label="Selected local plant demo image">
+        <img class="plant-photo" id="plant-photo" src="./plant-demo-panels.png" alt="AI-generated demo image of a basil plant; not camera footage">
+      </div>
+      <div class="controls">
+        <label for="plant-choice">Plant image</label>
+        <select id="plant-choice" aria-label="Choose a local plant demo image">
+          <option value="0">Basil</option><option value="1">Tomato</option><option value="2">Fern</option>
+        </select>
+        <button id="fullscreen" type="button">Enter fullscreen</button>
+      </div>
+      <p class="clock" aria-live="off"><span id="local-time">Local time: --:--:--</span> · <span id="elapsed">Open for: 00:00</span></p>
+    </section>
+    <footer>AI-generated local image set. It is not photographic evidence, ESP32-CAM footage, sensor readings, or physical device status. Asset: <code>plant-demo-panels.png</code> (generated for this demo on 2026-12-08; no external source).</footer>
+  </main>
+  <script>
+    const choice = document.getElementById('plant-choice');
+    const photo = document.getElementById('plant-photo');
+    const imageAlt = ['basil', 'tomato', 'fern'];
+    const timeNode = document.getElementById('local-time');
+    const elapsedNode = document.getElementById('elapsed');
+    const fullscreenButton = document.getElementById('fullscreen');
+    const startedAt = performance.now();
+
+    choice.addEventListener('change', () => {
+      const index = Number(choice.value);
+      photo.style.transform = `translateX(-${index * 33.333333}%)`;
+      photo.alt = `AI-generated demo image of a ${imageAlt[index]} plant; not camera footage`;
+    });
+    function updateClock() {
+      timeNode.textContent = `Local time: ${new Date().toLocaleTimeString()}`;
+      const seconds = Math.floor((performance.now() - startedAt) / 1000);
+      elapsedNode.textContent = `Open for: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+    updateClock();
+    window.setInterval(updateClock, 1000);
+    fullscreenButton.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        fullscreenButton.textContent = 'Fullscreen unavailable';
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenButton.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen';
+    });
+  </script>
+</body>
+</html>

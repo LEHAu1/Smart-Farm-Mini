@@ -30,7 +30,7 @@ namespace SmartFarm.UnitTests.Domain
             Assert.Equal(65.0m, rule.TargetMoisture);
             Assert.Equal(60, rule.MinIntervalMinutes);
             Assert.Equal(120, rule.MaxDurationSeconds);
-            Assert.True(rule.IsEnabled);
+            Assert.False(rule.IsEnabled);
             Assert.Null(rule.LastTriggeredAtUtc);
         }
 
@@ -95,6 +95,7 @@ namespace SmartFarm.UnitTests.Domain
             // Arrange
             var rule = new IrrigationRule(
                 _validDeviceId, "Auto Rule", 35.0m, 70.0m, 60, 120, _validUtc);
+            rule.Enable(_validUtc.AddMinutes(1));
 
             // Act: Độ ẩm hiện tại là 25% (nhỏ hơn ngưỡng 35%)
             var result = rule.ShouldTrigger(25.0m);
@@ -109,6 +110,7 @@ namespace SmartFarm.UnitTests.Domain
             // Arrange
             var rule = new IrrigationRule(
                 _validDeviceId, "Auto Rule", 35.0m, 70.0m, 60, 120, _validUtc);
+            rule.Enable(_validUtc.AddMinutes(1));
 
             // Act: Độ ẩm hiện tại 40% (cao hơn ngưỡng 35%)
             var result = rule.ShouldTrigger(40.0m);
@@ -138,6 +140,7 @@ namespace SmartFarm.UnitTests.Domain
             // Arrange: Khoảng cách tối thiểu là 60 phút
             var rule = new IrrigationRule(
                 _validDeviceId, "Auto Rule", 30.0m, 60.0m, 60, 120, _validUtc);
+            rule.Enable(_validUtc.AddMinutes(1));
 
             var firstTrigger = _validUtc.AddMinutes(10);
             rule.RecordTrigger(firstTrigger);
@@ -156,6 +159,7 @@ namespace SmartFarm.UnitTests.Domain
             // Arrange
             var rule = new IrrigationRule(
                 _validDeviceId, "Auto Rule", 30.0m, 60.0m, 60, 120, _validUtc);
+            rule.Enable(_validUtc.AddMinutes(1));
 
             var firstTrigger = _validUtc.AddMinutes(10);
             rule.RecordTrigger(firstTrigger);

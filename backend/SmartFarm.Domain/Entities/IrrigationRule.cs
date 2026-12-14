@@ -72,7 +72,8 @@ namespace SmartFarm.Domain.Entities
             MinIntervalMinutes = minIntervalMinutes;
             MaxDurationSeconds = maxDurationSeconds;
 
-            IsEnabled = true;
+            // Creating a rule is configuration only; activation is a separate explicit action.
+            IsEnabled = false;
             CreatedAtUtc = createdAtUtc;
             UpdatedAtUtc = createdAtUtc;
         }

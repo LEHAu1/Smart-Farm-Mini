@@ -80,6 +80,14 @@ Backend chỉ bật MQTT khi `Mqtt:Enabled=true` và có username/password của
 
 Backend đọc cấu hình qua .NET configuration, ví dụ biến môi trường `Mqtt__Enabled=true`, `Mqtt__Host`, `Mqtt__Port`, `Mqtt__Username`, `Mqtt__Password`, `Mqtt__UseTls=true`. MQTT mặc định tắt; không đặt mật khẩu broker trong file được commit. Topic MQTT hiện là hợp đồng cố định trong code, không cấu hình pattern khác: telemetry `smartfarm/device/+/telemetry`, ACK `smartfarm/device/+/ack`, command `smartfarm/device/{deviceCode}/command`.
 
+### Cấu hình EMQX Cloud cho telemetry
+
+Broker chính thức là `w9d01192.ala.asia-southeast1.emqxsl.com:8883`. Development đã trỏ tới endpoint này. Với firmware, sao chép `telemetry/include/config.example.h` sang `telemetry/include/config.h` đã được Git bỏ qua và điền thông tin tại máy. Giữ TLS, xác thực hostname/CA và `TelemetryOnly=true`. Backend lấy mật khẩu từ .NET User Secrets (`Mqtt:Password`) hoặc biến môi trường `Mqtt__Password`. Release B công khai tiếp tục tắt MQTT.
+
+Trong chế độ chỉ nhận telemetry, `smartfarm_backend` chỉ cần Subscribe vào bộ lọc telemetry đã duyệt. `smartfarm_esp32_001` chỉ cần Publish vào `smartfarm/device/FARM-ESP32-001/telemetry`. Giới hạn `smartfarm_e2e_publisher` và `smartfarm_mqttx_test` vào topic thử nghiệm đã được cấp riêng. Dùng mặc định Deny và đối chiếu quyền thực tế trong EMQX bằng quyền đọc. Chế độ này không cần quyền trên topic command hay ACK.
+
+Deployment lịch sử `w162111a` đã được loại khỏi cấu hình dự án. Việc thu hồi credential lịch sử được theo dõi riêng trong [checkpoint Phase 10](../../.ai/PHASE10_RESUME_CHECKPOINT.md).
+
 ### Giới hạn triển khai nhiều instance
 Hiện chỉ hỗ trợ một instance Web API. MQTT client mặc định dùng client ID `SmartFarm-WebAPI`; nhiều instance dùng chung ID có thể làm broker ngắt kết nối lẫn nhau. Bộ đếm retry và khóa đồng bộ ACK/trạng thái thiết bị cũng chỉ nằm trong RAM của process. Muốn chạy nhiều instance cần client ID riêng cho từng instance cùng cơ chế phối hợp dùng chung (ví dụ outbox/retry state và distributed lock); hiện chưa triển khai.
 

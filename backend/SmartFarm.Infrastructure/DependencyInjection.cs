@@ -5,12 +5,17 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartFarm.Application.Common.Configurations;
 using SmartFarm.Application.Contracts.Persistence;
 using SmartFarm.Application.Contracts.Services;
+using SmartFarm.Application.DTOs.Irrigation;
 using SmartFarm.Infrastructure.Identity;
 using SmartFarm.Infrastructure.Persistence.Data;
 using SmartFarm.Infrastructure.Persistence.Repositories;
 using SmartFarm.Infrastructure.Services;
 using SmartFarm.Infrastructure.Mqtt;
 using SmartFarm.Infrastructure.Realtime;
+using SmartFarm.Infrastructure.CameraIntegration;
+using SmartFarm.Application.Services;
+using SmartFarm.Application.PlantDoctor;
+using SmartFarm.Infrastructure.PlantDoctor;
 
 namespace SmartFarm.Infrastructure
 {
@@ -27,6 +32,26 @@ namespace SmartFarm.Infrastructure
 
             services.AddDbContext<SmartFarmDbContext>(options =>
                 options.UseSqlServer(connectionString));
+
+            services.Configure<CameraMonitoringOptions>(configuration.GetSection(CameraMonitoringOptions.SectionName));
+            services.AddHttpClient("camera-monitoring")
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+                {
+                    AllowAutoRedirect = false,
+                    UseCookies = false,
+                    AutomaticDecompression = System.Net.DecompressionMethods.None
+                });
+            services.AddSingleton<ICameraProviderRegistry, CameraProviderRegistry>();
+            services.AddSingleton<ICameraSnapshotStore, PrivateCameraSnapshotStore>();
+            services.AddHttpClient<ILocalPlantModel, OllamaLocalPlantModel>(client =>
+                {
+                    client.BaseAddress = new Uri("http://127.0.0.1:11434/");
+                    client.Timeout = TimeSpan.FromSeconds(245);
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false });
+            services.Configure<PlantDoctorModelOptions>(configuration.GetSection(PlantDoctorModelOptions.SectionName));
+            services.AddSingleton<IPlantImageAnalyzer, OpenCvPlantImageAnalyzer>();
+            services.AddSingleton<IPlantKnowledgeRetriever, LocalPlantKnowledgeRetriever>();
 
             services.Configure<MqttBrokerSettings>(options =>
             {
@@ -56,6 +81,13 @@ namespace SmartFarm.Infrastructure
             if (bool.TryParse(commandQueueSection["CommandCreationEnabled"], out var commandCreationEnabled))
                 commandQueueOptions.CommandCreationEnabled = commandCreationEnabled;
             services.AddSingleton(commandQueueOptions);
+            var manualIrrigationOptions = new ManualIrrigationOptions();
+            configuration.GetSection(ManualIrrigationOptions.SectionName).Bind(manualIrrigationOptions);
+            services.AddSingleton(manualIrrigationOptions);
+            var automaticIrrigationOptions = new AutomaticIrrigationOptions();
+            configuration.GetSection(AutomaticIrrigationOptions.SectionName).Bind(automaticIrrigationOptions);
+            services.AddSingleton(automaticIrrigationOptions);
+            services.AddSingleton<IIrrigationSafetyEvaluator, IrrigationSafetyEvaluator>();
             services.AddSingleton<MqttClientService>();
             services.AddSingleton<IMqttPublisher, MqttPublisher>();
             services.AddSingleton<DeviceStatusSynchronization>();
@@ -99,12 +131,17 @@ namespace SmartFarm.Infrastructure
 
             // ── 4. Repositories ───────────────────────────────────────────────
             services.AddScoped<IDeviceRepository, DeviceRepository>();
+            services.AddScoped<ICameraRepository, CameraRepository>();
+            services.AddScoped<IPlantDoctorRepository, PlantDoctorRepository>();
             services.AddScoped<ISensorReadingRepository, SensorReadingRepository>();
             services.AddScoped<ISensorReadingAggregateRepository, SensorReadingAggregateRepository>();
             services.AddScoped<IIrrigationRuleRepository, IrrigationRuleRepository>();
             services.AddScoped<IIrrigationLogRepository, IrrigationLogRepository>();
             services.AddScoped<IAlertRepository, AlertRepository>();
             services.AddScoped<IDeviceCommandRepository, DeviceCommandRepository>();
+            services.AddScoped<IManualIrrigationRepository, ManualIrrigationRepository>();
+            services.AddScoped<IAutomaticIrrigationRepository, AutomaticIrrigationRepository>();
+            services.AddSingleton<AutomaticIrrigationRuleCursor>();
             services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
             // ── 5. Services ───────────────────────────────────────────────────
@@ -116,6 +153,8 @@ namespace SmartFarm.Infrastructure
             services.AddScoped<IGoogleAuthService, GoogleAuthService>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IManualIrrigationService, ManualIrrigationService>();
+            services.AddScoped<IAutomaticIrrigationEvaluationService, AutomaticIrrigationEvaluationService>();
 
             return services;
         }

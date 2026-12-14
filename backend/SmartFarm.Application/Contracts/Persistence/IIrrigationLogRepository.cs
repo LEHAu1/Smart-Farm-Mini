@@ -18,6 +18,7 @@ namespace SmartFarm.Application.Contracts.Persistence
             int pageSize,
             DateTimeOffset? fromUtc = null,
             DateTimeOffset? toUtc = null,
+            DateTimeOffset? toExclusiveUtc = null,
             CancellationToken cancellationToken = default);
         Task<IrrigationLog?> GetLatestByDeviceIdAsync(Guid deviceId, CancellationToken cancellationToken = default);
         Task<IrrigationLog?> GetCurrentInProgressByDeviceIdAsync(Guid deviceId, CancellationToken cancellationToken = default);

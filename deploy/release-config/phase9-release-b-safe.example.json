@@ -1,0 +1,40 @@
+{
+  "Authentication": {
+    "RegistrationEnabled": false
+  },
+  "PlantDoctor": {
+    "Release": {
+      "EnableImageAssessment": false,
+      "EnableChat": false
+    }
+  },
+  "Mqtt": {
+    "Enabled": false,
+    "CommandDispatchEnabled": false,
+    "AcknowledgementTopicFilter": "",
+    "TelemetryTopicFilter": ""
+  },
+  "CommandQueue": {
+    "CommandCreationEnabled": false
+  },
+  "ManualIrrigation": {
+    "Enabled": false
+  },
+  "AutomaticIrrigation": {
+    "EvaluationEnabled": false,
+    "DryRun": true,
+    "SoilMoistureCalibrationVerified": false
+  },
+  "CameraMonitoring": {
+    "EnableTestProvider": false,
+    "MaxImageBytes": 5242880,
+    "MaxStorageBytes": 536870912
+  },
+  "FrontendBuildEnvironment": {
+    "VITE_API_BASE_URL": "/",
+    "VITE_E2E_MODE": "true",
+    "VITE_CONTROL_DISABLED": "true",
+    "VITE_PLANT_DOCTOR_ENABLED": "false",
+    "VITE_PUBLIC_REGISTRATION_ENABLED": "false"
+  }
+}

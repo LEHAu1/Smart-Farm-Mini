@@ -45,6 +45,7 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
             int pageSize,
             DateTimeOffset? fromUtc = null,
             DateTimeOffset? toUtc = null,
+            DateTimeOffset? toExclusiveUtc = null,
             CancellationToken cancellationToken = default)
         {
             var query = _context.IrrigationLogs.AsNoTracking().AsQueryable();
@@ -73,6 +74,12 @@ namespace SmartFarm.Infrastructure.Persistence.Repositories
             if (toUtc.HasValue)
             {
                 query = query.Where(l => l.StartedAtUtc <= toUtc.Value);
+            }
+
+            // Additive half-open range; legacy toUtc remains inclusive for existing clients.
+            if (toExclusiveUtc.HasValue)
+            {
+                query = query.Where(l => l.StartedAtUtc < toExclusiveUtc.Value);
             }
 
             var totalCount = await query.CountAsync(cancellationToken);

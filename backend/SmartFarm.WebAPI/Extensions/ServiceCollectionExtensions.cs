@@ -9,7 +9,8 @@ namespace SmartFarm.WebAPI.Extensions
     {
         public static IServiceCollection AddJwtAuthentication(
             this IServiceCollection services,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IHostEnvironment? environment = null)
         {
             var jwtSection = configuration.GetSection(JwtSettings.SectionName);
             services.Configure<JwtSettings>(jwtSection);
@@ -29,7 +30,8 @@ namespace SmartFarm.WebAPI.Extensions
             })
             .AddJwtBearer(options =>
             {
-                options.RequireHttpsMetadata = false; // Phù hợp cho development local
+                // HTTP metadata is permitted only for the explicitly local Development profile.
+                options.RequireHttpsMetadata = environment?.IsDevelopment() != true;
                 options.SaveToken = true;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
